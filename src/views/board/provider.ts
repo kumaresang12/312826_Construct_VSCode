@@ -1,0 +1,1048 @@
+/**
+ * Board custom editor provider — renders `.board` files as a kanban-style
+ * webview panel.
+ *
+ * The board JSON is read-only (generated automatically from execution_payload).
+ * The provider simply pushes the document content to the webview; the React
+ * app handles all visual rendering.
+ *
+ * @module views/board/provider
+ */
+
+import * as vscode from 'vscode';
+import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
+import { handleAddNodeRequest, handleRemoveNodeRequest } from '../../journey/actions';
+import type { JourneyActionMeta } from '../../journey/types';
+import { getNonce } from '../webview-html';
+
+/**
+ * Builds a combined HTML page that hosts both the board React app (#board-root)
+ * and the journey React app (#journey-root).  The toggle in the board app controls
+ * which div is visible via CSS class on <body>.
+ */
+async function getBoardCombinedHtml(
+  webview: vscode.Webview,
+  extensionUri: vscode.Uri
+): Promise<string> {
+  const nonce = getNonce();
+
+  const toUri = (viewName: string, file: string) =>
+    webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview', viewName, file));
+
+  const boardScript = toUri('board', 'index.js');
+  const journeyScript = toUri('journey', 'index.js');
+
+  // Board CSS always exists; journey CSS may exist.
+  const boardCss = toUri('board', 'index.css');
+  const journeyCssUri = vscode.Uri.joinPath(
+    extensionUri,
+    'dist',
+    'webview',
+    'journey',
+    'index.css'
+  );
+  let journeyCssTag = '';
+  try {
+    await vscode.workspace.fs.stat(journeyCssUri);
+    journeyCssTag = `<link href="${toUri('journey', 'index.css')}" rel="stylesheet">`;
+  } catch {
+    /* no journey CSS file */
+  }
+
+  const csp = [
+    "default-src 'none'",
+    `script-src 'nonce-${nonce}'`,
+    `style-src ${webview.cspSource} 'unsafe-inline'`,
+    `font-src ${webview.cspSource} data:`,
+    `img-src ${webview.cspSource} data: blob:`,
+    `connect-src ${webview.cspSource}`,
+  ].join('; ');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="${boardCss}" rel="stylesheet">
+  ${journeyCssTag}
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    /* Toggle bar: fixed at top, always above both views */
+    #canvas-toggle-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 36px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: var(--vscode-editor-background, #1e1e1e);
+      border-bottom: 1px solid var(--vscode-editorWidget-border, #454545);
+    }
+    #canvas-toggle-bar button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 12px;
+      border: 1px solid var(--vscode-button-border, transparent);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--vscode-foreground, #ccc);
+      font-size: 12px;
+      font-family: var(--vscode-font-family, sans-serif);
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    #canvas-toggle-bar button:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.07)); }
+    #canvas-toggle-bar button.active {
+      opacity: 1;
+      background: var(--vscode-button-secondaryBackground, #3a3d41);
+      color: var(--vscode-button-secondaryForeground, #fff);
+      border-color: var(--vscode-focusBorder, #007fd4);
+    }
+    /* Both roots sit below the toggle bar */
+    #board-root, #journey-root {
+      position: fixed;
+      top: 36px; left: 0; right: 0; bottom: 0;
+    }
+    /* Use opacity:0 (not visibility:hidden) so ReactFlow can still measure its container
+       AND so that ReactFlow's own visibility:visible children cannot bleed through into
+       the inactive view. Unlike visibility, opacity:0 is multiplicative — children cannot
+       override it. */
+    body.view-journey #board-root  { opacity: 0; pointer-events: none; }
+    body.view-board   #journey-root { opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="canvas-toggle-bar">
+    <button id="btn-board" class="active" title="Kanban board view">&#9776; Board</button>
+    <button id="btn-journey" title="Journey graph view">&#9741; Journey</button>
+  </div>
+  <div id="board-root"></div>
+  <div id="journey-root" data-embedded="true" style="opacity:0;pointer-events:none"></div>
+  <script nonce="${nonce}">
+    (function() {
+      // VS Code overwrites <body class="..."> with its own theme classes.
+      // Set view-board via classList here so it always coexists with vscode-dark etc.
+      document.body.classList.add('view-board');
+
+      var btnBoard   = document.getElementById('btn-board');
+      var btnJourney = document.getElementById('btn-journey');
+      var boardRoot = document.getElementById('board-root');
+      var journeyRoot = document.getElementById('journey-root');
+
+      function switchTo(view) {
+        document.body.classList.remove('view-board', 'view-journey');
+        document.body.classList.add('view-' + view);
+        // Drive opacity directly on both roots as a hard guarantee that does
+        // not rely on body class state or CSS specificity.
+        // opacity:0 is used instead of visibility:hidden because ReactFlow sets
+        // visibility:visible on its internal elements, which would override a
+        // parent's visibility:hidden and cause the journey graph to bleed through
+        // into the board view. opacity:0 is multiplicative and cannot be overridden.
+        if (view === 'journey') {
+          boardRoot.style.opacity = '0';
+          boardRoot.style.pointerEvents = 'none';
+          journeyRoot.style.opacity = '';
+          journeyRoot.style.pointerEvents = '';
+        } else {
+          boardRoot.style.opacity = '';
+          boardRoot.style.pointerEvents = '';
+          journeyRoot.style.opacity = '0';
+          journeyRoot.style.pointerEvents = 'none';
+        }
+        btnBoard.classList.toggle('active',   view === 'board');
+        btnJourney.classList.toggle('active', view === 'journey');
+        if (view === 'journey') {
+          window.dispatchEvent(new CustomEvent('canvas:journeyShow'));
+        }
+      }
+      btnBoard.addEventListener('click',   function() { switchTo('board'); });
+      btnJourney.addEventListener('click', function() { switchTo('journey'); });
+      switchTo('board');
+    })();
+  </script>
+  <script nonce="${nonce}" src="${boardScript}"></script>
+  <script nonce="${nonce}" src="${journeyScript}"></script>
+</body>
+</html>`;
+}
+
+/** Locate an activity by its id inside a raw board JSON string. */
+function findActivityById(
+  boardText: string,
+  activityId: string
+): { name: string; stepNumber?: string } | undefined {
+  try {
+    const board = JSON.parse(boardText) as {
+      phases?: Array<{
+        subPhases?: Array<{
+          activities?: Array<{ id: string; name: string; stepNumber?: string }>;
+        }>;
+      }>;
+    };
+    for (const phase of board.phases ?? []) {
+      for (const sub of phase.subPhases ?? []) {
+        for (const act of sub.activities ?? []) {
+          if (act.id === activityId) {
+            return { name: act.name, stepNumber: act.stepNumber };
+          }
+        }
+      }
+    }
+  } catch {
+    // malformed JSON — return undefined
+  }
+  return undefined;
+}
+
+/**
+ * CustomTextEditorProvider for `*.board` files.
+ *
+ * Opens a kanban board webview whenever a `.board` file is activated.
+ * The webview posts a `ready` message on mount; the provider responds
+ * with an `update` message carrying the raw JSON content.
+ */
+export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
+  /** View type registered in package.json contributes.customEditors. */
+  public static readonly viewType = 'canvas.board';
+
+  constructor(private readonly extensionUri: vscode.Uri) {}
+
+  private buildAddStepPrompt(input: {
+    relativePath: string;
+    phaseName: string;
+    subPhaseName: string;
+    stepName: string;
+    stepDescription: string;
+  }): string {
+    const { relativePath, phaseName, subPhaseName, stepName, stepDescription } = input;
+
+    const lines: string[] = [];
+    lines.push(
+      `Add a new step called "${stepName}" under Phase "${phaseName}" and SubPhase "${subPhaseName}" in the journey workflow for "${relativePath}".`
+    );
+    lines.push(`Step description: ${stepDescription}`);
+    lines.push('Do not create a new phase or subphase. Add it to the existing subphase.');
+    lines.push('');
+    lines.push(
+      'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.'
+    );
+    return lines.join('\n');
+  }
+
+  private buildModifyStepPrompt(input: {
+    relativePath: string;
+    phaseName: string;
+    subPhaseName: string;
+    stepName: string;
+    modificationDescription: string;
+  }): string {
+    const { relativePath, phaseName, subPhaseName, stepName, modificationDescription } = input;
+
+    const lines: string[] = [];
+    lines.push(
+      `Modify the step "${stepName}" under Phase "${phaseName}", SubPhase "${subPhaseName}" in the journey workflow for "${relativePath}".`
+    );
+    lines.push(`Requested change: ${modificationDescription}`);
+    lines.push('Do not add or remove any other steps. Only modify this specific step as described.');
+    lines.push('');
+    lines.push(
+      'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.'
+    );
+    return lines.join('\n');
+  }
+
+  private buildRemoveStepPrompt(input: {
+    relativePath: string;
+    phaseName: string;
+    subPhaseName: string;
+    stepName: string;
+  }): string {
+    const { relativePath, phaseName, subPhaseName, stepName } = input;
+
+    const lines: string[] = [];
+    lines.push(
+      `Remove the step "${stepName}" from Phase "${phaseName}", SubPhase "${subPhaseName}" in the journey workflow for "${relativePath}".`
+    );
+    lines.push('Keep the rest of the plan structure unchanged.');
+    lines.push('');
+    lines.push(
+      'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.'
+    );
+    return lines.join('\n');
+  }
+
+  private buildAddPhasePrompt(input: {
+    relativePath: string;
+    phaseName: string;
+    phaseDescription: string;
+    insertAfterPhaseName: string | null | undefined;
+  }): string {
+    const { relativePath, phaseName, phaseDescription, insertAfterPhaseName } = input;
+    const lines: string[] = [];
+    lines.push(
+      `Add a new phase called "${phaseName}" to the journey workflow for "${relativePath}".`
+    );
+    if (phaseDescription) {
+      lines.push(`Phase description: ${phaseDescription}`);
+    }
+    if (insertAfterPhaseName === null) {
+      lines.push('Insert it as the very first phase, before all existing phases.');
+    } else if (typeof insertAfterPhaseName === 'string') {
+      lines.push(`Insert it immediately after the phase named "${insertAfterPhaseName}".`);
+    } else {
+      lines.push('Append it after the last existing phase.');
+    }
+    lines.push('Do not modify any other existing phases.');
+    lines.push('');
+    lines.push(
+      'Use your own knowledge and best practices to determine the appropriate steps and sub-phases for this phase — do NOT ask the user for clarification or confirmation. Infer sensible, detailed steps based on the phase name, description, and the context of the existing journey.'
+    );
+    lines.push('');
+    lines.push(
+      'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated with this new phase included. Do not mention any limitations about file access, workspace tools, or technical environment.'
+    );
+    return lines.join('\n');
+  }
+
+  private buildRemovePhasePrompt(input: { relativePath: string; phaseName: string }): string {
+    const { relativePath, phaseName } = input;
+    const lines: string[] = [];
+    lines.push(
+      `Remove the phase "${phaseName}" and all its sub-phases and steps from the journey workflow for "${relativePath}".`
+    );
+    lines.push('Keep all other phases, sub-phases, and steps unchanged.');
+    lines.push('');
+    lines.push(
+      'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated without this phase and its steps. Do not mention any limitations about file access, workspace tools, or technical environment.'
+    );
+    return lines.join('\n');
+  }
+
+  /**
+   * Resolves the custom editor for a board document.
+   *
+   * @param document - The .board text document
+   * @param webviewPanel - Panel hosting the board React webview
+   */
+  async resolveCustomTextEditor(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel
+  ): Promise<void> {
+    webviewPanel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [this.extensionUri],
+    };
+
+    webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri);
+
+    /** Derive the companion .journey file URI from the .board URI.
+     * Board files are named `board-{prefix}.board` (optionally versioned as
+     * `board-{prefix}-v2.board`). Journey files follow the same prefix pattern
+     * but use the `journey-` directory prefix and `.journey` extension.
+     * e.g. board-my-workflow-abc123.board → journey-my-workflow-abc123.journey
+     */
+    const journeyUri = vscode.Uri.file(
+      document.uri.fsPath
+        .replace(/([/\\])board-/, '$1journey-') // swap board- → journey- in filename
+        .replace(/\.board$/, '.journey') // swap extension
+    );
+
+    const pushJourneyToWebview = async () => {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(journeyUri);
+        webviewPanel.webview.postMessage({
+          type: 'journeyContent',
+          target: 'journey',
+          content: Buffer.from(bytes).toString('utf8'),
+        });
+      } catch (err) {
+        // Scan workspace for a journey file whose name contains the same suffix as the board file.
+        // Fallback handles cases where the board/journey prefixes don't match exactly.
+        try {
+          const boardBaseName = document.uri.fsPath.replace(/.*[/\\]/, '').replace(/\.board$/, '');
+          const suffix = boardBaseName.replace(/^board-/, '');
+          const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri;
+          if (workspaceFolder) {
+            const pattern = new vscode.RelativePattern(
+              workspaceFolder,
+              `journey-*${suffix}.journey`
+            );
+            const found = await vscode.workspace.findFiles(pattern, undefined, 1);
+            if (found.length > 0) {
+              const fallbackBytes = await vscode.workspace.fs.readFile(found[0]);
+              webviewPanel.webview.postMessage({
+                type: 'journeyContent',
+                target: 'journey',
+                content: Buffer.from(fallbackBytes).toString('utf8'),
+              });
+              return;
+            }
+          }
+        } catch {
+          /* ignore fallback errors */
+        }
+        // Journey file genuinely not found — send empty signal.
+        webviewPanel.webview.postMessage({
+          type: 'journeyContent',
+          target: 'journey',
+          content: '',
+        });
+      }
+    };
+
+    // Watch the companion .journey file so the journey view stays in sync.
+    const journeyWatcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(
+        vscode.Uri.file(journeyUri.fsPath.replace(/[^/\\]+$/, '')),
+        journeyUri.fsPath.replace(/.*[/\\]/, '')
+      )
+    );
+    journeyWatcher.onDidChange(() => pushJourneyToWebview());
+    journeyWatcher.onDidCreate(() => pushJourneyToWebview());
+
+    const pushDocumentToWebview = () => {
+      webviewPanel.webview.postMessage({
+        type: 'update',
+        target: 'board',
+        content: document.getText(),
+      });
+    };
+
+    const docChange = vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.document.uri.toString() === document.uri.toString()) {
+        pushDocumentToWebview();
+      }
+    });
+
+    const viewStateChange = webviewPanel.onDidChangeViewState(() => {
+      if (webviewPanel.visible) {
+        pushDocumentToWebview();
+      }
+    });
+
+    webviewPanel.webview.onDidReceiveMessage(async (msg) => {
+      if (msg?.type === 'ready') {
+        pushDocumentToWebview();
+        return;
+      }
+
+      if (msg?.type === 'journeyReady') {
+        void pushJourneyToWebview();
+        return;
+      }
+
+      if (msg?.type === 'addStepRequest') {
+        const phaseName = typeof msg.phaseName === 'string' ? msg.phaseName.trim() : '';
+        const subPhaseName = typeof msg.subPhaseName === 'string' ? msg.subPhaseName.trim() : '';
+        const stepName = typeof msg.stepName === 'string' ? msg.stepName.trim() : '';
+        const stepDescription =
+          typeof msg.stepDescription === 'string' ? msg.stepDescription.trim() : '';
+
+        if (!phaseName || !subPhaseName || !stepName || !stepDescription) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = this.buildAddStepPrompt({
+          relativePath,
+          phaseName,
+          subPhaseName,
+          stepName,
+          stepDescription,
+        });
+
+        const meta: JourneyActionMeta = {
+          action: 'add',
+          nodeType: 'journeyStep',
+          label: stepName,
+          sourceNodeId: `${phaseName}::${subPhaseName}`,
+          description: stepDescription,
+          sourceNodeType: 'journeyStep',
+          sourceNodeLabel: subPhaseName,
+        };
+
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'modifyStepRequest') {
+        const phaseName = typeof msg.phaseName === 'string' ? msg.phaseName.trim() : '';
+        const subPhaseName = typeof msg.subPhaseName === 'string' ? msg.subPhaseName.trim() : '';
+        const stepName = typeof msg.stepName === 'string' ? msg.stepName.trim() : '';
+        const stepId = typeof msg.stepId === 'string' ? msg.stepId : stepName;
+        const modificationDescription =
+          typeof msg.modificationDescription === 'string' ? msg.modificationDescription.trim() : '';
+
+        if (!phaseName || !subPhaseName || !stepName || !modificationDescription) {
+          return;
+        }
+
+        const rawAttachment = msg.attachment;
+        const attachment: import('../../views/chat/chat-message-handler').ChatFileAttachment | undefined =
+          typeof rawAttachment === 'object' &&
+          rawAttachment !== null &&
+          typeof (rawAttachment as Record<string, unknown>).filename === 'string' &&
+          typeof (rawAttachment as Record<string, unknown>).content === 'string'
+            ? (rawAttachment as import('../../views/chat/chat-message-handler').ChatFileAttachment)
+            : undefined;
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = this.buildModifyStepPrompt({
+          relativePath,
+          phaseName,
+          subPhaseName,
+          stepName,
+          modificationDescription,
+        });
+
+        const meta: JourneyActionMeta = {
+          action: 'modifyStep',
+          nodeId: stepId,
+          label: stepName,
+          phaseName,
+          subPhaseName,
+        };
+
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt, attachment);
+        return;
+      }
+
+      if (msg?.type === 'removeStepRequest') {
+        const phaseName = typeof msg.phaseName === 'string' ? msg.phaseName.trim() : '';
+        const subPhaseName = typeof msg.subPhaseName === 'string' ? msg.subPhaseName.trim() : '';
+        const stepName = typeof msg.stepName === 'string' ? msg.stepName.trim() : '';
+        const stepId = typeof msg.stepId === 'string' ? msg.stepId : stepName;
+
+        if (!phaseName || !subPhaseName || !stepName) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = this.buildRemoveStepPrompt({
+          relativePath,
+          phaseName,
+          subPhaseName,
+          stepName,
+        });
+
+        const meta: JourneyActionMeta = {
+          action: 'remove',
+          nodeId: stepId,
+          nodeType: 'journeyStep',
+          label: stepName,
+        };
+
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'addPhaseRequest') {
+        const phaseName = typeof msg.phaseName === 'string' ? msg.phaseName.trim() : '';
+        const phaseDescription =
+          typeof msg.phaseDescription === 'string' ? msg.phaseDescription.trim() : '';
+        // insertAfterPhaseName: null = beginning, string = after that phase, undefined = end
+        let insertAfterPhaseName: string | null | undefined =
+          msg.insertAfterPhaseName === null
+            ? null
+            : typeof msg.insertAfterPhaseName === 'string'
+              ? msg.insertAfterPhaseName.trim()
+              : undefined;
+
+        // Journey PhaseNode sends insertAfterPhaseNodeId (node ID) — resolve to label
+        if (insertAfterPhaseName === undefined && typeof msg.insertAfterPhaseNodeId === 'string') {
+          const nodeId = (msg.insertAfterPhaseNodeId as string).trim();
+          try {
+            const journeyDoc = await vscode.workspace.openTextDocument(journeyUri);
+            const journeyJson = JSON.parse(journeyDoc.getText()) as {
+              nodes?: Array<{ id: string; data?: { stepName?: string } }>;
+            };
+            const phaseNode = journeyJson.nodes?.find((n) => n.id === nodeId);
+            insertAfterPhaseName = phaseNode?.data?.stepName?.trim() || nodeId;
+          } catch {
+            insertAfterPhaseName = (msg.insertAfterPhaseNodeId as string).trim();
+          }
+        }
+
+        // Journey-originated click: no phaseName yet — open the Add Phase modal on the board side
+        if (!phaseName) {
+          webviewPanel.webview.postMessage({
+            type: 'openAddPhaseModal',
+            target: 'board',
+            insertAfterPhaseName,
+          });
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = this.buildAddPhasePrompt({
+          relativePath,
+          phaseName,
+          phaseDescription,
+          insertAfterPhaseName,
+        });
+
+        const meta: JourneyActionMeta = {
+          action: 'addPhase',
+          label: phaseName,
+          description: phaseDescription || undefined,
+          insertAfterPhaseName,
+        };
+
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'removePhaseRequest') {
+        // Accepts phaseName (from board UI) or phaseNodeId (from journey PhaseNode button).
+        // When phaseNodeId is provided, look up the human-readable label from the journey file.
+        let phaseName = typeof msg.phaseName === 'string' ? msg.phaseName.trim() : '';
+        if (!phaseName && typeof msg.phaseNodeId === 'string') {
+          const nodeId = msg.phaseNodeId.trim();
+          try {
+            const journeyDoc = await vscode.workspace.openTextDocument(journeyUri);
+            const journeyJson = JSON.parse(journeyDoc.getText()) as {
+              nodes?: Array<{ id: string; data?: { stepName?: string } }>;
+            };
+            const phaseNode = journeyJson.nodes?.find((n) => n.id === nodeId);
+            phaseName = phaseNode?.data?.stepName?.trim() || nodeId;
+          } catch {
+            phaseName = nodeId;
+          }
+        }
+
+        if (!phaseName) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = this.buildRemovePhasePrompt({ relativePath, phaseName });
+
+        const meta: JourneyActionMeta = {
+          action: 'removePhase',
+          label: phaseName,
+        };
+
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'updateNodeRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        const data =
+          typeof msg.data === 'object' && msg.data !== null
+            ? (msg.data as Record<string, unknown>)
+            : {};
+        if (!nodeId || Object.keys(data).length === 0) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+        const changedFields = Object.entries(data)
+          .map(([k, v]) => `${k}: "${String(v)}"`)
+          .join(', ');
+
+        const prompt = [
+          `Update step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          `Apply the following changes: ${changedFields}.`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'update',
+          nodeId,
+          nodeType: 'journeyStep',
+          label: found?.name ?? nodeId,
+          data,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'mapAgentRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        const agentId = typeof msg.agentId === 'string' ? msg.agentId.trim() : '';
+        if (!nodeId || !agentId) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+        const agentName = typeof msg.agentName === 'string' ? msg.agentName : agentId;
+        const provider = typeof msg.provider === 'string' ? msg.provider : undefined;
+        const model = typeof msg.model === 'string' ? msg.model : undefined;
+
+        const details = [
+          `agentId: "${agentId}"`,
+          `agentName: "${agentName}"`,
+          provider && `provider: "${provider}"`,
+          model && `model: "${model}"`,
+        ]
+          .filter(Boolean)
+          .join(', ');
+
+        const prompt = [
+          `Map agent to step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          `Set agentMapping to { ${details} }.`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'mapAgent',
+          nodeId,
+          label: found?.name ?? nodeId,
+          agentId,
+          agentName,
+          provider,
+          model,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'removeAgentMappingRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        if (!nodeId) {
+          return;
+        }
+
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+
+        // Extract workflowId, planVersion, and stepNumber from the board document.
+        let workflowId = '';
+        let planVersion: number | undefined;
+        try {
+          const board = JSON.parse(boardText) as {
+            workflowId?: string;
+            planVersion?: number;
+          };
+          workflowId = typeof board.workflowId === 'string' ? board.workflowId.trim() : '';
+          planVersion = typeof board.planVersion === 'number' ? board.planVersion : undefined;
+        } catch {
+          // malformed JSON
+        }
+
+        const stepNumber = found?.stepNumber ?? '';
+
+        if (workflowId && stepNumber) {
+          const actionPayload: Record<string, unknown> = {
+            action: 'clear_step_agent',
+            workflow_id: workflowId,
+            step_number: stepNumber,
+          };
+          if (planVersion !== undefined) {
+            actionPayload['plan_version'] = planVersion;
+          }
+          const meta: JourneyActionMeta = {
+            action: 'clearStepAgent',
+            nodeId,
+            label: found?.name ?? nodeId,
+          };
+          void vscode.commands.executeCommand(
+            SEND_JOURNEY_ACTION_CMD,
+            meta,
+            JSON.stringify(actionPayload)
+          );
+          return;
+        }
+
+        // Fallback: use LLM prose path when board context is unavailable.
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const prompt = [
+          `Remove the agent mapping from step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'removeAgentMapping',
+          nodeId,
+          label: found?.name ?? nodeId,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'mapToolRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        const toolId = typeof msg.toolId === 'string' ? msg.toolId.trim() : '';
+        if (!nodeId || !toolId) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+        const toolName = typeof msg.toolName === 'string' ? msg.toolName : toolId;
+        const serverName = typeof msg.serverName === 'string' ? msg.serverName : undefined;
+
+        const details = [
+          `toolId: "${toolId}"`,
+          `toolName: "${toolName}"`,
+          serverName && `serverName: "${serverName}"`,
+        ]
+          .filter(Boolean)
+          .join(', ');
+
+        const prompt = [
+          `Map tool to step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          `Set toolMapping to { ${details} }.`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'mapTool',
+          nodeId,
+          label: found?.name ?? nodeId,
+          toolId,
+          toolName,
+          serverName,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'removeToolMappingRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        if (!nodeId) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+
+        const prompt = [
+          `Remove the tool mapping from step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'removeToolMapping',
+          nodeId,
+          label: found?.name ?? nodeId,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'addUserRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        const userName = typeof msg.userName === 'string' ? msg.userName.trim() : '';
+        if (!nodeId || !userName) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+        const role = typeof msg.role === 'string' ? msg.role.trim() : undefined;
+
+        const prompt = [
+          `Assign user "${userName}"${role ? ` (role: ${role})` : ''} to step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'addUser',
+          nodeId,
+          label: found?.name ?? nodeId,
+          userName,
+          role,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'removeUserRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        const userName = typeof msg.userName === 'string' ? msg.userName.trim() : '';
+        if (!nodeId || !userName) {
+          return;
+        }
+
+        const relativePath = vscode.workspace.asRelativePath(document.uri);
+        const boardText = document.getText();
+        const found = findActivityById(boardText, nodeId);
+
+        const prompt = [
+          `Remove user "${userName}" from step "${found?.name ?? nodeId}" (id: ${nodeId}) in the board at "${relativePath}".`,
+          '',
+          'Current board state:',
+          '```json',
+          boardText,
+          '```',
+          '',
+          'Return the complete revised plan and updated EXECUTION_PAYLOAD so the .journey, plan markdown, and .board files are regenerated.',
+        ].join('\n');
+
+        const meta: JourneyActionMeta = {
+          action: 'removeUser',
+          nodeId,
+          label: found?.name ?? nodeId,
+          userName,
+        };
+        void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        return;
+      }
+
+      if (msg?.type === 'useAlternateAgentRequest') {
+        const workflowId = typeof msg.workflowId === 'string' ? msg.workflowId.trim() : '';
+        const stepNumber = typeof msg.stepNumber === 'string' ? msg.stepNumber.trim() : '';
+        const selectedAgentId =
+          typeof msg.selectedAgentId === 'string' ? msg.selectedAgentId.trim() : '';
+        const planVersion = typeof msg.planVersion === 'number' ? msg.planVersion : undefined;
+
+        if (!workflowId || !stepNumber || !selectedAgentId) {
+          return;
+        }
+
+        const actionPayload: Record<string, unknown> = {
+          action: 'use_alternate_agent',
+          workflow_id: workflowId,
+          step_number: stepNumber,
+          selected_agent_id: selectedAgentId,
+          selected_from: 'secondaryAgents',
+        };
+        if (planVersion !== undefined) {
+          actionPayload['plan_version'] = planVersion;
+        }
+
+        const meta: JourneyActionMeta = {
+          action: 'useAlternateAgent',
+          nodeId: stepNumber,
+          label: stepNumber,
+        };
+
+        void vscode.commands.executeCommand(
+          SEND_JOURNEY_ACTION_CMD,
+          meta,
+          JSON.stringify(actionPayload)
+        );
+        return;
+      }
+
+      if (msg?.type === 'executeRequest') {
+        const workflowId = typeof msg.workflowId === 'string' ? msg.workflowId.trim() : '';
+        const planVersion = typeof msg.planVersion === 'number' ? msg.planVersion : undefined;
+
+        if (!workflowId) {
+          return;
+        }
+
+        const actionPayload: Record<string, unknown> = {
+          action: 'execute_workflow',
+          workflow_id: workflowId,
+        };
+        if (planVersion !== undefined) {
+          actionPayload['plan_version'] = planVersion;
+        }
+
+        const meta: JourneyActionMeta = {
+          action: 'executeWorkflow',
+          nodeId: workflowId,
+          label: 'Execute Workflow',
+        };
+
+        void vscode.commands.executeCommand(
+          SEND_JOURNEY_ACTION_CMD,
+          meta,
+          JSON.stringify(actionPayload)
+        );
+        return;
+      }
+
+      if (msg?.type === 'removeNodeRequest') {
+        // Forwarded from the embedded journey view — operate on the companion .journey file.
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        if (!nodeId) {
+          return;
+        }
+        try {
+          const journeyDoc = await vscode.workspace.openTextDocument(journeyUri);
+          handleRemoveNodeRequest(journeyDoc, msg);
+        } catch {
+          /* companion journey file not found */
+        }
+        return;
+      }
+
+      if (msg?.type === 'addNodeRequest') {
+        // Forwarded from the embedded journey view — operate on the companion .journey file.
+        const label = typeof msg.label === 'string' ? msg.label.trim() : '';
+        if (!label) {
+          return;
+        }
+        try {
+          const journeyDoc = await vscode.workspace.openTextDocument(journeyUri);
+          handleAddNodeRequest(journeyDoc, msg);
+        } catch {
+          /* companion journey file not found */
+        }
+        return;
+      }
+
+      if (msg?.type === 'exploreExtensionsRequest') {
+        const nodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : '';
+        if (!nodeId) {
+          return;
+        }
+        const found = findActivityById(document.getText(), nodeId);
+        void vscode.commands.executeCommand(
+          OPEN_EXTENSIONS_FOR_STEP_CMD,
+          nodeId,
+          found?.name ?? nodeId,
+          document.uri
+        );
+      }
+    });
+
+    webviewPanel.onDidDispose(() => {
+      docChange.dispose();
+      viewStateChange.dispose();
+      journeyWatcher.dispose();
+    });
+  }
+}

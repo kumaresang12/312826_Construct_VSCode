@@ -1,0 +1,572 @@
+[
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 1,
+    "stepName": "Conduct Assessment for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method provides a structured approach to assess the current data landscape. It examines the existing data architecture, integration pipelines, data stores, governance practices, quality controls, security measures, and consumption patterns to identify shortfalls."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 2,
+    "stepName": "Prioritize Process Performance Lead Indicators",
+    "stepDescription": "This method describes the process of comparing a client’s lead key performance indicators (KPIs) and lag business outcome indicators (BOIs) against internal and external benchmarks to assess performance gaps. It determines the degree of correlation between lead and lag indicators and identifies drivers contributing to these gaps."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 3,
+    "stepName": "Design & Execute Experiment (Proof-of-Concept) for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method focuses on designing and executing small-scale experiments for a modern data platform. These experiments are used to validate data platform technologies, architectural patterns, and data processing approaches in a controlled environment."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 4,
+    "stepName": "Capture Client Expectations",
+    "stepDescription": "This method provides an approach for understanding and capturing clients’ expectations. Client expectations are relationship-driven, and they outline a shared vision for how Accenture will partner with clients to achieve their business objectives."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 5,
+    "stepName": "Define Requirements for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method captures and validates the business and technical requirements needed to modernize the organization’s data landscape. It clarifies requirements related to data quality, governance, integration, accessibility and platform performance so they can be assessed against scope, feasibility and the target data platform architecture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 6,
+    "stepName": "Explore the Possible",
+    "stepDescription": "Explore the Possible method encourages organizations to look beyond the current limitations and conventional wisdom to consider new business models, market opportunities, technologies, and ways of working that could transform the organizations’ operations, customer experience and competitive position. It refers to the process of identifying, evaluating, and understanding the full range of opportunities and innovations that could drive the business forward and achieve transformational growth by adapting to and taking advantage of market shifts and adapting to future forces."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 7,
+    "stepName": "Define Architecture Blueprint for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method provides a structured way to document architecture across enterprise, portfolio, engagement, and system levels to support modernization objectives. It connects business requirements to data platform architectural decisions, establishing traceability from conceptual direction through logical structure, physical realization, and transition planning, while treating governance, security, scalability, and compliance as foundational considerations."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 8,
+    "stepName": "Define Transformation Ambition for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines the organization’s ambition for its future data platform capabilities by outlining the strategic direction and scope for modernization along with the outcomes the platform is expected to enable."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 9,
+    "stepName": "Define Performance Outcomes",
+    "stepDescription": "This method refines the overarching vision statement of the transformation into actionable and measurable goals. It further helps in defining high-level key performance indicators (KPIs) to measure the progress in achieving these goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 10,
+    "stepName": "Define Future Capabilities & Value Potential for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method identifies the future data-related capabilities the organization needs to support its modernization ambition. It frames how data governance, data management, analytics enablement, and platform-operating capabilities come together in value streams and contribute to transformation outcomes."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 11,
+    "stepName": "Define Business & Technology Blueprints for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method produces a technical blueprint that outlines how modern data capabilities, including ingestion, processing, storage, governance, and analytics integrate with enterprise processes and systems to support value realization."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 12,
+    "stepName": "Define Initiatives",
+    "stepDescription": "The Define Initiatives method provides a structured approach for identifying and defining the initiatives required to achieve the transformation goals of an organization. This method helps in identifying the changes needed to deliver the transformation value across value streams, evaluates existing and planned initiatives to identify opportunities to consolidate, augment, or stop existing initiatives to produce a prioritized list of initiatives needed to achieve the change scope, and estimating the potential financial investment required to achieve the transformation goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 13,
+    "stepName": "Define Business & Technology Roadmaps",
+    "stepDescription": "This method sequences initiatives to deliver the organization’s target operating model and technology landscape. Prioritization is based on factors such as business impact, technology dependencies, delivery feasibility, and contribution to strategic outcomes."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 14,
+    "stepName": "Define Integrated Roadmap & Value Case",
+    "stepDescription": "Define Integrated Roadmap & Value Case method articulates the process of estimating costs and benefits associated with a transformation and providing an integrated view of the initiatives across the transformation journey. It helps in building a detailed value case (360° Value Case) with estimation at an initiative level, with the estimation including both financial and non-financial impacts."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 15,
+    "stepName": "Define Engagement Scope",
+    "stepDescription": "The Define Engagement Scope method defines and documents the specific boundaries, deliverables, constraints and objectives of an engagement. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 16,
+    "stepName": "Define Engagement Solution",
+    "stepDescription": "The Define Engagement Solution method defines the solution of an engagement and all its necessary components. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 17,
+    "stepName": "Negotiate Commercial Agreement",
+    "stepDescription": "Negotiate Commercial Agreement is a method that focuses on establishing and formalizing the commercial terms of an engagement. It allows for alignment between the client’s expectations and the company’s operational and financial capabilities, addressing elements such as pricing models, value propositions, and contractual obligations."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 18,
+    "stepName": "Define Change",
+    "stepDescription": "This method is the strategic framework that defines, aligns, integrates, and guides all change activities across an organization’s transformation journey. It articulates a value-led change strategy and designs the human experience that brings it to life."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 19,
+    "stepName": "Define Communication",
+    "stepDescription": "The Define Communication Method is the strategic framework that aligns and operationalizes communications across an engagement or transformation. It connects intent to execution by: setting goals and standards (Communications Blueprint), sequencing messages and milestones (Communications Roadmap), governing how work gets done (Stakeholder Communication Approach), and activating targeted messages and dialogues (Stakeholder Communication & Engagement Plan)."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 20,
+    "stepName": "Define Learning",
+    "stepDescription": "Define Learning is a method that establishes the enterprise learning strategy and translates it into role-level plans, so people build the skills and behaviors for future-state work. It produces two deliverables, the Learning Approach and Role-Based Learning Plan which clarifies how learning aligns to governance, delivery modalities, measurement, roadmap, resourcing, and sustainment."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 21,
+    "stepName": "Plan Quality Management for Data Platform Modernization",
+    "stepDescription": "Execute the Plan Quality Management for Data Platform Modernization method to produce key deliverables. Outputs include: Quality Management Plan for Data Platform Modernization."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 22,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 23,
+    "stepName": "Plan Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° Value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 24,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 25,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 26,
+    "stepName": "Define Integrated Delivery Governance",
+    "stepDescription": "This method defines the processes, roles, responsibilities and tools for directing an engagement. It sets governance principles to run an engagement sustainably, based on expectations and split of responsibilities and ownership between the parties (like Accenture, client and the ecosystem partner or supplier) involved."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 27,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 28,
+    "stepName": "Define Engagement Financial Management",
+    "stepDescription": "This method describes the processes, roles and responsibilities for managing the financial aspects of an engagement. It produces the financial controls for the engagement, defines how the costs and revenues will be estimated, budgeted, baselined, monitored, and controlled throughout an engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 29,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 30,
+    "stepName": "Define Engagement Scope & Work Management",
+    "stepDescription": "This method creates the management plans that document how the engagement scope and work are managed and controlled, including processes, responsibilities, actions, and documentation throughout the engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 31,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 32,
+    "stepName": "Define Release Management",
+    "stepDescription": "This method provides guidelines for defining a management plan covering the approach and processes for managing release(s) and their dependencies in an engagement."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 33,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 34,
+    "stepName": "Define Risks, Issues, Actions, Decisions, Assumptions & Defects Management",
+    "stepDescription": "This method establishes management plans for managing risks, issues, actions, defects, assumptions, and decisions in an engagement. These deliverables provide the approach and processes to effectively handle risks, address issues, drive actions, resolve defects and arbitrate decisions and assumptions."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 35,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 36,
+    "stepName": "Define Talent Demand & Fulfillment Management",
+    "stepDescription": "This method explains the strategy for managing the engagement’s talent demand, including role fulfillment, onboarding, and offboarding throughout the engagement lifecycle. It provides a systematic approach, principles, and procedures to manage and control talent operations against demand, covering the onboarding or offboarding process and overseeing the orientation materials for selected talent."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 37,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 38,
+    "stepName": "Define Work Environment, Connectivity & Access",
+    "stepDescription": "The Define Work Environment, Connectivity & Access method details the steps to create the work environment and connectivity plan for the new team’s delivery unit. It describes the responsibilities of Accenture and the client in implementing the work environment, office facilities, user provisioning, system access, communications equipment and other work environment technologies to deliver services."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 39,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 40,
+    "stepName": "Deploy Engagement Management Tools",
+    "stepDescription": "Deploy Engagement Management Tools establishes the tooling landscape for an engagement from definition and setup to training which were previously solutioned. It may include tools related to various phases like work management tools, design tools, testing tools, development tools, configuration management tools, and more, with exclusion of the tool’s instances included in the technology environments."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 41,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 42,
+    "stepName": "Define Ecosystem Partner & Supplier Management",
+    "stepDescription": "This method establishes an approach to identify and define relationships with ecosystem partners and suppliers to achieve business objectives. It involves defining roles, responsibilities, collaboration mechanisms, adherence to legal and regulatory compliance, performance alignment to create value."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 43,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 44,
+    "stepName": "Design & Execute Experiment (Proof-of-Concept) for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method focuses on designing and executing small-scale experiments for a modern data platform. These experiments are used to validate data platform technologies, architectural patterns, and data processing approaches in a controlled environment."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 45,
+    "stepName": "Define Requirements for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method captures and validates the business and technical requirements needed to modernize the organization’s data landscape. It clarifies requirements related to data quality, governance, integration, accessibility and platform performance so they can be assessed against scope, feasibility and the target data platform architecture."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 46,
+    "stepName": "Define Architecture Blueprint for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method provides a structured way to document architecture across enterprise, portfolio, engagement, and system levels to support modernization objectives. It connects business requirements to data platform architectural decisions, establishing traceability from conceptual direction through logical structure, physical realization, and transition planning, while treating governance, security, scalability, and compliance as foundational considerations."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 47,
+    "stepName": "Design Architecture for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method focuses on designing the architectural components that support a modern data platform, including data domains, storage patterns, processing layers, integration mechanisms, data quality, data security and governance structures. It defines how data is organized, connected and made available across the platform, and specifies the architecture required for ingestion, transformation and consumption within the broader solution architecture."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 48,
+    "stepName": "Design & Model Business Processes",
+    "stepDescription": "Design & Model Business Processes is the detailing and designing of the business processes in the end-state solution. It is intended to be a long-lasting document beyond the usage within the project."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 49,
+    "stepName": "Design User Experience",
+    "stepDescription": "Design User Experience produces the design and design artefacts for the user experience (UX) of a product or service. It focuses on understanding the requirements, users, their needs, and their goals, and then preparing inputs for the Design Application to enable a seamless, intuitive, and engaging experience."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 50,
+    "stepName": "Design Application for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method applies application design practices to data-centric platforms by translating approved architecture and data design decisions into implementable application component designs. The method focuses on defining how data platform application components are implemented to support data ingestion, processing, persistence, and consumption within cloud-native and distributed environments."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 51,
+    "stepName": "Establish Technology Environments & Tools for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method establishes and configures technology environments (e. g."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 52,
+    "stepName": "Configure Packaged Software for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method focuses on configuring vendor-provided or packaged data platform components to support the target modern data platform. It covers applying configuration options for cloud services and managed data platform products, including ingestion, processing, governance, security, and analytics capabilities."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 53,
+    "stepName": "Maintain Technology Environments & Tools",
+    "stepDescription": "This method aims to keep technology environments and tools stable, secure, healthy, and performing optimally. This method involves regular monitoring, maintenance, and updates to the technology environments, including development, test, production, and production support environments."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 54,
+    "stepName": "Plan Testing for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines how testing will be planned and carried out across the modern data platform, which processes data in three stages - from raw data ingestion (Bronze) to cleaned and standardized data (Silver), and to business-ready data used for reporting and analytics (Gold). The Test Plan and Test Approach cover the different stages of testing across the four data products-Raw (Bronze), Source-aligned (Silver), Business (Gold), and Enterprise (Gold) including functional and non-functional validations, data integrity checks, data lineage, and quality checks, following a defined timeline to meet business, technical, and quality goals."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 55,
+    "stepName": "Prepare & Execute Functional Testing for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method validates the functional behavior of the modernized platform by testing data ingestion, transformation logic, business rule implementation, and end-to-end data flow across the three data layers: bronze (raw and unprocessed data), silver (cleansed and standardized data), and gold (curated, analytics-ready data). It also covers four data products: raw (original source data from multiple source systems), source-aligned (harmonized across systems), business (enriched with domain logic), and enterprise (consolidated for organization-wide insights)."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 56,
+    "stepName": "Prepare & Execute Technology Testing for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this validates the non-functional behavior of the modern data platform against the defined performance and stability requirements. It verifies that data ingestion pipelines, transformation processes, and data products operate within the defined response-time, throughput, and capacity thresholds."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 57,
+    "stepName": "Prepare & Execute Security Testing",
+    "stepDescription": "This method is necessary when developing an application or environment for clients. This method helps the project team to validate that they have developed a secure and robust application or environment that will limit the risk of exposing clients or their customers' information to non-authorized third parties."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 58,
+    "stepName": "Prepare & Execute Acceptance Testing for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method extends User Acceptance Testing (UAT) to validate that the modern data platform supports end-to-end business use of data, from raw ingestion through to business-aligned outputs, and that data processed across platform layers meets agreed business requirements. It confirms that data products and outputs are fit for production use by business users, including readiness from data quality, governance, security, and usability perspective, in line with enterprise and data governance standards."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 59,
+    "stepName": "Plan Data Migration for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines how data will be migrated from legacy platforms to the modern data platform. It defines the migration scope, identifies the datasets involved, outlines the required transformations, and sequences the activities needed to move and validate data across the platform."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 60,
+    "stepName": "Design & Build Data Migration Processes & Components for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines the end-to-end approach for designing and building data migration processes that move historical data into a modern data platform. It aligns data migration activities to a medallion architecture, a layered data design pattern in which data progresses from Bronze (raw, source-aligned data), through Silver (cleansed, standardized, and conformed data), to Gold layers (curated, business-ready data), supporting the transformation of data from source systems to the target platform."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 61,
+    "stepName": "Test Data Migration",
+    "stepDescription": "The Test Data Migration method describes the processes to test data migration runs and confirm data is transferred correctly from one system to another without any errors or loss of data. Data migration rehearsals are one type of test data migration."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 62,
+    "stepName": "Execute Data Migration",
+    "stepDescription": "This method describes the activities to migrate data for various purposes, like application go-live releases or transition from legacy environments, or obfuscating sensitive information and executing the tested Data Migration Plan, following the engagement delivery approach and Data Migration Plan, whether the approach is major load based or uses iterative data migrations (mini-migrations). This method can also migrate data to controlled application environments for User Acceptance Testing, Performance Testing, and similar efforts."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 63,
+    "stepName": "Plan Go-Live & Hypercare for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines the framework for planning and executing both the technical and business go-live activities of the modern data platform. It covers deployment coordination, transition to production environments, and initial stabilization through hypercare."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 64,
+    "stepName": "Prepare & Execute Technical Go-Live for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method validates that the Modern Data Platform environment is deployed to production and operational. It confirms that all data pipelines, integrations, and components are functioning as intended, enabling secure, reliable management of live workloads and data flows."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 65,
+    "stepName": "Prepare & Execute Business Go-Live for Data Platform Modernization",
+    "stepDescription": "In the context of Data Platform Modernization, this method defines the process for preparing and transitioning the modern data platform into business operation. It details the steps, roles, readiness checks, and validation measures required to confirm that the platform is integrated, governed, and insight-ready, enabling users across domains to access, manage, and use data for reporting, decision-making, and daily operations."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 66,
+    "stepName": "Introduce Service to Client",
+    "stepDescription": "Introduce Service to Client is a method that prepares the client's IT operations team to support a new product or service. It executes the IT Operations Service Introduction Plan that was created by Plan Go-Live & Hypercare and documents the results."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 67,
+    "stepName": "Design Change, Learning & Communication Journey",
+    "stepDescription": "The Design Change, Learning & Communication Journey method is a comprehensive framework to design the deliverables needed for the change journey. It was created to manage the design of stakeholder communications, learning initiatives, and engagement strategies during organizational transformations."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 68,
+    "stepName": "Develop Change, Learning & Communication Journey",
+    "stepDescription": "The Develop Change, Learning, and Communication Journey method serves as a framework for developing and generating change, communication, engagement material, and learning materials. It focuses on activating change champions, engaging stakeholders, and developing learning content and supporting materials in alignment with engagement strategies and roadmaps."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 69,
+    "stepName": "Deliver Change, Learning & Communication Journey",
+    "stepDescription": "The Deliver Change, Learning & Communication Journey method provides leadership and components needed for delivering continuous change. It ensures an experience-led, data-driven journey and effective communication, stakeholder engagement, training and learning deployment."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 70,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 71,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 72,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 73,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 74,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 75,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 76,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 77,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 78,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 79,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 80,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 81,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 82,
+    "stepName": "Maintain Technology Environments & Tools",
+    "stepDescription": "This method aims to keep technology environments and tools stable, secure, healthy, and performing optimally. This method involves regular monitoring, maintenance, and updates to the technology environments, including development, test, production, and production support environments."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 83,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 84,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 85,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 86,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 87,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 88,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 89,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 90,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 91,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 92,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 93,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 94,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 95,
+    "stepName": "Close Engagement",
+    "stepDescription": "This method is the formal process of finalizing and closing an engagement or contract. It records lessons learnt, archive reusable information and documents."
+  }
+]

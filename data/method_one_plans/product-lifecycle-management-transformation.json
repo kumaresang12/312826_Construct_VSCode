@@ -1,0 +1,362 @@
+[
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 1,
+    "stepName": "Conduct Assessment for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this deliverable follows a structured process to assess the existing processes, identify business objectives, and map high-level processes for a potential PLM solution implementation. The evaluation identifies opportunities, risks, and constraints to refine PLM design, architecture, and the PLM implementation plan."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 2,
+    "stepName": "Capture Client Expectations",
+    "stepDescription": "This method provides an approach for understanding and capturing clients’ expectations. Client expectations are relationship-driven, and they outline a shared vision for how Accenture will partner with clients to achieve their business objectives."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 3,
+    "stepName": "Define Requirements for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method provides an overview of the business requirements, gaps and functional rules for PLM."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 4,
+    "stepName": "Define Architecture Blueprint",
+    "stepDescription": "Define Architecture Blueprint describes a systematic approach used to conceptualize, design, and document the architecture blueprint of a solution within a software development engagement. This method is integral to ensuring that the solution aligns with business goals, adheres to technical requirements, and can be effectively implemented and transitioned into operational use."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 5,
+    "stepName": "Design Architecture for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), Data Architecture for PLM, Application Architecture for PLM, and Security Architecture Design for PLM are usually out of scope for Accenture in the Engagement Commercial Agreement and executed by the PLM vendor and/or the operations team (PLM run team)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 6,
+    "stepName": "Design & Model Business Processes for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method focuses on documenting how operational processes are structured, modified, or designed in PLM, and how these changes lead to desired business outcomes. It provides visualization and an understanding of the flow and connections between business processes across the product lifecycle."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 7,
+    "stepName": "Design Application for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method defines the detailed design in alignment with core PLM capabilities such as Bill of Materials (BOM) structuring, change management, and document versioning. It also includes updates to the sequencing of documentation to align with the PLM implementation flow and provide traceability by mapping each design element directly to its corresponding PLM feature."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 8,
+    "stepName": "Define Engagement Solution",
+    "stepDescription": "The Define Engagement Solution method defines the solution of an engagement and all its necessary components. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 9,
+    "stepName": "Negotiate Commercial Agreement for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), the engagement is contracted and executed one stage at a time, while also providing the projection for the full engagement roadmap. Throughout the engagement lifecycle, the commercial agreement is refined and finalized for each upcoming stage, based on the updated scope and agreed terms."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 10,
+    "stepName": "Establish Technology Environments & Tools for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method defines the set up and configuration of on-premise or cloud infrastructure across the application lifecycle. This includes the creation and maintenance of dedicated environments for development, integration, testing, sandbox, training, production, production support, and disaster recovery."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 11,
+    "stepName": "Configure Packaged Software for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method details the mapping and unit testing of configuration choices for specific features for PLM systems. Each feature is created within the Application Lifecycle Management (ALM) tool and is defined by a related group of configuration choices."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 12,
+    "stepName": "Build, Fix, Unit & Assembly Test Components for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method validates the business requirements for a PLM system to identify the out of the box (OOTB) components, as well as the configurations and customizations which are not part of OOTB. It also includes developing individual components, identifying and fixing defects, performing unit-level tests, and assembling components to test the complete feature within the PLM system."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 13,
+    "stepName": "Maintain Technology Environments & Tools",
+    "stepDescription": "This method aims to keep technology environments and tools stable, secure, healthy, and performing optimally. This method involves regular monitoring, maintenance, and updates to the technology environments, including development, test, production, and production support environments."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 14,
+    "stepName": "Plan Testing",
+    "stepDescription": "This method reviews and refines high-level testing expectations to define and document the precise scope of testing, along with needed testing types and test phases. The method produces the testing strategy, and the operational guide of testing activities, for an engagement."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 15,
+    "stepName": "Prepare & Execute Functional Testing for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method guides the setup and execution of functional testing of the feature and its related processes for PLM systems. It follows the Test Plan created during the planning stage, where the team prepares the test data, runs the tests, records the results, and verifies that the system works as expected based on its functional requirements."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 16,
+    "stepName": "Prepare & Execute Technology Testing for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method does not fall within the scope of Accenture in the Engagement Commercial Agreement. The PLM vendor and/or the operations team (PLM run team) usually carry out the related activities."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 17,
+    "stepName": "Prepare & Execute Security Testing for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method does not fall within the scope of Accenture in the Engagement Commercial Agreement and is usually carried out by the PLM vendor and/or the operations team (PLM run team)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 18,
+    "stepName": "Prepare & Execute Acceptance Testing for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method guides users by familiarizing them with the PLM system to execute acceptance tests, as well as by defining roles and responsibilities for both business groups and PLM service providers. The quality assurance (QA) team in collaboration with stakeholders (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 19,
+    "stepName": "Plan Data Migration for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method focuses on the process in evaluating existing data, defining the migration scope and objectives, conducting workshops for migration planning, and developing a detailed data migration and mock execution process for PLM systems. It addresses challenges like business unit dependencies, constant scope changes, and data quality issues by specific mitigation strategies through stakeholder engagement, structured planning, and early data quality assessments."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 20,
+    "stepName": "Design & Build Data Migration Processes & Components for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method describes the approach to map source-to-target data with business, functional and migration teams, identify data owners, manage migration efforts and data protection for PLM systems."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 21,
+    "stepName": "Test Data Migration for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method outlines the process for validating the data migrated from the source system (e. g."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 22,
+    "stepName": "Execute Data Migration for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method details the data migration activities from current to target PLM system. This includes finalizing freeze, extracting, transforming and loading, performing dual maintenance, validating the data, and documenting the results."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 23,
+    "stepName": "Plan Application Migration for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method refers to the upgrade of the current PLM application version to the latest target version. It also refers to the process of moving the entire PLM footprint (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 24,
+    "stepName": "Execute Application Migration for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method outlines the steps for upgrading the application from the current to the target PLM version as defined in the Application Migration Plan for PLM. The upgrade introduces changes across several areas, including features upgrade, compliance, performance, product vendor support, security and collaboration."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 25,
+    "stepName": "Plan Go-Live & Hypercare",
+    "stepDescription": "This method covers thorough preparations and coordination for the deployment (go-live) of a software application or system, plans for introducing the recipient organization’s IT operations and business users to the new service (service introduction), and the preparation for the period of high alertness typically occurring within the first few weeks after the go-live date (hypercare). Go-Live marks the point at which the new software becomes operational and is utilized in a live, real-world setting."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 26,
+    "stepName": "Prepare & Execute Technical Go-Live",
+    "stepDescription": "This method is the process of deploying software to the live environment before making it accessible to users. It also includes testing to ensure everything works as expected."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 27,
+    "stepName": "Prepare & Execute Business Go-Live",
+    "stepDescription": "This method describes the process of enabling the new system for business users. While Prepare & Execute Technical Go-Live confirms that the system is available in the live environment, the business go-live focuses on the broader organizational and operational aspects of a new solution becoming operational."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 28,
+    "stepName": "Introduce Service to Client",
+    "stepDescription": "Introduce Service to Client is a method that prepares the client's IT operations team to support a new product or service. It executes the IT Operations Service Introduction Plan that was created by Plan Go-Live & Hypercare and documents the results."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 29,
+    "stepName": "Prepare & Execute Hypercare",
+    "stepDescription": "Hypercare, also known as \"post-launch support,\" occurs once the software has been approved from all required testing, or after the software product is launched or deployed to production. Hypercare is not always in the contractual scope."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 30,
+    "stepName": "Prepare & Execute Warranty",
+    "stepDescription": "The term \"warranty\" refers to a long-term commitment to address and fix any defects or issues that may have been discovered after the initial launch solution. It involves understanding the terms of the warranty period and the activities that are within scope per the Engagement Commercial Agreement, identifying the team that will perform the activities during warranty, ensuring the relevant environment and tools are available for fixing issues, fixing defects accepted within the scope of the claim and finally categorizing and reporting on the fixes."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 31,
+    "stepName": "Define Change",
+    "stepDescription": "This method is the strategic framework that defines, aligns, integrates, and guides all change activities across an organization’s transformation journey. It articulates a value-led change strategy and designs the human experience that brings it to life."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 32,
+    "stepName": "Design Change, Learning & Communication Journey",
+    "stepDescription": "The Design Change, Learning & Communication Journey method is a comprehensive framework to design the deliverables needed for the change journey. It was created to manage the design of stakeholder communications, learning initiatives, and engagement strategies during organizational transformations."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 33,
+    "stepName": "Develop Change, Learning & Communication Journey",
+    "stepDescription": "The Develop Change, Learning, and Communication Journey method serves as a framework for developing and generating change, communication, engagement material, and learning materials. It focuses on activating change champions, engaging stakeholders, and developing learning content and supporting materials in alignment with engagement strategies and roadmaps."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 34,
+    "stepName": "Deliver Change, Learning & Communication Journey",
+    "stepDescription": "The Deliver Change, Learning & Communication Journey method provides leadership and components needed for delivering continuous change. It ensures an experience-led, data-driven journey and effective communication, stakeholder engagement, training and learning deployment."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 35,
+    "stepName": "Define Communication",
+    "stepDescription": "The Define Communication Method is the strategic framework that aligns and operationalizes communications across an engagement or transformation. It connects intent to execution by: setting goals and standards (Communications Blueprint), sequencing messages and milestones (Communications Roadmap), governing how work gets done (Stakeholder Communication Approach), and activating targeted messages and dialogues (Stakeholder Communication & Engagement Plan)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 36,
+    "stepName": "Define Learning",
+    "stepDescription": "Define Learning is a method that establishes the enterprise learning strategy and translates it into role-level plans, so people build the skills and behaviors for future-state work. It produces two deliverables, the Learning Approach and Role-Based Learning Plan which clarifies how learning aligns to governance, delivery modalities, measurement, roadmap, resourcing, and sustainment."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 37,
+    "stepName": "Plan Quality Management",
+    "stepDescription": "This method outlines quality standards, processes, practices, and guidelines to enable delivery performance through the implementation of quality management activities (quality planning, control, assurance, and improvement). It establishes processes to verify the gaps in deliverables through engagement level control activities (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 38,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 39,
+    "stepName": "Plan Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° Value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 40,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 41,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 42,
+    "stepName": "Define Integrated Delivery Governance",
+    "stepDescription": "This method defines the processes, roles, responsibilities and tools for directing an engagement. It sets governance principles to run an engagement sustainably, based on expectations and split of responsibilities and ownership between the parties (like Accenture, client and the ecosystem partner or supplier) involved."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 43,
+    "stepName": "Direct Engagement for PLM",
+    "stepDescription": "In context of Product Lifecycle Management (PLM), this method outlines the use of Application Lifecycle Management (ALM) tool as the single source of truth for both client facing and internal Accenture engagement governance. The engagement follows a stage gated approach, committing to each stage incrementally while providing projections for subsequent stages."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 44,
+    "stepName": "Define Engagement Financial Management",
+    "stepDescription": "This method describes the processes, roles and responsibilities for managing the financial aspects of an engagement. It produces the financial controls for the engagement, defines how the costs and revenues will be estimated, budgeted, baselined, monitored, and controlled throughout an engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 45,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 46,
+    "stepName": "Define Engagement Scope & Work Management for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method describes the iterative ways of working while keeping the scope and timeline fixed at each engagement stage (e. g."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 47,
+    "stepName": "Govern Engagement Scope & Work for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method focuses on governing the engagement in line with business specifications based on fixed scope and timeline for each stage. It recommends the use of Application Lifecycle Management (ALM) tools to establish standards and to manage the deliverables."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 48,
+    "stepName": "Define Release Management",
+    "stepDescription": "This method provides guidelines for defining a management plan covering the approach and processes for managing release(s) and their dependencies in an engagement."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 49,
+    "stepName": "Govern Releases for PLM",
+    "stepDescription": "This method provides a structured and controlled approach to delivering one or more releases where the scope and requirements are fixed, following a stage gated process and compliance with predefined criteria and plans. The release governance is conducted jointly with the governance of the workplan."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 50,
+    "stepName": "Define Risks, Issues, Actions, Decisions, Assumptions & Defects Management",
+    "stepDescription": "This method establishes management plans for managing risks, issues, actions, defects, assumptions, and decisions in an engagement. These deliverables provide the approach and processes to effectively handle risks, address issues, drive actions, resolve defects and arbitrate decisions and assumptions."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 51,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 52,
+    "stepName": "Define Talent Demand & Fulfillment Management",
+    "stepDescription": "This method explains the strategy for managing the engagement’s talent demand, including role fulfillment, onboarding, and offboarding throughout the engagement lifecycle. It provides a systematic approach, principles, and procedures to manage and control talent operations against demand, covering the onboarding or offboarding process and overseeing the orientation materials for selected talent."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 53,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 54,
+    "stepName": "Define Work Environment, Connectivity & Access",
+    "stepDescription": "The Define Work Environment, Connectivity & Access method details the steps to create the work environment and connectivity plan for the new team’s delivery unit. It describes the responsibilities of Accenture and the client in implementing the work environment, office facilities, user provisioning, system access, communications equipment and other work environment technologies to deliver services."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 55,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 56,
+    "stepName": "Deploy Engagement Management Tools for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method also incorporates \"collaboration\" and \"engagement management\" as categories of engagement tools for PLM."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 57,
+    "stepName": "Support Engagement Management Tools for PLM",
+    "stepDescription": "In the context of Product Lifecycle Management (PLM), this method provides an overview on the engagement management tools for PLM engagements as described in the Work Environment Management Plan for PLM deliverable."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 58,
+    "stepName": "Define Ecosystem Partner & Supplier Management",
+    "stepDescription": "This method establishes an approach to identify and define relationships with ecosystem partners and suppliers to achieve business objectives. It involves defining roles, responsibilities, collaboration mechanisms, adherence to legal and regulatory compliance, performance alignment to create value."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 59,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 60,
+    "stepName": "Close Engagement",
+    "stepDescription": "This method is the formal process of finalizing and closing an engagement or contract. It records lessons learnt, archive reusable information and documents."
+  }
+]

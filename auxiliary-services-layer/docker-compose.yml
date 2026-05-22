@@ -1,0 +1,42 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: construct-vscode/canvas-asl:latest
+    container_name: canvas-asl
+    ports:
+      - '8001:8001'
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - asl-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: canvas-asl-postgres
+    ports:
+      - '5433:5432'
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asl-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  asl-network:
+    driver: bridge

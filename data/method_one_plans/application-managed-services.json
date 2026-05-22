@@ -1,0 +1,722 @@
+[
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 1,
+    "stepName": "Conduct Assessment",
+    "stepDescription": "This method provides a structured approach to run any type of assessment. While an assessment is typically conducted to close information gaps needed to create a deliverable, in some cases, it may be the primary scope of the engagement (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 2,
+    "stepName": "Conduct Assessment for Managed Services Transition Due Diligence",
+    "stepDescription": "In the context of Managed Services Mobilization (Start Up), this method variant validates transition solution and assumptions to mitigate commercial, delivery, and contractual risks. During due diligence assessment, assumptions, risks, and issues are gathered, assessed, and validated pre- or post-contract."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 3,
+    "stepName": "Conduct Assessment for Managed Services Tools Deployment",
+    "stepDescription": "Execute the Conduct Assessment for Managed Services Tools Deployment method to produce key deliverables. Outputs include: Assessment Ambition, Assessment Scope & Solution, Assessment Execution Results."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 4,
+    "stepName": "Conduct Assessment for As-Is Service Management Process",
+    "stepDescription": "In the context of Managed Services Mobilization (Start Up), this method provides an approach to understanding the As-Is process across the focus areas (service management process areas, service management tools, governance and reports, third party and other interfaces, knowledge materials and availability). It also identifies gaps, provides recommendations to bridge the gaps and changes to Transition Solution if needed."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 5,
+    "stepName": "Conduct Assessment for Service Validation",
+    "stepDescription": "In the context of Service Validation, this method also outlines the processes for examining the functionalities of newly introduced or modified services, validating their alignment with business requirements, identifying latent issues or gaps that require attention, and determining the final service disposition. The outcome of this assessment provides insights for the IT Service Design and support decision-making."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 6,
+    "stepName": "Design & Execute Experiment (Proof-of-Concept)",
+    "stepDescription": "Design & Execute Experiment (Proof-of-Concept) provides a structured approach to run the experiment needed to prove something, validate assumptions, explore the unknown, verify the fit for purpose of a specific technology or application. Different types of experiments exist, main to consider are: Proof-of-Concept (PoC) to prove or validate a concept (for example, a certain design can meet the performance requirements, or a specific solution provides the expected results in terms of security or a design concept can be implemented)."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 7,
+    "stepName": "Capture Client Expectations",
+    "stepDescription": "This method provides an approach for understanding and capturing clients’ expectations. Client expectations are relationship-driven, and they outline a shared vision for how Accenture will partner with clients to achieve their business objectives."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 8,
+    "stepName": "Define Requirements",
+    "stepDescription": "This method captures, documents, and validates engagement requirements, assessing them against the engagement scope, contractual obligations and solution feasibility. This method facilitates stakeholder collaboration to define detailed requirements that serve as the foundation for implementation, quality assurance processes, and acceptance criteria."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 9,
+    "stepName": "Define Transformation Ambition for Application Managed Services",
+    "stepDescription": "In the context of Application Managed Services, Define Transformation Ambition provides a guidance on how to transform to new ways of working. A value-aligned operating model is a self-sustaining ecosystem which represents how an organization collaborate and coordinate to deliver value to its beneficiaries (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 10,
+    "stepName": "Define Business & Technology Roadmaps for Application Managed Services",
+    "stepDescription": "In the context of Application Managed Services, it provides a guide on drafting a roadmap, outlines the benefits, and key considerations to pivot towards a value-aligned operating model."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 11,
+    "stepName": "Define Engagement Solution",
+    "stepDescription": "The Define Engagement Solution method defines the solution of an engagement and all its necessary components. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 12,
+    "stepName": "Negotiate Commercial Agreement",
+    "stepDescription": "Negotiate Commercial Agreement is a method that focuses on establishing and formalizing the commercial terms of an engagement. It allows for alignment between the client’s expectations and the company’s operational and financial capabilities, addressing elements such as pricing models, value propositions, and contractual obligations."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 13,
+    "stepName": "Plan Managed Services Transition",
+    "stepDescription": "Plan Managed Services Transition defines the process and steps for transition planning. This includes initiating the kick-off meeting, approach and plan to meet service readiness, post go-live support planning, backlog management planning, and service rehearsals to assess knowledge recipients’ readiness."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 14,
+    "stepName": "Define Service Management Processes & Governance",
+    "stepDescription": "The Define Service Management Processes & Governance method finalizes the service management (SM) processes post the assessment as the Managed Services Operations Handbook and compiles the training materials on service management processes and tools. This method also covers the Managed Services Operations Model, which details the interaction between the teams managing individual processes and governance reporting framework implementation."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 15,
+    "stepName": "Define Knowledge Transfer for Transition",
+    "stepDescription": "In the context of Managed Services Mobilization (Start Up), it outlines the process to transfer technical, functional and process knowledge from existing team to new team."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 16,
+    "stepName": "Plan People Transition",
+    "stepDescription": "The Plan People Transition method outlines the activities, considerations and best practices to plan the transition of client or incumbent employees in an outsourcing, Joint Venture (JV), Build-Operate-Transfer (BOT) or Client Captive (CV) as defined in the People Transition Solution. Based on the solution defined, a detailed planning will be performed jointly with the client in preparation to implement the actual people transition which includes definition of specific activities, roles and responsibilities, and communications strategy."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 17,
+    "stepName": "Plan Quality Management for Application Managed Services",
+    "stepDescription": "Execute the Plan Quality Management for Application Managed Services method to produce key deliverables. Outputs include: Quality Management Plan for Application Managed Services."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 18,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 19,
+    "stepName": "Plan Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° Value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 20,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 21,
+    "stepName": "Direct Portfolio of Initiatives",
+    "stepDescription": "This method sets strategic oversight of a portfolio of initiatives for portfolio management, control and governance. It implements the governance model for the portfolio of initiatives and reports periodically on its status to stakeholders."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 22,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 23,
+    "stepName": "Define Integrated Delivery Governance",
+    "stepDescription": "This method defines the processes, roles, responsibilities and tools for directing an engagement. It sets governance principles to run an engagement sustainably, based on expectations and split of responsibilities and ownership between the parties (like Accenture, client and the ecosystem partner or supplier) involved."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 24,
+    "stepName": "Direct Engagement for Application Managed Services",
+    "stepDescription": "In the context of Application Managed Services, Security Standards relevant to Application Managed Services are detailed in the Security Standards for Application Managed Services deliverable."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 25,
+    "stepName": "Define Engagement Financial Management",
+    "stepDescription": "This method describes the processes, roles and responsibilities for managing the financial aspects of an engagement. It produces the financial controls for the engagement, defines how the costs and revenues will be estimated, budgeted, baselined, monitored, and controlled throughout an engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 26,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 27,
+    "stepName": "Define Engagement Scope & Work Management for Transition",
+    "stepDescription": "In the context of Transitions, this method focuses on creating management plans related to transitioning managed services rather than a focus on delivering a new technology solution."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 28,
+    "stepName": "Govern Engagement Scope & Work for Transition",
+    "stepDescription": "In the context of Transition, this method defines a structured approach to plan and track transition activities and deliverables for all transition workstreams."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 29,
+    "stepName": "Define Release Management",
+    "stepDescription": "This method provides guidelines for defining a management plan covering the approach and processes for managing release(s) and their dependencies in an engagement."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 30,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 31,
+    "stepName": "Define Risks, Issues, Actions, Decisions, Assumptions & Defects Management",
+    "stepDescription": "This method establishes management plans for managing risks, issues, actions, defects, assumptions, and decisions in an engagement. These deliverables provide the approach and processes to effectively handle risks, address issues, drive actions, resolve defects and arbitrate decisions and assumptions."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 32,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 33,
+    "stepName": "Define Talent Demand & Fulfillment Management",
+    "stepDescription": "This method explains the strategy for managing the engagement’s talent demand, including role fulfillment, onboarding, and offboarding throughout the engagement lifecycle. It provides a systematic approach, principles, and procedures to manage and control talent operations against demand, covering the onboarding or offboarding process and overseeing the orientation materials for selected talent."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 34,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 35,
+    "stepName": "Define Work Environment, Connectivity & Access",
+    "stepDescription": "The Define Work Environment, Connectivity & Access method details the steps to create the work environment and connectivity plan for the new team’s delivery unit. It describes the responsibilities of Accenture and the client in implementing the work environment, office facilities, user provisioning, system access, communications equipment and other work environment technologies to deliver services."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 36,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 37,
+    "stepName": "Deploy Engagement Management Tools",
+    "stepDescription": "Deploy Engagement Management Tools establishes the tooling landscape for an engagement from definition and setup to training which were previously solutioned. It may include tools related to various phases like work management tools, design tools, testing tools, development tools, configuration management tools, and more, with exclusion of the tool’s instances included in the technology environments."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 38,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 39,
+    "stepName": "Define Ecosystem Partner & Supplier Management",
+    "stepDescription": "This method establishes an approach to identify and define relationships with ecosystem partners and suppliers to achieve business objectives. It involves defining roles, responsibilities, collaboration mechanisms, adherence to legal and regulatory compliance, performance alignment to create value."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 40,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 41,
+    "stepName": "Conduct Assessment for Service Validation",
+    "stepDescription": "In the context of Service Validation, this method also outlines the processes for examining the functionalities of newly introduced or modified services, validating their alignment with business requirements, identifying latent issues or gaps that require attention, and determining the final service disposition. The outcome of this assessment provides insights for the IT Service Design and support decision-making."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 42,
+    "stepName": "Design & Execute Experiment (Proof-of-Concept)",
+    "stepDescription": "Design & Execute Experiment (Proof-of-Concept) provides a structured approach to run the experiment needed to prove something, validate assumptions, explore the unknown, verify the fit for purpose of a specific technology or application. Different types of experiments exist, main to consider are: Proof-of-Concept (PoC) to prove or validate a concept (for example, a certain design can meet the performance requirements, or a specific solution provides the expected results in terms of security or a design concept can be implemented)."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 43,
+    "stepName": "Define Requirements",
+    "stepDescription": "This method captures, documents, and validates engagement requirements, assessing them against the engagement scope, contractual obligations and solution feasibility. This method facilitates stakeholder collaboration to define detailed requirements that serve as the foundation for implementation, quality assurance processes, and acceptance criteria."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 44,
+    "stepName": "Design User Experience",
+    "stepDescription": "Design User Experience produces the design and design artefacts for the user experience (UX) of a product or service. It focuses on understanding the requirements, users, their needs, and their goals, and then preparing inputs for the Design Application to enable a seamless, intuitive, and engaging experience."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 45,
+    "stepName": "Design Application",
+    "stepDescription": "The Design Application method produces the low-level design for all the components making up the application and the Physical Data Model for its data persistence. While the Application Architecture Design document produced by the Design Architecture method provides an high-level view of the structure of the application as well as its interaction with the platform, the infrastructure and the data architecture layers, the Design Application method creates a lower level of design documents for all the components that constitute the application, specifying in greater details how the functional behavior of the application should be implemented, providing detailed guidance to the development team responsible for the building as part of the Build, Fix, Unit & Assembly Test Components method."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 46,
+    "stepName": "Build, Fix, Unit & Assembly Test Components",
+    "stepDescription": "Build, Fix, Unit, & Assembly Test Components details the processes used in software development to build and test individual components, integrate components and validate that they function as expected prior to creating a release package and moving the assembled components to another technology environment for testing. The same processes are used for the initial deployment to then incrementally add functionality from an MVP release and fix associated functionality after defects are identified."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 47,
+    "stepName": "Plan Testing",
+    "stepDescription": "This method reviews and refines high-level testing expectations to define and document the precise scope of testing, along with needed testing types and test phases. The method produces the testing strategy, and the operational guide of testing activities, for an engagement."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 48,
+    "stepName": "Prepare & Execute Functional Testing",
+    "stepDescription": "Functional testing is the practice of validating a system’s functional behavior against its functional requirements. This method produces the necessary input to the functional tests, runs the tests, and produces the deliverables that document the functional test results."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 49,
+    "stepName": "Prepare & Execute Technology Testing",
+    "stepDescription": "Technology testing, or non-functional testing, is a type of software testing that focuses on verifying the non-functional aspects of a product. There are several categories of technology testing:Operability testing: this validates that the product conforms to its operability requirements, such as its ability to be installed, monitored, maintained, updated, and eventually decommissioned."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 50,
+    "stepName": "Prepare & Execute Security Testing",
+    "stepDescription": "This method is necessary when developing an application or environment for clients. This method helps the project team to validate that they have developed a secure and robust application or environment that will limit the risk of exposing clients or their customers' information to non-authorized third parties."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 51,
+    "stepName": "Prepare & Execute Acceptance Testing",
+    "stepDescription": "This method covers the preparation and execution of testing activities for a product or service for business and IT users. Acceptance testing normally occurs after completing the development of the product or service."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 52,
+    "stepName": "Plan Go-Live & Hypercare",
+    "stepDescription": "This method covers thorough preparations and coordination for the deployment (go-live) of a software application or system, plans for introducing the recipient organization’s IT operations and business users to the new service (service introduction), and the preparation for the period of high alertness typically occurring within the first few weeks after the go-live date (hypercare). Go-Live marks the point at which the new software becomes operational and is utilized in a live, real-world setting."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 53,
+    "stepName": "Prepare & Execute Technical Go-Live",
+    "stepDescription": "This method is the process of deploying software to the live environment before making it accessible to users. It also includes testing to ensure everything works as expected."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 54,
+    "stepName": "Prepare & Execute Business Go-Live",
+    "stepDescription": "This method describes the process of enabling the new system for business users. While Prepare & Execute Technical Go-Live confirms that the system is available in the live environment, the business go-live focuses on the broader organizational and operational aspects of a new solution becoming operational."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 55,
+    "stepName": "Introduce Service to Client",
+    "stepDescription": "Introduce Service to Client is a method that prepares the client's IT operations team to support a new product or service. It executes the IT Operations Service Introduction Plan that was created by Plan Go-Live & Hypercare and documents the results."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 56,
+    "stepName": "Prepare & Execute Hypercare",
+    "stepDescription": "Hypercare, also known as \"post-launch support,\" occurs once the software has been approved from all required testing, or after the software product is launched or deployed to production. Hypercare is not always in the contractual scope."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 57,
+    "stepName": "Execute Managed Services Transition",
+    "stepDescription": "The Execute Managed Services Transition method establishes the process to implement transition governance, service readiness verification, delivery action handover and transition closure. It also establishes the process to monitor the implementation of transition work plan, transition tools, ramp-up plan and all other plans across transition workstreams."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 58,
+    "stepName": "Design IT Services",
+    "stepDescription": "This method focuses on planning, designing and creating an architecture for IT services that are scalable, reliable, cost-effective and secure. The architecture is structured to verify the infrastructure, applications, and network components are integrated effectively."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 59,
+    "stepName": "Execute Service Management Training & Rehearsal",
+    "stepDescription": "Execute Service Management Training & Rehearsal covers training the knowledge recipients on the defined service management processes, tools and assessing the training effectiveness through service rehearsal testing."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 60,
+    "stepName": "Manage Incidents for Application Managed Services",
+    "stepDescription": "Incident - An incident is any unplanned disruption or degradation in the agreed quality of a service or system that impacts business operations or user experience. This method is responsible for managing the lifecycle activities associated with a transaction that begins when an unplanned event occurs that interrupts the normal operation of a service or technology breakdown or failure of Configuration Items (CIs) that has not yet impacted the service."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 61,
+    "stepName": "Execute Knowledge Transfer for Transition",
+    "stepDescription": "In the context of Managed Services Mobilization (Start Up), this method executes the process to transfer knowledge from an existing team to a new team. It establishes the process to execute knowledge transfer (KT) sessions based on a KT plan for transition."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 62,
+    "stepName": "Manage Problems for Application Managed Services",
+    "stepDescription": "A problem is defined as the unknown underlying cause of one or more incidents. A problem record is usually raised by the support team to identify and eliminate the root cause of incident(s)."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 63,
+    "stepName": "Implement People Transition",
+    "stepDescription": "The Implement People Transition method defines the ownership and leadership for the implementation of people transition for the engagement based on the plan defined in the Plan People Transition method. It focuses on the following: Structured transition of client or incumbent employees to provide service operations to the client."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 64,
+    "stepName": "Manage Service Requests",
+    "stepDescription": "This method focuses on handling, tracking, and fulfilling user or customer service requests from initiation through completion. It allowsusers to submit requests, gain visibility into available services and expected resolution timelines, track progress, and understand delivery ownership from submission to closure."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 65,
+    "stepName": "Manage Events & Observability for Application Managed Services",
+    "stepDescription": "Manage Events & Observability is responsible for providing end-to-end visibility across the IT estate from business processes, application, its components, and the underlying infrastructure. It collects all the data, aggregates, correlates (separates noise from the valuable signals) to understand system behavior and performance."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 66,
+    "stepName": "Manage Service Configuration for Application Managed Services",
+    "stepDescription": "Manage Service Configuration is the method responsible for tracking and reporting service configuration items (henceforth referred to as CIs) throughout their lifecycle. This method ensures that CIs are identified, baselined, and maintained, and changes to them are controlled."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 67,
+    "stepName": "Manage Service Levels",
+    "stepDescription": "Manage Service Levels defines the Service Level Management Plan, establishes the Service Level Agreement (SLA) with the client, and documents Service Level Reports within an IT service management system. The goal is to establish mutually agreed-upon service metrics and targets with the client, along with an operational plan to achieve and sustain the desired service level in service delivery."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 68,
+    "stepName": "Manage Continual Improvements",
+    "stepDescription": "Manage Continual Improvements refers to the ongoing process of identifying, analyzing, and implementing enhancements to the software applications and underlying IT infrastructures which makes it an essential component to all technology engagements. This method involves reviewing existing people, processes, tools, and methodologies to identify areas for improvements."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 69,
+    "stepName": "Manage IT Hardware Assets",
+    "stepDescription": "The Manage IT Hardware Assets method is responsible for tracking and reporting IT hardware assets throughout their lifecycle. An IT hardware asset refers to any tangible, physical, technological asset."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 70,
+    "stepName": "Manage IT Software Assets",
+    "stepDescription": "Manage IT Software Assets method refers to the process of managing software assets throughout its lifecycle. Any digital elements of the IT infrastructure including both virtual and non-virtual software, software licenses, terms and conditions agreements, maintenance documentation, and any other resource associated with online tools, used internally or externally, on-premise or cloud, can be considered a software asset."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 71,
+    "stepName": "Manage Service Desk for Application Managed Services",
+    "stepDescription": "The service desk is the front-line intelligent technology support that provides help and assistance to users (or customers, client stakeholders) of IT-related products or services. It is a single point of contact between the service provider and the users."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 72,
+    "stepName": "Manage IT Changes",
+    "stepDescription": "IT changes are the addition, modification, or removal of any configuration item (CI) or IT related changes that could have direct or indirect impact on services offered to the client business. Changes may range from simple changes like updating a user’s access permissions to complex changes like migrating a system to the cloud, where each change needs to be carefully assessed and handled to avoid unintended business impact."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 73,
+    "stepName": "Manage Knowledge Base",
+    "stepDescription": "This method is a systematic approach for capturing, organizing, sharing, and leveraging knowledge within an organization. It provides a structured framework to manage diverse information and expertise, so that valuable insights remain accessible to those who need them."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 74,
+    "stepName": "Manage IT Service Catalog",
+    "stepDescription": "Manage IT Service Catalog outlines the process of creating and maintaining a service catalog, which serves as a central source of information on IT services delivered by the service provider. It involves managing and maintaining the catalog of service information accuracy, status, interfaces, and dependencies, supporting the needs of other service management processes and allowing authorized users access to the service catalog."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 75,
+    "stepName": "Manage IT Application Availability ",
+    "stepDescription": "This method outlines the procedures, strategies, and tools used to confirm the availability and accessibility of IT applications to meet the business’s current and future needs defined in the Service Level Agreement (SLA). This involves managing and monitoring IT applications uptime, meeting availability targets, reducing downtime through proactive management, and maintaining applications availability and operability status during business and non-business hours."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 76,
+    "stepName": "Manage IT Application Capacity & Performance",
+    "stepDescription": "The Manage IT Application Capacity & Performance method outlines the processes, strategies, best practices, templates, and tools for managing the IT application landscape to meet the current and future business demands. It involves planning and configuring IT application capacity and performance, and periodical reporting to stakeholders to provide a visibility of the current state of the IT application landscape."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 77,
+    "stepName": "Manage IT Service Continuity",
+    "stepDescription": "The Manage IT Service Continuity method focuses on the proactive planning, implementation and management of processes to maintain continuity of IT services during and after disruptions, and recovery (focuses on getting the IT services operational) within the agreed timelines. It involves building resilience, establishing recovery procedures, minimizing downtime, proactive planning, protecting business operations, and aligning IT recovery capabilities with the business continuity plan."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 78,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 79,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 80,
+    "stepName": "Direct Portfolio of Initiatives",
+    "stepDescription": "This method sets strategic oversight of a portfolio of initiatives for portfolio management, control and governance. It implements the governance model for the portfolio of initiatives and reports periodically on its status to stakeholders."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 81,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 82,
+    "stepName": "Direct Engagement for Application Managed Services",
+    "stepDescription": "In the context of Application Managed Services, Security Standards relevant to Application Managed Services are detailed in the Security Standards for Application Managed Services deliverable."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 83,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 84,
+    "stepName": "Govern Engagement Scope & Work for Transition",
+    "stepDescription": "In the context of Transition, this method defines a structured approach to plan and track transition activities and deliverables for all transition workstreams."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 85,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 86,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 87,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 88,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 89,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 90,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 91,
+    "stepName": "Manage Incidents for Application Managed Services",
+    "stepDescription": "Incident - An incident is any unplanned disruption or degradation in the agreed quality of a service or system that impacts business operations or user experience. This method is responsible for managing the lifecycle activities associated with a transaction that begins when an unplanned event occurs that interrupts the normal operation of a service or technology breakdown or failure of Configuration Items (CIs) that has not yet impacted the service."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 92,
+    "stepName": "Manage Problems for Application Managed Services",
+    "stepDescription": "A problem is defined as the unknown underlying cause of one or more incidents. A problem record is usually raised by the support team to identify and eliminate the root cause of incident(s)."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 93,
+    "stepName": "Manage Service Requests",
+    "stepDescription": "This method focuses on handling, tracking, and fulfilling user or customer service requests from initiation through completion. It allowsusers to submit requests, gain visibility into available services and expected resolution timelines, track progress, and understand delivery ownership from submission to closure."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 94,
+    "stepName": "Manage Events & Observability for Application Managed Services",
+    "stepDescription": "Manage Events & Observability is responsible for providing end-to-end visibility across the IT estate from business processes, application, its components, and the underlying infrastructure. It collects all the data, aggregates, correlates (separates noise from the valuable signals) to understand system behavior and performance."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 95,
+    "stepName": "Manage Service Configuration for Application Managed Services",
+    "stepDescription": "Manage Service Configuration is the method responsible for tracking and reporting service configuration items (henceforth referred to as CIs) throughout their lifecycle. This method ensures that CIs are identified, baselined, and maintained, and changes to them are controlled."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 96,
+    "stepName": "Manage Service Levels",
+    "stepDescription": "Manage Service Levels defines the Service Level Management Plan, establishes the Service Level Agreement (SLA) with the client, and documents Service Level Reports within an IT service management system. The goal is to establish mutually agreed-upon service metrics and targets with the client, along with an operational plan to achieve and sustain the desired service level in service delivery."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 97,
+    "stepName": "Manage Continual Improvements",
+    "stepDescription": "Manage Continual Improvements refers to the ongoing process of identifying, analyzing, and implementing enhancements to the software applications and underlying IT infrastructures which makes it an essential component to all technology engagements. This method involves reviewing existing people, processes, tools, and methodologies to identify areas for improvements."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 98,
+    "stepName": "Manage IT Hardware Assets",
+    "stepDescription": "The Manage IT Hardware Assets method is responsible for tracking and reporting IT hardware assets throughout their lifecycle. An IT hardware asset refers to any tangible, physical, technological asset."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 99,
+    "stepName": "Manage IT Software Assets",
+    "stepDescription": "Manage IT Software Assets method refers to the process of managing software assets throughout its lifecycle. Any digital elements of the IT infrastructure including both virtual and non-virtual software, software licenses, terms and conditions agreements, maintenance documentation, and any other resource associated with online tools, used internally or externally, on-premise or cloud, can be considered a software asset."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 100,
+    "stepName": "Manage Service Desk for Application Managed Services",
+    "stepDescription": "The service desk is the front-line intelligent technology support that provides help and assistance to users (or customers, client stakeholders) of IT-related products or services. It is a single point of contact between the service provider and the users."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 101,
+    "stepName": "Manage IT Changes",
+    "stepDescription": "IT changes are the addition, modification, or removal of any configuration item (CI) or IT related changes that could have direct or indirect impact on services offered to the client business. Changes may range from simple changes like updating a user’s access permissions to complex changes like migrating a system to the cloud, where each change needs to be carefully assessed and handled to avoid unintended business impact."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 102,
+    "stepName": "Manage Knowledge Base",
+    "stepDescription": "This method is a systematic approach for capturing, organizing, sharing, and leveraging knowledge within an organization. It provides a structured framework to manage diverse information and expertise, so that valuable insights remain accessible to those who need them."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 103,
+    "stepName": "Manage IT Service Catalog",
+    "stepDescription": "Manage IT Service Catalog outlines the process of creating and maintaining a service catalog, which serves as a central source of information on IT services delivered by the service provider. It involves managing and maintaining the catalog of service information accuracy, status, interfaces, and dependencies, supporting the needs of other service management processes and allowing authorized users access to the service catalog."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 104,
+    "stepName": "Manage IT Application Availability ",
+    "stepDescription": "This method outlines the procedures, strategies, and tools used to confirm the availability and accessibility of IT applications to meet the business’s current and future needs defined in the Service Level Agreement (SLA). This involves managing and monitoring IT applications uptime, meeting availability targets, reducing downtime through proactive management, and maintaining applications availability and operability status during business and non-business hours."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 105,
+    "stepName": "Manage IT Application Capacity & Performance",
+    "stepDescription": "The Manage IT Application Capacity & Performance method outlines the processes, strategies, best practices, templates, and tools for managing the IT application landscape to meet the current and future business demands. It involves planning and configuring IT application capacity and performance, and periodical reporting to stakeholders to provide a visibility of the current state of the IT application landscape."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 106,
+    "stepName": "Manage IT Service Continuity",
+    "stepDescription": "The Manage IT Service Continuity method focuses on the proactive planning, implementation and management of processes to maintain continuity of IT services during and after disruptions, and recovery (focuses on getting the IT services operational) within the agreed timelines. It involves building resilience, establishing recovery procedures, minimizing downtime, proactive planning, protecting business operations, and aligning IT recovery capabilities with the business continuity plan."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 107,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 108,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 109,
+    "stepName": "Direct Portfolio of Initiatives",
+    "stepDescription": "This method sets strategic oversight of a portfolio of initiatives for portfolio management, control and governance. It implements the governance model for the portfolio of initiatives and reports periodically on its status to stakeholders."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 110,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 111,
+    "stepName": "Direct Engagement for Application Managed Services",
+    "stepDescription": "In the context of Application Managed Services, Security Standards relevant to Application Managed Services are detailed in the Security Standards for Application Managed Services deliverable."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 112,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 113,
+    "stepName": "Govern Engagement Scope & Work for Transition",
+    "stepDescription": "In the context of Transition, this method defines a structured approach to plan and track transition activities and deliverables for all transition workstreams."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 114,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 115,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 116,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 117,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 118,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 119,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 120,
+    "stepName": "Close Engagement",
+    "stepDescription": "This method is the formal process of finalizing and closing an engagement or contract. It records lessons learnt, archive reusable information and documents."
+  }
+]
