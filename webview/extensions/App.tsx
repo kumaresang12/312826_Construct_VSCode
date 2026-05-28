@@ -35,6 +35,7 @@ interface Extension {
   name: string;
   description: string;
   icon: string;
+  iconColor?: string;
   category: "agent" | "tool";
 }
 
@@ -45,10 +46,17 @@ function getAgentIcon(agentId: string, agentName: string): string {
   if (agentId === "construct-deployer-001" || agentName === "Construct Deployer") {
     return "codicon-rocket";
   }
-  if (agentId === "orchestrator-001") {
-    return "codicon-organization";
+  if (agentId === "orchestrator-001" || agentId === "adaptive-agent-001" || agentName === "Adaptive Agent") {
+    return "codicon-symbol-event";
   }
   return "codicon-hubot";
+}
+
+function getAgentIconColor(agentId: string, agentName: string): string | undefined {
+  if (agentId === "orchestrator-001" || agentId === "adaptive-agent-001" || agentName === "Adaptive Agent") {
+    return "#e8720c";
+  }
+  return undefined;
 }
 
 function toAgentExtension(agent: MarketplaceAgent): Extension {
@@ -57,6 +65,7 @@ function toAgentExtension(agent: MarketplaceAgent): Extension {
     name: agent.name,
     description: agent.description,
     icon: getAgentIcon(agent.id, agent.name),
+    iconColor: getAgentIconColor(agent.id, agent.name),
     category: "agent",
   };
 }
@@ -81,7 +90,7 @@ function ExtensionCard({
   return (
     <div className="ext-card" style={styles.card}>
       <div style={styles.cardHeader}>
-        <span className={`codicon ${ext.icon}`} style={styles.cardIcon} />
+        <span className={`codicon ${ext.icon}`} style={{ ...styles.cardIcon, ...(ext.iconColor ? { color: ext.iconColor } : {}) }} />
         <div style={styles.cardInfo}>
           <div style={styles.cardName}>{ext.name}</div>
         </div>

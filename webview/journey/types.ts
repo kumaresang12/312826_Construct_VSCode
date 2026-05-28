@@ -67,6 +67,7 @@ export interface AgentNodeData {
   label?: string;
   description?: string;
   icon?: string;
+  iconColor?: string;
   agentType?: string;
   agentMapping?: { agentId?: string; agentName?: string; namespace?: string; [key: string]: unknown };
   status?: string;
