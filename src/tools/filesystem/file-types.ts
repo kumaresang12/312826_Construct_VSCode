@@ -20,7 +20,7 @@ const FILE_TYPES: readonly FileTypeEntry[] = [
   {
     extensions: [JOURNEY_EXTENSION],
     openCommand: 'vscode.openWith',
-    openArgs: ['canvas.journey'],
+    openArgs: ['construct.journey'],
     dedicatedDeleteTool: 'delete_journey',
   },
   {

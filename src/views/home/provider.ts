@@ -14,10 +14,10 @@ import { VsCodeProjectRepository } from '../../project/vscode-repository';
 import { getWebviewHtml } from '../webview-html';
 
 /** View type identifier for the Home panel (used in serializer registration). */
-export const HOME_VIEW_TYPE = 'canvas.home';
+export const HOME_VIEW_TYPE = 'construct.home';
 
 /** Display title shown in the panel tab. */
-const HOME_PANEL_TITLE = 'Canvas Home';
+const HOME_PANEL_TITLE = 'Construct Home';
 
 /**
  * Creates and configures a Home webview panel in the editor area.

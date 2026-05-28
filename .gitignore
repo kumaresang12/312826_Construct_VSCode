@@ -1,7 +1,4 @@
-# Dependencies
 node_modules/
-
-# Build outputs
 dist/
 out/
 .vscode-test/
@@ -21,11 +18,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+secrets/
 
 # OS
 .DS_Store
 Thumbs.db
-
-# IDE
-.vscode/
-

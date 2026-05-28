@@ -11,19 +11,6 @@
 import type { Journey, JourneyEdge, JourneyNode } from './schema';
 
 // ---------------------------------------------------------------------------
-// Helper function to get the appropriate icon for an agent
-// ---------------------------------------------------------------------------
-
-function getAgentIcon(agentId?: string): string {
-  if (!agentId) { return 'codicon-hubot'; }
-  if (agentId.startsWith('planner-gwp-'))  { return 'codicon-list-tree'; }
-  if (agentId.startsWith('codegen-gwp-'))  { return 'codicon-file-code'; }
-  if (agentId.startsWith('builder-gwp-'))  { return 'codicon-package'; }
-  if (agentId.startsWith('tester-gwp-'))   { return 'codicon-beaker'; }
-  return 'codicon-hubot';
-}
-
-// ---------------------------------------------------------------------------
 // Internal types for execution_payload match entries
 // ---------------------------------------------------------------------------
 
@@ -225,7 +212,7 @@ function buildJourneyTwoLevel(workflowId: string, matches: MatchEntry[], title?:
           data: {
             label: agentName ?? agentId ?? 'Agent',
             description,
-            icon: getAgentIcon(agentId),
+            icon: 'codicon-hubot',
             agentType,
             agentMapping: {
               agentId,

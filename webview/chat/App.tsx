@@ -230,15 +230,26 @@ function asTrustedHtml(html: string): string | TrustedHTML {
 // --- Components ---
 
 /** Renders a user-authored message bubble with role label. */
-function UserMessage({ content, attachmentFilename }: { content: string; attachmentFilename?: string }) {
+function UserMessage({
+  content,
+  attachmentFilename,
+}: {
+  content: string;
+  attachmentFilename?: string;
+}) {
   return (
     <div style={styles.userBubble}>
       <div style={styles.roleLabel}>You</div>
       <div style={styles.userBubbleInner}>
         {attachmentFilename && (
           <div style={styles.userAttachmentBadge}>
-            <span className="codicon codicon-file" style={{ fontSize: 10, marginRight: 4, flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachmentFilename}</span>
+            <span
+              className="codicon codicon-file"
+              style={{ fontSize: 10, marginRight: 4, flexShrink: 0 }}
+            />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {attachmentFilename}
+            </span>
           </div>
         )}
         <div style={styles.userContent}>{content}</div>
@@ -964,9 +975,10 @@ function ContextGatheringCard({
                     textAlign: 'left',
                     background: 'var(--vscode-button-secondaryBackground)',
                     color: 'var(--vscode-button-secondaryForeground)',
-                    border: opt.label === selectedLabel
-                      ? '1px solid var(--vscode-focusBorder)'
-                      : '1px solid var(--vscode-button-border, transparent)',
+                    border:
+                      opt.label === selectedLabel
+                        ? '1px solid var(--vscode-focusBorder)'
+                        : '1px solid var(--vscode-button-border, transparent)',
                     borderRadius: 4,
                     padding: '5px 10px',
                     fontSize: 12,
@@ -1032,71 +1044,6 @@ function ContextGatheringCard({
             Send
           </button>
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Inline card rendered in the chat when scan_workspace requires a folder selection.
- * Clicking the button opens VS Code's native folder picker via the extension host. */
-function FolderPickerCard({ defaultPath }: { defaultPath?: string }) {
-  const [clicked, setClicked] = useState(false);
-  return (
-    <div
-      style={{
-        border: '1px solid var(--vscode-panel-border)',
-        borderRadius: 6,
-        padding: '10px 12px',
-        marginTop: 4,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: defaultPath ? 6 : 8 }}>
-        <span className="codicon codicon-folder" style={{ fontSize: 15, flexShrink: 0 }} />
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Select codebase folder</span>
-      </div>
-      {defaultPath && (
-        <div
-          style={{
-            fontSize: 11,
-            opacity: 0.6,
-            marginBottom: 8,
-            fontFamily: 'var(--vscode-editor-font-family)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-          title={defaultPath}
-        >
-          {defaultPath}
-        </div>
-      )}
-      {clicked ? (
-        <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6, opacity: 0.7 }}>
-          <span className="codicon codicon-loading codicon-modifier-spin" style={{ fontSize: 12 }} />
-          Opening folder picker…
-        </div>
-      ) : (
-        <button
-          onClick={() => {
-            setClicked(true);
-            vscode.postMessage({ type: 'pickWorkspaceFolder' });
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            background: 'var(--vscode-button-background)',
-            color: 'var(--vscode-button-foreground)',
-            border: 'none',
-            borderRadius: 4,
-            padding: '5px 12px',
-            fontSize: 12,
-            cursor: 'pointer',
-          }}
-        >
-          <span className="codicon codicon-folder-opened" style={{ fontSize: 13 }} />
-          Browse for folder…
-        </button>
       )}
     </div>
   );
@@ -1214,12 +1161,6 @@ const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => R
     }
     return <ErrorMessage key={e.id} message={e.message} />;
   },
-  folderPickerPrompt: (e) => {
-    if (e.type !== 'folderPickerPrompt') {
-      return null;
-    }
-    return <FolderPickerCard key={e.id} defaultPath={e.defaultPath} />;
-  },
 };
 
 const JOURNEY_ACTION_BUILDERS: Record<
@@ -1314,6 +1255,10 @@ const JOURNEY_ACTION_BUILDERS: Record<
       phaseName: m.phaseName,
       subPhaseName: m.subPhaseName,
     };
+  },
+  executeWorkflow: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'executeWorkflow' }>;
+    return { ...base, action: 'executeWorkflow', nodeId: m.nodeId, label: m.label };
   },
 };
 
@@ -2485,7 +2430,11 @@ export function App() {
   const [authRequired, setAuthRequired] = useState(false);
   // ── File attachment state ───────────────────────────────────────────────────
   /** Small text file attached by the user via the "+" button. Cleared after send. */
-  const [attachment, setAttachment] = useState<{ filename: string; contentType: string; content: string } | null>(null);
+  const [attachment, setAttachment] = useState<{
+    filename: string;
+    contentType: string;
+    content: string;
+  } | null>(null);
   /** True while the extension host is uploading the attachment to S3. */
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   /** Validation error shown when an unsupported file type is selected. */
@@ -2741,8 +2690,8 @@ export function App() {
           // If streamingSessionRef was cleared by a prior messageDone (e.g. between
           // execution steps), restore it so isActiveStreaming becomes true and the
           // ThinkingIndicator / ThinkingBlockEntry are visible for this LLM call.
-          if (!streamingSessionRef.current && activeSessionId) {
-            streamingSessionRef.current = activeSessionId;
+          if (!streamingSessionRef.current && activeSessionIdRef.current) {
+            streamingSessionRef.current = activeSessionIdRef.current;
             setStreaming(true);
           }
           setThinking(true);
@@ -2755,7 +2704,7 @@ export function App() {
           // Use the streaming session if active; fall back to the active session so
           // thinking from execution-step LLM calls (which arrive after messageDone
           // has nulled streamingSessionRef) are still captured and displayed.
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -2809,7 +2758,7 @@ export function App() {
         case 'textDelta': {
           // Same fallback as thinkingDelta — execution-step responses arrive after
           // messageDone has cleared streamingSessionRef.
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -2840,7 +2789,7 @@ export function App() {
 
         case 'toolStart': {
           // Same fallback — tool calls from execution-step LLM calls.
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -2936,7 +2885,7 @@ export function App() {
         }
 
         case 'messageDone': {
-          const doneSid = target() ?? activeSessionId;
+          const doneSid = target() ?? activeSessionIdRef.current;
           const execThinkId = executionThinkingIdRef.current;
           if (doneSid) {
             updateSessionEntries(doneSid, (prev) => {
@@ -2963,7 +2912,7 @@ export function App() {
         }
 
         case 'error': {
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           // Execution is over — let the thinking block finalize on next messageDone.
           executionThinkingIdRef.current = null;
           setStreaming(false);
@@ -2982,7 +2931,7 @@ export function App() {
         }
 
         case 'journeyAction': {
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -2999,7 +2948,7 @@ export function App() {
         }
 
         case 'elicitation': {
-          const sid = target() ?? activeSessionId;
+          const sid = target() ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -3027,7 +2976,7 @@ export function App() {
           break;
 
         case 'journeyLifecycle': {
-          const sid = streamingSessionRef.current ?? activeSessionId;
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -3103,7 +3052,7 @@ export function App() {
         }
 
         case 'executionPayloadReady': {
-          const sid = streamingSessionRef.current ?? activeSessionId;
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -3121,21 +3070,9 @@ export function App() {
           break;
         }
 
-        case 'folderPickerPrompt': {
-          const sid = streamingSessionRef.current ?? activeSessionId;
-          console.log('[Canvas webview] folderPickerPrompt received, sid:', sid, 'defaultPath:', msg.defaultPath);
-          if (!sid) {
-            break;
-          }
-          updateSessionEntries(sid, (prev) => [
-            ...prev,
-            { id: nextEntryId(), type: 'folderPickerPrompt', defaultPath: msg.defaultPath },
-          ]);
-          break;
-        }
 
         case 'contextGathering': {
-          const sid = streamingSessionRef.current ?? activeSessionId;
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -3180,7 +3117,7 @@ export function App() {
             : `Executing Step ${msg.stepNumber}...`;
           setThinkingSubLabel(stepLabel);
 
-          const sid = streamingSessionRef.current ?? activeSessionId;
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (sid) {
             if (!streamingSessionRef.current) {
               streamingSessionRef.current = sid;
@@ -3218,7 +3155,7 @@ export function App() {
         }
 
         case 'dismissElicitations': {
-          const sid = streamingSessionRef.current ?? activeSessionId;
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (!sid) {
             break;
           }
@@ -3259,7 +3196,8 @@ export function App() {
           setPptGeneratingChatId(null);
           const presignedUrl = typeof msg.presignedUrl === 'string' ? msg.presignedUrl : '';
           const chatId = typeof msg.chatId === 'string' ? msg.chatId : '';
-          const pptSid = typeof chatId === 'string' && chatId ? chatId : (activeSessionId ?? '');
+          const pptSid =
+            typeof chatId === 'string' && chatId ? chatId : (activeSessionIdRef.current ?? '');
           if (presignedUrl && pptSid) {
             updateSessionEntries(pptSid, (prev) => [
               ...prev,
@@ -3271,7 +3209,7 @@ export function App() {
 
         case 'pptError': {
           const errMsg = typeof msg.message === 'string' ? msg.message : 'PPT generation failed.';
-          const errSid = activeSessionId ?? '';
+          const errSid = activeSessionIdRef.current ?? '';
           setPptGeneratingChatId(null);
           if (errSid) {
             updateSessionEntries(errSid, (prev) => [
@@ -3314,7 +3252,8 @@ export function App() {
     window.addEventListener('message', handler);
     vscode.postMessage({ type: 'ready' });
     return () => window.removeEventListener('message', handler);
-  }, [nextEntryId, activeSessionId, updateSessionEntries, resetIdleTimer]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextEntryId, updateSessionEntries, resetIdleTimer]);
 
   useEffect(() => {
     if (!userScrolledUpRef.current) {
@@ -3357,30 +3296,47 @@ export function App() {
     vscode.postMessage({ type: 'cancelTurn' });
   }, [stopping]);
 
-  const handleSend = useCallback((overrideText?: string) => {
-    const text = overrideText ?? input.trim();
-    const att = overrideText ? undefined : attachment;
-    if ((!text && !att) || streaming || attachmentUploading) {
-      return;
-    }
-    // New prompt — snap back to bottom.
-    userScrolledUpRef.current = false;
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    if (activeSessionId) {
-      streamingSessionRef.current = activeSessionId;
-      updateSessionEntries(activeSessionId, (prev) => [
-        ...prev.map((e) =>
-          e.type === 'contextGathering' && !e.answered ? { ...e, answered: true } : e
-        ),
-        { id: nextEntryId(), type: 'user', content: text, attachmentFilename: att?.filename },
-      ]);
-    }
-    setInput('');
-    setAttachment(null);
-    setStreaming(true);
-    setThinking(true);
-    vscode.postMessage({ type: 'sendPrompt', text, model: selectedModel, mode: chatMode, attachment: att ?? undefined });
-  }, [input, attachment, attachmentUploading, streaming, activeSessionId, nextEntryId, updateSessionEntries]);
+  const handleSend = useCallback(
+    (overrideText?: string) => {
+      const text = overrideText ?? input.trim();
+      const att = overrideText ? undefined : attachment;
+      if ((!text && !att) || streaming || attachmentUploading) {
+        return;
+      }
+      // New prompt — snap back to bottom.
+      userScrolledUpRef.current = false;
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      if (activeSessionId) {
+        streamingSessionRef.current = activeSessionId;
+        updateSessionEntries(activeSessionId, (prev) => [
+          ...prev.map((e) =>
+            e.type === 'contextGathering' && !e.answered ? { ...e, answered: true } : e
+          ),
+          { id: nextEntryId(), type: 'user', content: text, attachmentFilename: att?.filename },
+        ]);
+      }
+      setInput('');
+      setAttachment(null);
+      setStreaming(true);
+      setThinking(true);
+      vscode.postMessage({
+        type: 'sendPrompt',
+        text,
+        model: selectedModel,
+        mode: chatMode,
+        attachment: att ?? undefined,
+      });
+    },
+    [
+      input,
+      attachment,
+      attachmentUploading,
+      streaming,
+      activeSessionId,
+      nextEntryId,
+      updateSessionEntries,
+    ]
+  );
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -3633,7 +3589,9 @@ export function App() {
               style={{ display: 'none' }}
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (!file) { return; }
+                if (!file) {
+                  return;
+                }
                 const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
                 if (!['txt', 'md', 'markdown'].includes(ext)) {
                   setAttachmentError('Only .txt and .md files are supported.');
@@ -3644,7 +3602,11 @@ export function App() {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                   const content = ev.target?.result as string;
-                  setAttachment({ filename: file.name, contentType: file.type || 'text/plain', content });
+                  setAttachment({
+                    filename: file.name,
+                    contentType: file.type || 'text/plain',
+                    content,
+                  });
                 };
                 reader.readAsText(file, 'utf-8');
                 e.target.value = '';
@@ -3652,19 +3614,46 @@ export function App() {
             />
             {/* File type validation error */}
             {attachmentError && (
-              <div style={{ fontSize: 11, color: 'var(--vscode-inputValidation-errorForeground, #f48771)', padding: '2px 4px' }}>
+              <div
+                style={{
+                  fontSize: 11,
+                  color: 'var(--vscode-inputValidation-errorForeground, #f48771)',
+                  padding: '2px 4px',
+                }}
+              >
                 {attachmentError}
               </div>
             )}
             {/* Attachment pill — shown when a file is attached */}
             {attachment && (
               <div style={styles.attachmentPill}>
-                {attachmentUploading
-                  ? <span className="codicon codicon-loading codicon-modifier-spin" style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }} aria-label="Uploading…" />
-                  : <span className="codicon codicon-file" style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }} />}
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.filename}</span>
+                {attachmentUploading ? (
+                  <span
+                    className="codicon codicon-loading codicon-modifier-spin"
+                    style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
+                    aria-label="Uploading…"
+                  />
+                ) : (
+                  <span
+                    className="codicon codicon-file"
+                    style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
+                  />
+                )}
+                <span
+                  style={{
+                    flex: 1,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {attachment.filename}
+                </span>
                 <button
-                  onClick={() => { setAttachment(null); setAttachmentUploading(false); }}
+                  onClick={() => {
+                    setAttachment(null);
+                    setAttachmentUploading(false);
+                  }}
                   style={styles.attachmentRemove}
                   title="Remove attachment"
                   aria-label="Remove attachment"
@@ -3681,7 +3670,9 @@ export function App() {
                 style={{
                   ...styles.attachButton,
                   opacity: streaming ? 0.4 : attachment ? 1 : 0.7,
-                  color: attachment ? 'var(--vscode-textLink-foreground)' : 'var(--vscode-foreground)',
+                  color: attachment
+                    ? 'var(--vscode-textLink-foreground)'
+                    : 'var(--vscode-foreground)',
                 }}
                 title="Attach a text file"
                 aria-label="Attach a text file"
@@ -3744,7 +3735,7 @@ export function App() {
                   disabled={!input.trim() && !attachment}
                   style={{
                     ...styles.sendButton,
-                    opacity: (!input.trim() && !attachment) ? 0.4 : 1,
+                    opacity: !input.trim() && !attachment ? 0.4 : 1,
                   }}
                   title="Send message"
                 >

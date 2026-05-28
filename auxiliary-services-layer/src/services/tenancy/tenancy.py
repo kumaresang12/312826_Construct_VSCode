@@ -97,7 +97,7 @@ _ALL_CLIENTS: list[dict] = [
         "client_id": "ACCENTURE_INTERNAL",
         "client_name": "Accenture Internal",
         "industry": "Consulting",
-        "allowed_context_sources": _BASE_SOURCES + ["GenWizardProxy"],
+        "allowed_context_sources": _BASE_SOURCES
     },
 ]
 

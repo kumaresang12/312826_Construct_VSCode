@@ -31,36 +31,36 @@ export function registerCommands(
   const extensionUri = context.extensionUri;
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('canvas.createProject', async () => {
-      await vscode.commands.executeCommand('canvas.home.open');
+    vscode.commands.registerCommand('construct.createProject', async () => {
+      await vscode.commands.executeCommand('construct.home.open');
     }),
 
-    vscode.commands.registerCommand('canvas.home.open', () => {
+    vscode.commands.registerCommand('construct.home.open', () => {
       createHomePanel(extensionUri, context.globalState).reveal();
     }),
 
-    vscode.commands.registerCommand('canvas.extensions.open', () => {
+    vscode.commands.registerCommand('construct.extensions.open', () => {
       extensionsViewProvider.clearStepContext();
-      void vscode.commands.executeCommand('canvas.extensions.focus');
+      void vscode.commands.executeCommand('construct.extensions.focus');
     }),
 
     vscode.commands.registerCommand(
       OPEN_EXTENSIONS_FOR_STEP_CMD,
       (nodeId: string, label: string, journeyUri: vscode.Uri) => {
         extensionsViewProvider.setStepContext(nodeId, label, journeyUri);
-        void vscode.commands.executeCommand('canvas.extensions.focus');
+        void vscode.commands.executeCommand('construct.extensions.focus');
       }
     ),
 
-    vscode.commands.registerCommand('canvas.chat.open', () => {
+    vscode.commands.registerCommand('construct.chat.open', () => {
       chatViewProvider.createOrShow();
     }),
 
-    vscode.commands.registerCommand('canvas.chat.newChat', () => {
+    vscode.commands.registerCommand('construct.chat.newChat', () => {
       chatViewProvider.newSession();
     }),
 
-    vscode.commands.registerCommand('canvas.chat.switchSession', () => {
+    vscode.commands.registerCommand('construct.chat.switchSession', () => {
       void chatViewProvider.showSessionPicker();
     }),
 
@@ -72,7 +72,7 @@ export function registerCommands(
       }
     ),
 
-    vscode.commands.registerCommand('canvas.setApiKey', async () => {
+    vscode.commands.registerCommand('construct.setApiKey', async () => {
       const value = await vscode.window.showInputBox({
         password: true,
         prompt: 'Enter your Hub key',
@@ -84,21 +84,21 @@ export function registerCommands(
       }
     }),
 
-    vscode.commands.registerCommand('canvas.setFeatureFlags', async () => {
+    vscode.commands.registerCommand('construct.setFeatureFlags', async () => {
       vscode.window.showInformationMessage('No feature flags to configure.');
     }),
 
-    vscode.commands.registerCommand('canvas.signIn', () => {
+    vscode.commands.registerCommand('construct.signIn', () => {
       void keycloakAuth.login().catch((err: Error) => {
-        void vscode.window.showErrorMessage(`Canvas: Sign in failed — ${err.message}`);
+        void vscode.window.showErrorMessage(`Construct: Sign in failed — ${err.message}`);
       });
     }),
 
-    vscode.commands.registerCommand('canvas.signOut', () => {
+    vscode.commands.registerCommand('construct.signOut', () => {
       void chatViewProvider.signOut();
     }),
 
-    vscode.commands.registerCommand('canvas.resetClientBinding', () => {
+    vscode.commands.registerCommand('construct.resetClientBinding', () => {
       void chatViewProvider.resetClientBinding();
     })
   );

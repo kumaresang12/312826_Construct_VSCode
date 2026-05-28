@@ -16,7 +16,7 @@ export interface RecentProject {
 }
 
 /** Global state key for the recent projects list. */
-const RECENT_PROJECTS_KEY = 'canvas.recentProjects';
+const RECENT_PROJECTS_KEY = 'construct.recentProjects';
 
 /** Maximum number of recent projects to retain. */
 const MAX_RECENT = 10;

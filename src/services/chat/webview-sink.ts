@@ -16,27 +16,8 @@ type EventHandler = (post: PostFn, onTurnComplete: () => void, event: BrainEvent
 /** Callback invoked when a step completes with markdown output. */
 export type OnStepCompletedCallback = (stepNumber: number, output: string) => void;
 
-/** Callback invoked when planner-gwp-001 emits its output artifacts. */
-export type OnGwpPlannerOutputCallback = (markdown: string, specFiles: Record<string, string>) => void;
-
-/** Callback invoked when codegen-gwp-002 emits generated source files. */
-export type OnGwpCodegenOutputCallback = (files: Record<string, string>) => void;
-
-/** Callback invoked when builder-gwp-003 emits its build result and log file. */
-export type OnGwpBuilderOutputCallback = (logFile: { path: string; content: string } | null, deployedUrl?: string, status?: string) => void;
-
-/** Callback invoked when tester-gwp-004 emits its test result and log file. */
-export type OnGwpTesterOutputCallback = (logFile: { path: string; content: string } | null, passed?: boolean, summary?: string, status?: string) => void;
-
 /** Callback invoked when a step begins executing. */
 export type OnStepStartedCallback = (stepNumber: number, stepName?: string) => void;
-
-/** Callback invoked when the backend requests a workspace action (clone or scan). */
-export type OnWorkspaceActionCallback = (
-  action: 'clone_repo' | 'scan_workspace',
-  workflowId: string,
-  url?: string
-) => void;
 
 const EVENT_HANDLERS: Record<string, EventHandler> = {
   thinking: (post) => post({ type: 'thinking' }),
@@ -128,11 +109,6 @@ export function createWebviewSink(
   onStepCompleted?: OnStepCompletedCallback,
   onConversationTitle?: (title: string, workflowId?: string) => void,
   onStepStarted?: OnStepStartedCallback,
-  onGwpPlannerOutput?: OnGwpPlannerOutputCallback,
-  onGwpCodegenOutput?: OnGwpCodegenOutputCallback,
-  onGwpBuilderOutput?: OnGwpBuilderOutputCallback,
-  onGwpTesterOutput?: OnGwpTesterOutputCallback,
-  onWorkspaceAction?: OnWorkspaceActionCallback,
 ): EventSink {
   return {
     emit(event) {
@@ -177,41 +153,6 @@ export function createWebviewSink(
         const ev = event as Extract<BrainEvent, { type: 'stepCompleted' }>;
         onStepCompleted?.(ev.stepNumber, ev.output);
         // Don't return - let it fall through to handler if needed
-      }
-
-      // Handle gwpPlannerOutput — write markdown + spec files into output folder
-      if (event.type === 'gwpPlannerOutput') {
-        const ev = event as Extract<BrainEvent, { type: 'gwpPlannerOutput' }>;
-        onGwpPlannerOutput?.(ev.markdown, ev.specFiles);
-        return;
-      }
-
-      // Handle gwpCodegenOutput — write generated source files into output/data/ folder
-      if (event.type === 'gwpCodegenOutput') {
-        const ev = event as Extract<BrainEvent, { type: 'gwpCodegenOutput' }>;
-        onGwpCodegenOutput?.(ev.files);
-        return;
-      }
-
-      // Handle gwpBuilderOutput — write build log file into output folder
-      if (event.type === 'gwpBuilderOutput') {
-        const ev = event as Extract<BrainEvent, { type: 'gwpBuilderOutput' }>;
-        onGwpBuilderOutput?.(ev.logFile, ev.deployedUrl, ev.status);
-        return;
-      }
-
-      // Handle gwpTesterOutput — write test log file into output folder
-      if (event.type === 'gwpTesterOutput') {
-        const ev = event as Extract<BrainEvent, { type: 'gwpTesterOutput' }>;
-        onGwpTesterOutput?.(ev.logFile, ev.passed, ev.summary, ev.status);
-        return;
-      }
-
-      // Handle workspace_action — delegate to host; do NOT forward to webview (host-only side-effect).
-      if (event.type === 'workspaceAction') {
-        const ev = event as Extract<BrainEvent, { type: 'workspaceAction' }>;
-        onWorkspaceAction?.(ev.action, ev.workflowId, ev.url);
-        return;
       }
 
       // Handle stepStarted events — notify the host for live board updates

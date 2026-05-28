@@ -207,7 +207,7 @@ function findActivityById(
  */
 export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** View type registered in package.json contributes.customEditors. */
-  public static readonly viewType = 'canvas.board';
+  public static readonly viewType = 'construct.board';
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 

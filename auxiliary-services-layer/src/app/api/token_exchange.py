@@ -5,14 +5,13 @@ POST /token/exchange
   Authorization: Bearer <canvas-backend-core token>
   { "audience": "integration-hub-backend-core" }
 
-Returns: { "access_token": "...", "expires_at": 1234567890 }
+Returns: { "access_token": "...", "expires_in": 300 }
 
 The ASL validates the incoming canvas token, then uses its own client credentials
 to perform Keycloak OBO exchange. The extension caches the returned token per audience.
 """
 
 import logging
-import time
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
@@ -30,7 +29,7 @@ class ExchangeRequest(BaseModel):
 
 class ExchangeResponse(BaseModel):
     access_token: str
-    expires_at: int
+    expires_in: int
 
 
 @router.post("/exchange", response_model=ExchangeResponse, status_code=status.HTTP_200_OK)
@@ -68,7 +67,7 @@ async def token_exchange(body: ExchangeRequest, request: Request) -> ExchangeRes
         )
 
     try:
-        ih_token = exchange_token(canvas_token, body.audience)
+        ih_token, expires_in = exchange_token(canvas_token, body.audience)
     except Exception as exc:
         logger.error("OBO exchange failed for audience %s: %s", body.audience, exc)
         raise HTTPException(
@@ -76,7 +75,4 @@ async def token_exchange(body: ExchangeRequest, request: Request) -> ExchangeRes
             detail="Token exchange failed",
         ) from exc
 
-    # Keycloak access tokens are typically 300s. Subtract 60s buffer.
-    expires_at = int(time.time()) + 240
-
-    return ExchangeResponse(access_token=ih_token, expires_at=expires_at)
+    return ExchangeResponse(access_token=ih_token, expires_in=expires_in)

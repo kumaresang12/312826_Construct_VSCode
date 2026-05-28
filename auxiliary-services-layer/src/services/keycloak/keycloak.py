@@ -211,7 +211,7 @@ def validate_token(access_token: str) -> dict:
 # ── FUNCTION 2: Token Exchange (OBO) ──────────────────────────────────────────
 
 
-def exchange_token(subject_token: str, audience: str) -> str:
+def exchange_token(subject_token: str, audience: str) -> tuple[str, int]:
     """Exchange a received access token for one scoped to a target downstream service.
 
     The ASL uses its own canvas-backend-core client credentials to perform
@@ -237,7 +237,7 @@ def exchange_token(subject_token: str, audience: str) -> str:
             "[AUTH] KEYCLOAK_ENABLED=false — skipping OBO exchange, passing token through. "
             "DO NOT use in production."
         )
-        return subject_token  # IH in dev mode accepts any/no token
+        return subject_token, 300  # IH in dev mode accepts any/no token
 
     if not CLIENT_SECRET:
         raise ValueError(
@@ -275,12 +275,14 @@ def exchange_token(subject_token: str, audience: str) -> str:
         )
         response.raise_for_status()
 
-        new_token = response.json().get("access_token", "")
+        response_json = response.json()
+        new_token = response_json.get("access_token", "")
         if not new_token:
             raise requests.RequestException("Token exchange response missing access_token")
+        expires_in = int(response_json.get("expires_in", 300))
 
         logger.info("OBO exchange successful — audience: %s", audience)
-        return new_token
+        return new_token, expires_in
 
     except requests.exceptions.Timeout:
         logger.error("Timeout during token exchange for audience '%s'", audience)

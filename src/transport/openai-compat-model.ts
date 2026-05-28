@@ -41,17 +41,7 @@ type SSEChunk =
   | { kind: 'contextGathering'; fields: ContextGatheringField[] }
   | { kind: 'stepCompleted'; stepNumber: number; output: string }
   | { kind: 'stepStarted'; stepNumber: number; stepName?: string }
-  | { kind: 'gwpPlannerOutput'; markdown: string; specFiles: Record<string, string>; plan: unknown }
-  | { kind: 'gwpCodegenOutput'; files: Record<string, string> }
-  | { kind: 'gwpBuilderOutput'; logFile: { path: string; content: string } | null; deployedUrl?: string; status?: string }
-  | { kind: 'gwpTesterOutput'; logFile: { path: string; content: string } | null; passed?: boolean; summary?: string; status?: string }
-  | {
-      kind: 'workspaceAction';
-      action: 'clone_repo' | 'scan_workspace';
-      workflowId: string;
-      /** Present only when action === 'clone_repo'. */
-      url?: string;
-    };
+;
 
 /**
  * Converts canvas session messages (Anthropic format) to OpenAI message array.
@@ -471,55 +461,6 @@ function parseSSEData(raw: string): SSEChunk | null {
         //   1. data.workspace_action  (preferred, nested inside data)
         //   2. event.workspace_action (top-level sibling of data)
         //   3. eventMessage alone — "Cloning Repository" / "Resolving Workspace"
-        //      with no explicit workspace_action object (derive action from message)
-        const isWorkspaceEvent =
-          eventMessage === 'Cloning Repository' || eventMessage === 'Resolving Workspace';
-
-        const waRaw =
-          (typeof dataObj.workspace_action === 'object' && dataObj.workspace_action !== null
-            ? dataObj.workspace_action
-            : null) ??
-          (typeof event.workspace_action === 'object' && event.workspace_action !== null
-            ? event.workspace_action
-            : null);
-
-        if (isWorkspaceEvent) {
-          // Derive action from the workspace_action object if present, else from eventMessage.
-          let action: 'clone_repo' | 'scan_workspace' | null = null;
-          let workflowId = '';
-          let url: string | undefined;
-
-          if (waRaw) {
-            const wa = waRaw as Record<string, unknown>;
-            action =
-              wa.action === 'clone_repo' || wa.action === 'scan_workspace'
-                ? (wa.action as 'clone_repo' | 'scan_workspace')
-                : null;
-            workflowId = typeof wa.workflow_id === 'string' ? wa.workflow_id : '';
-            url = typeof wa.url === 'string' ? wa.url : undefined;
-          }
-
-          // Fallback: infer action from eventMessage when no workspace_action object
-          if (!action) {
-            action =
-              eventMessage === 'Cloning Repository' ? 'clone_repo' : 'scan_workspace';
-            workflowId =
-              typeof dataObj.workflow_id === 'string'
-                ? dataObj.workflow_id
-                : typeof event.workflow_id === 'string'
-                  ? (event.workflow_id as string)
-                  : '';
-          }
-
-          console.log(
-            '[Canvas] SSE workspace_action (embedded in agent_activity) received. action:',
-            action,
-            'workflow_id:',
-            workflowId
-          );
-          return { kind: 'workspaceAction', action, workflowId, url };
-        }
-
         return {
           kind: 'journeyLifecycle',
           eventStatus: typeof event.eventStatus === 'string' ? event.eventStatus : '',
@@ -625,94 +566,12 @@ function parseSSEData(raw: string): SSEChunk | null {
         }
 
         if (stepNum !== null) {
-          // output may be empty for GWP agents (output already arrived via gwp_*_output events);
           // still emit so onStepCompleted can update board activity status to 'completed'.
           return { kind: 'stepCompleted', stepNumber: stepNum, output: output ?? '' };
         }
       }
 
-      // Other named events (planning_approved, stream_end, ppt_*, etc.) — ignore
-      // Exception: workspace_action may arrive via this envelope.
-      if (event.eventName === 'workspace_action' && typeof event.data === 'object' && event.data !== null) {
-        const d = event.data as Record<string, unknown>;
-        const action =
-          d.action === 'clone_repo' || d.action === 'scan_workspace'
-            ? (d.action as 'clone_repo' | 'scan_workspace')
-            : null;
-        if (action) {
-          const workflowId = typeof d.workflow_id === 'string' ? d.workflow_id : '';
-          console.log('[Canvas] SSE workspace_action (v3 envelope) received. action:', action, 'workflow_id:', workflowId);
-          return {
-            kind: 'workspaceAction',
-            action,
-            workflowId,
-            url: typeof d.url === 'string' ? d.url : undefined,
-          };
-        }
-      }
       return null;
-    }
-
-    // GWP codegen output: { event: "gwp_codegen_output", data: { files: { ... } } }
-    if (typeof event.event === 'string' && event.event === 'gwp_codegen_output') {
-      const d = typeof event.data === 'object' && event.data !== null
-        ? (event.data as Record<string, unknown>)
-        : {};
-      const files = typeof d.files === 'object' && d.files !== null
-        ? (d.files as Record<string, string>)
-        : {};
-      return { kind: 'gwpCodegenOutput', files };
-    }
-
-    // GWP builder output: { event: "gwp_builder_output", data: { logFile, deployedUrl, status, ... } }
-    if (typeof event.event === 'string' && event.event === 'gwp_builder_output') {
-      const d = typeof event.data === 'object' && event.data !== null
-        ? (event.data as Record<string, unknown>)
-        : {};
-      const logFileRaw = typeof d.logFile === 'object' && d.logFile !== null
-        ? (d.logFile as Record<string, unknown>)
-        : null;
-      const logFile = logFileRaw && typeof logFileRaw.path === 'string' && typeof logFileRaw.content === 'string'
-        ? { path: logFileRaw.path, content: logFileRaw.content }
-        : null;
-      return {
-        kind: 'gwpBuilderOutput',
-        logFile,
-        deployedUrl: typeof d.deployedUrl === 'string' ? d.deployedUrl : undefined,
-        status: typeof d.status === 'string' ? d.status : undefined,
-      };
-    }
-
-    // GWP tester output: { event: "gwp_tester_output", data: { logFile, passed, summary, status, ... } }
-    if (typeof event.event === 'string' && event.event === 'gwp_tester_output') {
-      const d = typeof event.data === 'object' && event.data !== null
-        ? (event.data as Record<string, unknown>)
-        : {};
-      const logFileRaw = typeof d.logFile === 'object' && d.logFile !== null
-        ? (d.logFile as Record<string, unknown>)
-        : null;
-      const logFile = logFileRaw && typeof logFileRaw.path === 'string' && typeof logFileRaw.content === 'string'
-        ? { path: logFileRaw.path, content: logFileRaw.content }
-        : null;
-      return {
-        kind: 'gwpTesterOutput',
-        logFile,
-        passed: typeof d.passed === 'boolean' ? d.passed : undefined,
-        summary: typeof d.summary === 'string' ? d.summary : undefined,
-        status: typeof d.status === 'string' ? d.status : undefined,
-      };
-    }
-
-    // GWP planner output: { event: "gwp_planner_output", data: { markdown, specFiles, plan } }
-    if (typeof event.event === 'string' && event.event === 'gwp_planner_output') {
-      const d = typeof event.data === 'object' && event.data !== null
-        ? (event.data as Record<string, unknown>)
-        : {};
-      const markdown = typeof d.markdown === 'string' ? d.markdown : '';
-      const specFiles = typeof d.specFiles === 'object' && d.specFiles !== null
-        ? (d.specFiles as Record<string, string>)
-        : {};
-      return { kind: 'gwpPlannerOutput', markdown, specFiles, plan: d.plan ?? null };
     }
 
     // Step completion events from executor: { type: "step-1_completed", output: "...", step_number: 1 }
@@ -734,61 +593,45 @@ function parseSSEData(raw: string): SSEChunk | null {
         resultObj && typeof resultObj.output === 'string' ? resultObj.output : null;
       const finalOutput = stepOutput ?? resultOutput;
 
-      if (finalOutput && finalOutput.length > 0) {
-        // Extract step number from various sources
-        let stepNum: number | null = null;
+      // Extract step number from various sources (regardless of whether output is present,
+      // so steps with no text output still update the board activity status).
+      let stepNum: number | null = null;
 
-        // First try step_number field at top level
-        if (typeof event.step_number === 'number') {
-          stepNum = event.step_number;
-        } else if (typeof event.step_number === 'string') {
-          const match = event.step_number.match(/\d+/);
+      // First try step_number field at top level
+      if (typeof event.step_number === 'number') {
+        stepNum = event.step_number;
+      } else if (typeof event.step_number === 'string') {
+        const match = event.step_number.match(/\d+/);
+        if (match) {
+          stepNum = parseInt(match[0], 10);
+        }
+      }
+
+      // Try nested step.step_number (backend sends it nested in step object)
+      if (stepNum === null && typeof event.step === 'object' && event.step !== null) {
+        const stepObj = event.step as Record<string, unknown>;
+        if (typeof stepObj.step_number === 'number') {
+          stepNum = stepObj.step_number;
+        } else if (typeof stepObj.step_number === 'string') {
+          const match = String(stepObj.step_number).match(/\d+/);
           if (match) {
             stepNum = parseInt(match[0], 10);
           }
         }
+      }
 
-        // Try nested step.step_number (backend sends it nested in step object)
-        if (stepNum === null && typeof event.step === 'object' && event.step !== null) {
-          const stepObj = event.step as Record<string, unknown>;
-          if (typeof stepObj.step_number === 'number') {
-            stepNum = stepObj.step_number;
-          } else if (typeof stepObj.step_number === 'string') {
-            const match = String(stepObj.step_number).match(/\d+/);
-            if (match) {
-              stepNum = parseInt(match[0], 10);
-            }
-          }
-        }
-
-        // Fallback: extract from event type (e.g., "step-1_completed" or "step1_completed")
-        if (stepNum === null) {
-          const typeMatch = eventType.match(/step[-_]?(\d+)_completed/i);
-          if (typeMatch) {
-            stepNum = parseInt(typeMatch[1], 10);
-          }
-        }
-
-        if (stepNum !== null) {
-          return { kind: 'stepCompleted', stepNumber: stepNum, output: finalOutput };
+      // Fallback: extract from event type (e.g., "step-1_completed" or "step1_completed")
+      if (stepNum === null) {
+        const typeMatch = eventType.match(/step[-_]?(\d+)_completed/i);
+        if (typeMatch) {
+          stepNum = parseInt(typeMatch[1], 10);
         }
       }
-    }
 
-    // workspace_action — { type:"workspace_action", action:"clone_repo"|"scan_workspace", workflow_id, url? }
-    if (event.type === 'workspace_action') {
-      const action =
-        event.action === 'clone_repo' || event.action === 'scan_workspace'
-          ? (event.action as 'clone_repo' | 'scan_workspace')
-          : null;
-      const workflowId = typeof event.workflow_id === 'string' ? event.workflow_id : '';
-      if (action) {
-        return {
-          kind: 'workspaceAction',
-          action,
-          workflowId,
-          url: typeof event.url === 'string' ? event.url : undefined,
-        };
+      if (stepNum !== null) {
+        // Always emit stepCompleted — even when output is empty — so onStepCompleted
+        // can update the board activity status to 'completed'.
+        return { kind: 'stepCompleted', stepNumber: stepNum, output: finalOutput ?? '' };
       }
     }
 
@@ -952,17 +795,6 @@ export function createOpenAICompatModelPort(
           });
         } else if (chunk.kind === 'stepStarted') {
           emit({ type: 'stepStarted', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
-        } else if (chunk.kind === 'gwpPlannerOutput') {
-          emit({ type: 'gwpPlannerOutput', markdown: chunk.markdown, specFiles: chunk.specFiles, plan: chunk.plan });
-        } else if (chunk.kind === 'gwpCodegenOutput') {
-          emit({ type: 'gwpCodegenOutput', files: chunk.files });
-        } else if (chunk.kind === 'gwpBuilderOutput') {
-          emit({ type: 'gwpBuilderOutput', logFile: chunk.logFile, deployedUrl: chunk.deployedUrl, status: chunk.status });
-        } else if (chunk.kind === 'gwpTesterOutput') {
-          emit({ type: 'gwpTesterOutput', logFile: chunk.logFile, passed: chunk.passed, summary: chunk.summary, status: chunk.status });
-        } else if (chunk.kind === 'workspaceAction') {
-          console.log('[Canvas] SSE workspace_action received. action:', chunk.action, 'workflow_id:', chunk.workflowId);
-          emit({ type: 'workspaceAction', action: chunk.action, workflowId: chunk.workflowId, url: chunk.url });
         }
       };
 

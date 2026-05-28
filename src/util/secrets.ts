@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 
 /** Secret storage key for the Hub authentication key. */
-export const HUB_KEY_SECRET = "canvas.apiKey";
+export const HUB_KEY_SECRET = "construct.apiKey";
 
 const DEFAULT_HUB_KEY = "riai-dev-key-2026-c9d5a3f7";
 

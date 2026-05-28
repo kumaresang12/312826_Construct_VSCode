@@ -34,7 +34,7 @@ export function createOpenMarketplaceTool() {
         ),
     }),
     run: async (input) => {
-      await vscode.commands.executeCommand("canvas.extensions.open");
+      await vscode.commands.executeCommand("construct.extensions.open");
       return `Opened the extension marketplace. Reason: ${input.reason}`;
     },
   }), { stages: [WILDCARD_STAGE] });

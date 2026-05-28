@@ -9,6 +9,7 @@ GET  /tenancy/jwks          — ASL public key for IH to verify scope tokens loc
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -28,10 +29,10 @@ class ScopeTokenRequest(BaseModel):
 
 
 class ScopeTokenResponse(BaseModel):
-    """Signed scope JWT and its expiry (Unix epoch seconds)."""
+    """Signed scope JWT and its remaining lifetime in seconds."""
 
     scope_token: str
-    expires_at: int
+    expires_in: int
 
 
 @router.get("/clients")
@@ -69,7 +70,7 @@ async def issue_scope_token(
             status_code=403,
             detail=f"Client '{body.client_id}' is not available to your account.",
         )
-    return ScopeTokenResponse(scope_token=token, expires_at=expires_at)
+    return ScopeTokenResponse(scope_token=token, expires_in=max(0, expires_at - int(time.time())))
 
 
 @router.get("/jwks")

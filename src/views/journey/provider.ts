@@ -52,7 +52,7 @@ const JOURNEY_MESSAGE_HANDLERS: Record<string, JourneyMessageHandler> = {
  */
 export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
   /** View type registered in package.json contributes.customEditors. */
-  public static readonly viewType = "canvas.journey";
+  public static readonly viewType = "construct.journey";
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 

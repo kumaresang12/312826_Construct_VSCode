@@ -16,7 +16,6 @@ import { JOURNEY_EXTENSION } from '../journey/schema';
 import { McpClientManager } from '../mcp/client-manager';
 import { readProject } from '../project/manager';
 import type { ProjectRepository } from '../project/repository';
-import { readSourceCodeFolders } from '../project/source-code-reader';
 import { createProjectStateChecker } from '../project/state-checker';
 import { VsCodeProjectRepository } from '../project/vscode-repository';
 import { ExecutionWatcher, type JourneyDocumentPort } from '../services/execution-watcher';
@@ -232,7 +231,7 @@ export function createChatComposition(
   // we can apply the slug on session resume even when `conversation_title`
   // isn't re-emitted by the backend.
   const persistedSlugObj =
-    context.workspaceState.get<Record<string, string>>('canvas.journeySlugs') ?? {};
+    context.workspaceState.get<Record<string, string>>('construct.journeySlugs') ?? {};
   const journeySlugMap = new Map<string, string>(Object.entries(persistedSlugObj));
 
   /**
@@ -410,8 +409,6 @@ export function createChatComposition(
 
   // Maps step number → step name for the current workflow, used to name step output files.
   const currentStepNames = new Map<number, string>();
-  // Maps step number → agentId for the current workflow, used to skip output for special agents.
-  const currentStepAgents = new Map<number, string>();
 
   // Serialisation queue for board updates — prevents concurrent read-modify-write races
   // when step_completed and step_started fire within milliseconds of each other.
@@ -480,9 +477,8 @@ export function createChatComposition(
     // Update the cache with this new payload
     lastProcessedPayloads.set(workflowId, payloadHash);
 
-    // Build step number → step name / agentId maps for output file naming
+    // Build step number → step name map for output file naming
     currentStepNames.clear();
-    currentStepAgents.clear();
     const rawMatches = Array.isArray(payload.matches)
       ? (payload.matches as Record<string, unknown>[])
       : [];
@@ -492,13 +488,6 @@ export function createChatComposition(
       const name = String(match.stepName ?? match.step_name ?? '').trim();
       if (!isNaN(num) && name) {
         currentStepNames.set(num, name);
-      }
-      if (!isNaN(num)) {
-        const primaryAgent = match.primaryAgent as Record<string, unknown> | undefined;
-        const agentId = String(primaryAgent?.agentId ?? match.matchedAgentId ?? '').trim();
-        if (agentId) {
-          currentStepAgents.set(num, agentId);
-        }
       }
     }
 
@@ -643,7 +632,7 @@ export function createChatComposition(
       const boardJson = JSON.stringify(board, null, 2);
       await writeTextDocumentAndSave(boardUri, boardJson);
       currentBoardUri = boardUri;
-      await vscode.commands.executeCommand('vscode.openWith', boardUri, 'canvas.board');
+      await vscode.commands.executeCommand('vscode.openWith', boardUri, 'construct.board');
       logChannel.appendLine(`[Canvas] Created board file: ${boardFileName}`);
     } catch (err) {
       logChannel.appendLine(
@@ -720,23 +709,12 @@ export function createChatComposition(
       `[Canvas] onStepCompleted called: step ${stepNumber}, output length: ${output.length}`
     );
 
-    // planner/codegen/builder gwp outputs are persisted via dedicated SSE events; skip generic step output.
-    const stepAgentId = currentStepAgents.get(stepNumber) ?? '';
-    if (stepAgentId.includes('-gwp-')) {
-      logChannel.appendLine(
-        `[Canvas] Skipping step output for gwp agent ${stepAgentId} (step ${stepNumber})`
-      );
-      // Still update the board status so the node shows as completed
-      await updateBoardActivityStatus(stepNumber, 'completed');
-      return;
-    }
-
     if (!workspaceFolder) {
       logChannel.appendLine(`[Canvas] No workspace folder - cannot save step output`);
       return;
     }
 
-    // Nothing to write if output is empty (e.g. GWP step that already streamed output separately)
+    // Nothing to write if output is empty
     if (!output || output.trim().length === 0) {
       await updateBoardActivityStatus(stepNumber, 'completed');
       return;
@@ -796,203 +774,11 @@ export function createChatComposition(
     if (workflowId) {
       journeySlugMap.set(workflowId, currentJourneySlug);
       // fire-and-forget update to workspaceState; keep function synchronous
-      void context.workspaceState.update('canvas.journeySlugs', Object.fromEntries(journeySlugMap));
+      void context.workspaceState.update('construct.journeySlugs', Object.fromEntries(journeySlugMap));
     }
     logChannel.appendLine(
       `[Canvas] Journey title received for ${workflowId ?? 'unknown'}: "${title}" → slug: "${currentJourneySlug}"`
     );
-  };
-
-  /**
-   * Callback invoked when planner-gwp-001 emits its output artifacts.
-   * Writes `migration-plan.md` (the markdown field) and each spec file
-   * (the specFiles map) into the same output folder used for step outputs.
-   */
-  const onGwpPlannerOutput = async (
-    markdown: string,
-    specFiles: Record<string, string>
-  ): Promise<void> => {
-    if (!workspaceFolder) {
-      return;
-    }
-    try {
-      const stepSlug =
-        journeySlugMap.get(currentWorkflowId ?? '') ??
-        (currentJourneySlugWorkflowId === currentWorkflowId ? currentJourneySlug : undefined);
-      const stepShortId = currentWorkflowId
-        ? currentWorkflowId.replace(/^wf-/, '').slice(0, 8)
-        : undefined;
-      const folderName =
-        stepSlug && stepShortId
-          ? `output-${stepSlug}-${stepShortId}`
-          : currentWorkflowId
-            ? `output-${currentWorkflowId}`
-            : 'output';
-      const plannerFolder = vscode.Uri.joinPath(workspaceFolder, folderName, 'planner');
-
-      try {
-        await vscode.workspace.fs.createDirectory(plannerFolder);
-      } catch {
-        // Folder may already exist — ignore
-      }
-
-      // Write markdown summary as migration-plan.md
-      if (markdown.length > 0) {
-        const planUri = vscode.Uri.joinPath(plannerFolder, 'migration-plan.md');
-        await writeTextDocumentAndSave(planUri, markdown);
-        logChannel.appendLine(`[Canvas] GWP Planner: wrote migration-plan.md`);
-      }
-
-      // Write each spec file preserving its filename from the map key
-      for (const [specPath, specContent] of Object.entries(specFiles)) {
-        const specName = specPath.includes('/') ? specPath.split('/').pop()! : specPath;
-        const specUri = vscode.Uri.joinPath(plannerFolder, specName);
-        await writeTextDocumentAndSave(specUri, specContent);
-        logChannel.appendLine(`[Canvas] GWP Planner: wrote spec file ${specName}`);
-      }
-    } catch (err) {
-      logChannel.appendLine(
-        `[Canvas] Failed to write GWP planner output: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  };
-
-  /**
-   * Callback invoked when codegen-gwp-002 emits generated source files.
-   * Writes each file into an `output-<slug>/codegen/` subfolder.
-   */
-  const onGwpCodegenOutput = async (files: Record<string, string>): Promise<void> => {
-    if (!workspaceFolder) {
-      return;
-    }
-    try {
-      const stepSlug =
-        journeySlugMap.get(currentWorkflowId ?? '') ??
-        (currentJourneySlugWorkflowId === currentWorkflowId ? currentJourneySlug : undefined);
-      const stepShortId = currentWorkflowId
-        ? currentWorkflowId.replace(/^wf-/, '').slice(0, 8)
-        : undefined;
-      const folderName =
-        stepSlug && stepShortId
-          ? `output-${stepSlug}-${stepShortId}`
-          : currentWorkflowId
-            ? `output-${currentWorkflowId}`
-            : 'output';
-      const codegenFolder = vscode.Uri.joinPath(workspaceFolder, folderName, 'codegen');
-
-      try {
-        await vscode.workspace.fs.createDirectory(codegenFolder);
-      } catch {
-        // Folder may already exist — ignore
-      }
-
-      for (const [filePath, content] of Object.entries(files)) {
-        const fileName = filePath.includes('/') ? filePath.split('/').pop()! : filePath;
-        const fileUri = vscode.Uri.joinPath(codegenFolder, fileName);
-        await writeTextDocumentAndSave(fileUri, content);
-        logChannel.appendLine(`[Canvas] GWP CodeGen: wrote file ${fileName}`);
-      }
-      logChannel.appendLine(`[Canvas] GWP CodeGen: wrote ${Object.keys(files).length} file(s) to ${folderName}/codegen/`);
-    } catch (err) {
-      logChannel.appendLine(
-        `[Canvas] Failed to write GWP codegen output: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  };
-
-  /**
-   * Callback invoked when builder-gwp-003 emits its build result.
-   * Writes the logFile into an `output-<slug>/builder/` subfolder.
-   */
-  const onGwpBuilderOutput = async (
-    logFile: { path: string; content: string } | null,
-    deployedUrl?: string,
-    status?: string
-  ): Promise<void> => {
-    if (!workspaceFolder || !logFile) {
-      if (deployedUrl || status) {
-        logChannel.appendLine(`[Canvas] GWP Builder: status=${status ?? 'n/a'} deployedUrl=${deployedUrl ?? 'n/a'}`);
-      }
-      return;
-    }
-    try {
-      const stepSlug =
-        journeySlugMap.get(currentWorkflowId ?? '') ??
-        (currentJourneySlugWorkflowId === currentWorkflowId ? currentJourneySlug : undefined);
-      const stepShortId = currentWorkflowId
-        ? currentWorkflowId.replace(/^wf-/, '').slice(0, 8)
-        : undefined;
-      const folderName =
-        stepSlug && stepShortId
-          ? `output-${stepSlug}-${stepShortId}`
-          : currentWorkflowId
-            ? `output-${currentWorkflowId}`
-            : 'output';
-      const builderFolder = vscode.Uri.joinPath(workspaceFolder, folderName, 'builder');
-
-      try {
-        await vscode.workspace.fs.createDirectory(builderFolder);
-      } catch {
-        // Folder may already exist — ignore
-      }
-
-      const fileName = logFile.path.includes('/') ? logFile.path.split('/').pop()! : logFile.path;
-      const logUri = vscode.Uri.joinPath(builderFolder, fileName);
-      await writeTextDocumentAndSave(logUri, logFile.content);
-      logChannel.appendLine(`[Canvas] GWP Builder: wrote log file ${fileName} (status=${status ?? 'n/a'}, deployedUrl=${deployedUrl ?? 'n/a'})`);
-    } catch (err) {
-      logChannel.appendLine(
-        `[Canvas] Failed to write GWP builder output: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  };
-
-  /**
-   * Callback invoked when tester-gwp-004 emits its test result.
-   * Writes the logFile into an `output-<slug>/tester/` subfolder.
-   */
-  const onGwpTesterOutput = async (
-    logFile: { path: string; content: string } | null,
-    passed?: boolean,
-    summary?: string,
-    status?: string
-  ): Promise<void> => {
-    if (!workspaceFolder || !logFile) {
-      if (summary || status) {
-        logChannel.appendLine(`[Canvas] GWP Tester: status=${status ?? 'n/a'} passed=${passed ?? 'n/a'} summary=${summary ?? 'n/a'}`);
-      }
-      return;
-    }
-    try {
-      const stepSlug =
-        journeySlugMap.get(currentWorkflowId ?? '') ??
-        (currentJourneySlugWorkflowId === currentWorkflowId ? currentJourneySlug : undefined);
-      const stepShortId = currentWorkflowId
-        ? currentWorkflowId.replace(/^wf-/, '').slice(0, 8)
-        : undefined;
-      const folderName =
-        stepSlug && stepShortId
-          ? `output-${stepSlug}-${stepShortId}`
-          : currentWorkflowId
-            ? `output-${currentWorkflowId}`
-            : 'output';
-      const testerFolder = vscode.Uri.joinPath(workspaceFolder, folderName, 'tester');
-
-      try {
-        await vscode.workspace.fs.createDirectory(testerFolder);
-      } catch {
-        // Folder may already exist — ignore
-      }
-
-      const fileName = logFile.path.includes('/') ? logFile.path.split('/').pop()! : logFile.path;
-      const logUri = vscode.Uri.joinPath(testerFolder, fileName);
-      await writeTextDocumentAndSave(logUri, logFile.content);
-      logChannel.appendLine(`[Canvas] GWP Tester: wrote log file ${fileName} (status=${status ?? 'n/a'}, passed=${passed ?? 'n/a'})`);
-    } catch (err) {
-      logChannel.appendLine(
-        `[Canvas] Failed to write GWP tester output: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
   };
 
   const chatViewProvider = new ChatViewProvider(
@@ -1011,12 +797,7 @@ export function createChatComposition(
     onStepCompleted,
     keycloakAuth,
     onConversationTitle,
-    workspaceFolder ? () => readSourceCodeFolders(workspaceFolder) : undefined,
-    onGwpPlannerOutput,
     onStepStarted,
-    onGwpCodegenOutput,
-    onGwpBuilderOutput,
-    onGwpTesterOutput,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher };

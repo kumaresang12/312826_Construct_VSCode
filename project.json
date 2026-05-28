@@ -1,7 +1,7 @@
 {
   "name": "canvas",
-  "$schema": "./node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "src",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/canvas/src",
   "projectType": "application",
   "tags": ["scope:canvas", "type:product", "lang:typescript"],
   "targets": {
@@ -10,49 +10,49 @@
       "outputs": ["{projectRoot}/dist"],
       "options": {
         "command": "pnpm run package",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "dev": {
       "executor": "nx:run-commands",
       "options": {
         "command": "pnpm run watch",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "command": "pnpm run test",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "command": "pnpm run lint",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {
         "command": "pnpm run check-types",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "clean": {
       "executor": "nx:run-commands",
       "options": {
         "command": "rm -rf dist out .vscode-test",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     },
     "create-extension": {
       "executor": "nx:run-commands",
       "options": {
         "command": "pnpm run create-extension",
-        "cwd": "."
+        "cwd": "packages/canvas"
       }
     }
   }

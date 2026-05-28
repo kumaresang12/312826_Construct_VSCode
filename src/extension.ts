@@ -117,7 +117,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // available immediately — without this, fetchAvailableModels can fire after
   // SSO resolves but before configureHubFetch is called, causing a 401.
   const syncAuthMode = vscode.workspace
-    .getConfiguration('canvas')
+    .getConfiguration('construct')
     .get<string>('authMode', 'keycloak');
   configureHubFetch(syncAuthMode === 'keycloak' ? 'keycloak' : 'apiKey', keycloakAuth);
 
@@ -128,7 +128,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // so tokens are refreshed transparently without reconnecting.
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
     const authMode = vscode.workspace
-      .getConfiguration('canvas')
+      .getConfiguration('construct')
       .get<string>('authMode', 'keycloak');
     const tenantHeader = { 'tenant-id': 'ihtenant1' };
     if (authMode === 'keycloak') {
@@ -182,14 +182,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),
     ...registerJourneyProviders(extensionUri),
-    vscode.window.registerTreeDataProvider('canvas.tree', treeProvider)
+    vscode.window.registerTreeDataProvider('construct.tree', treeProvider)
   );
 
   if (workspaceFolder) {
     void (async () => {
       try {
         const authMode = vscode.workspace
-          .getConfiguration('canvas')
+          .getConfiguration('construct')
           .get<string>('authMode', 'keycloak');
 
         configureHubFetch(

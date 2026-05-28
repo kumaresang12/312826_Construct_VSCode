@@ -1,6 +1,6 @@
 {
-  "name": "canvas",
-  "displayName": "Canvas",
+  "name": "construct",
+  "displayName": "Construct",
   "description": "AI orchestration frontend for VSCode",
   "version": "0.1.26",
   "publisher": "accenture",
@@ -18,43 +18,43 @@
   "activationEvents": [
     "onStartupFinished",
     "onUri",
-    "onWebviewPanel:canvas.home",
-    "onView:canvas.extensions",
-    "onView:canvas.chat",
-    "onView:canvas.tree"
+    "onWebviewPanel:construct.home",
+    "onView:construct.extensions",
+    "onView:construct.chat",
+    "onView:construct.tree"
   ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "canvas",
+          "id": "construct",
           "title": "Chat",
           "icon": "resources/canvas.svg"
         },
         {
-          "id": "canvasExtensions",
+          "id": "constructExtensions",
           "title": "Extensions",
           "icon": "resources/extensions.svg"
         }
       ]
     },
     "views": {
-      "canvas": [
+      "construct": [
         {
-          "id": "canvas.tree",
+          "id": "construct.tree",
           "name": "Files",
           "type": "tree",
           "visibility": "collapsed"
         },
         {
-          "id": "canvas.chat",
+          "id": "construct.chat",
           "name": "Chat",
           "type": "webview"
         }
       ],
-      "canvasExtensions": [
+      "constructExtensions": [
         {
-          "id": "canvas.extensions",
+          "id": "construct.extensions",
           "name": "Extensions",
           "type": "webview"
         }
@@ -62,7 +62,7 @@
     },
     "customEditors": [
       {
-        "viewType": "canvas.journey",
+        "viewType": "construct.journey",
         "displayName": "Journey",
         "selector": [
           {
@@ -72,7 +72,7 @@
         "priority": "default"
       },
       {
-        "viewType": "canvas.board",
+        "viewType": "construct.board",
         "displayName": "Board",
         "selector": [
           {
@@ -84,80 +84,80 @@
     ],
     "commands": [
       {
-        "command": "canvas.createProject",
-        "title": "Canvas: Create Project"
+        "command": "construct.createProject",
+        "title": "Construct: Create Project"
       },
       {
-        "command": "canvas.home.open",
-        "title": "Canvas: Open Home"
+        "command": "construct.home.open",
+        "title": "Construct: Open Home"
       },
       {
-        "command": "canvas.setApiKey",
-        "title": "Canvas: Set Hub Key"
+        "command": "construct.setApiKey",
+        "title": "Construct: Set Hub Key"
       },
       {
-        "command": "canvas.extensions.open",
-        "title": "Canvas: Open Extensions"
+        "command": "construct.extensions.open",
+        "title": "Construct: Open Extensions"
       },
       {
-        "command": "canvas.chat.open",
-        "title": "Canvas: Open Chat"
+        "command": "construct.chat.open",
+        "title": "Construct: Open Chat"
       },
       {
-        "command": "canvas.chat.newChat",
+        "command": "construct.chat.newChat",
         "title": "New Chat",
         "icon": "$(add)"
       },
       {
-        "command": "canvas.chat.switchSession",
+        "command": "construct.chat.switchSession",
         "title": "Switch Chat Session",
         "icon": "$(list-unordered)"
       },
       {
-        "command": "canvas.setFeatureFlags",
-        "title": "Canvas: Set Feature Flags"
+        "command": "construct.setFeatureFlags",
+        "title": "Construct: Set Feature Flags"
       },
       {
-        "command": "canvas.signIn",
-        "title": "Canvas: Sign In"
+        "command": "construct.signIn",
+        "title": "Construct: Sign In"
       },
       {
-        "command": "canvas.signOut",
-        "title": "Canvas: Sign Out"
+        "command": "construct.signOut",
+        "title": "Construct: Sign Out"
       },
       {
-        "command": "canvas.resetClientBinding",
-        "title": "Canvas: Reset Client Binding"
+        "command": "construct.resetClientBinding",
+        "title": "Construct: Reset Client Binding"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "canvas.chat.newChat",
-          "when": "view == canvas.chat",
+          "command": "construct.chat.newChat",
+          "when": "view == construct.chat",
           "group": "navigation"
         },
         {
-          "command": "canvas.chat.switchSession",
-          "when": "view == canvas.chat && canvas.chat.hasMultipleSessions",
+          "command": "construct.chat.switchSession",
+          "when": "view == construct.chat && construct.chat.hasMultipleSessions",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Canvas",
+      "title": "Construct",
       "properties": {
-        "canvas.apiKey": {
+        "construct.apiKey": {
           "type": "string",
           "default": "",
-          "description": "Deprecated: Use 'Canvas: Set Hub Key' command. Stored in secret storage."
+          "description": "Deprecated: Use 'Construct: Set Hub Key' command. Stored in secret storage."
         },
-        "canvas.recommendedChatOnly": {
+        "construct.recommendedChatOnly": {
           "type": "boolean",
           "default": false,
-          "description": "When enabled, Canvas recommends disabling other AI chat features (chat.disableAIFeatures) for a focused experience."
+          "description": "When enabled, Construct recommends disabling other AI chat features (chat.disableAIFeatures) for a focused experience."
         },
-        "canvas.authMode": {
+        "construct.authMode": {
           "type": "string",
           "enum": [
             "keycloak",
@@ -166,7 +166,7 @@
           "default": "keycloak",
           "description": "Authentication mode. Use 'keycloak' for Keycloak SSO (default) or 'apiKey' for a static API key (local dev)."
         },
-        "canvas.askMode.useMock": {
+        "construct.askMode.useMock": {
           "type": "boolean",
           "default": false,
           "description": "Use scripted mock responses for Ask Mode during frontend development. Defaults to false so Ask Mode uses the Integration Hub backend."

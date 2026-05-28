@@ -29,7 +29,7 @@ import { applyToolRestrictions, wrapExecutorWithWatcher } from './hub-config';
 import type { ChatWebviewMessage } from './messages';
 import { resolveTurnTools } from './tool-resolver';
 import { hasToolName } from './utils';
-import { createWebviewSink, type OnGwpBuilderOutputCallback, type OnGwpCodegenOutputCallback, type OnGwpPlannerOutputCallback, type OnGwpTesterOutputCallback, type OnStepCompletedCallback, type OnStepStartedCallback, type OnWorkspaceActionCallback } from './webview-sink';
+import { createWebviewSink, type OnStepCompletedCallback, type OnStepStartedCallback } from './webview-sink';
 
 /** Log prefix for turn execution failures. */
 const TURN_FAILED_PREFIX = '[Canvas] Turn execution failed:';
@@ -80,24 +80,8 @@ export interface TurnOrchestratorDeps {
   ) => void;
   /** Optional callback invoked when a step completes with markdown output. */
   onStepCompleted?: OnStepCompletedCallback;
-  /** Optional callback invoked when planner-gwp-001 emits its output artifacts. */
-  onGwpPlannerOutput?: OnGwpPlannerOutputCallback;
-  /** Optional callback invoked when codegen-gwp-002 emits generated source files. */
-  onGwpCodegenOutput?: OnGwpCodegenOutputCallback;
-  /** Optional callback invoked when builder-gwp-003 emits its build result and log file. */
-  onGwpBuilderOutput?: OnGwpBuilderOutputCallback;
-  /** Optional callback invoked when tester-gwp-004 emits its test result and log file. */
-  onGwpTesterOutput?: OnGwpTesterOutputCallback;
   /** Optional callback invoked when a step begins executing. */
   onStepStarted?: OnStepStartedCallback;
-  /**
-   * Optional callback invoked when the backend emits a `workspace_action` SSE event.
-   *
-   * - `clone_repo`     → backend continues streaming; FE kicks off a background clone.
-   * - `scan_workspace` → backend has halted ([DONE] follows); FE scans a local folder
-   *                      then re-sends the original request with `source_code` attached.
-   */
-  onWorkspaceAction?: OnWorkspaceActionCallback;
   /**
    * Optional callback invoked when the backend emits a conversation_title inside
    * the Awaiting Review agent_activity event data.
@@ -258,7 +242,7 @@ export async function executeChatTurn(
   const isAskMode = mode === 'ask';
   const model = deps.getModel();
   const preferMock = vscode.workspace
-    .getConfiguration('canvas')
+    .getConfiguration('construct')
     .get<boolean>('askMode.useMock', false);
   const useMock = isAskMode && (preferMock || model === PLACEHOLDER_MODEL);
 
@@ -315,11 +299,6 @@ export async function executeChatTurn(
     deps.onStepCompleted,
     deps.onConversationTitle,
     deps.onStepStarted,
-    deps.onGwpPlannerOutput,
-    deps.onGwpCodegenOutput,
-    deps.onGwpBuilderOutput,
-    deps.onGwpTesterOutput,
-    deps.onWorkspaceAction,
   );
 
   const refresher =

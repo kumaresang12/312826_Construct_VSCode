@@ -61,7 +61,6 @@ body:not(.view-board):not(.view-journey) {
   --journey-status-error: #e57373;
   --journey-status-approved: #26a69a;
   --journey-status-review: #5c6bc0;
-  --journey-gen-wizard-accent: #66bb6a;
 }
 
 /* Handles — small diamonds at connection points */
@@ -316,20 +315,6 @@ body:not(.view-board):not(.view-journey) {
 .journey-step-node__remove-btn:hover {
   border-color: var(--vscode-errorForeground);
   color: var(--vscode-errorForeground);
-}
-
-/* ============================================
-   AGENT NODE — gen_wizard_proxy namespace (green)
-   ============================================ */
-.journey-circle-node--gen-wizard .journey-circle-node__circle {
-  background:
-    radial-gradient(circle at 30% 30%, rgba(102, 187, 106, 0.15) 0%, transparent 70%),
-    var(--vscode-editorWidget-background);
-  border-color: var(--journey-gen-wizard-accent);
-}
-
-.journey-circle-node--gen-wizard .journey-circle-node__circle .codicon {
-  color: var(--journey-gen-wizard-accent);
 }
 
 /* ============================================

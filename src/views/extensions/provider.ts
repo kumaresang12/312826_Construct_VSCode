@@ -13,7 +13,7 @@ import { fetchMarketplaceAssets } from "../../services/marketplace";
 import { getWebviewHtml } from "../webview-html";
 
 /** View type identifier for the Extensions sidebar view. */
-export const EXTENSIONS_VIEW_TYPE = "canvas.extensions";
+export const EXTENSIONS_VIEW_TYPE = "construct.extensions";
 
 /**
  * Context linking the Extensions panel to a journey node awaiting mapping.

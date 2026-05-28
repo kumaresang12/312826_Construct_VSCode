@@ -49,8 +49,6 @@ export interface ChatMessageTarget {
   onGeneratePpt?(chatId: string): void;
   /** Webview user clicked "Download PPT" — host downloads file to slide-deck folder. */
   onDownloadPpt?(presignedUrl: string, chatId: string): void;
-  /** Webview user clicked "Browse for folder" in the inline folder picker card. */
-  onPickWorkspaceFolder?(): void;
 }
 
 /**
@@ -133,7 +131,6 @@ const CHAT_MESSAGE_HANDLERS: Record<string, ChatMessageDispatchHandler> = {
       target.onDownloadPpt?.(presignedUrl, chatId);
     }
   },
-  pickWorkspaceFolder: (_, target) => target.onPickWorkspaceFolder?.(),
 };
 
 export function dispatchChatMessage(

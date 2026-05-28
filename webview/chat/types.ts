@@ -76,9 +76,7 @@ export type ChatEntryWithoutId =
   /** PPT generation complete — host calls BFF and returns presigned URL. */
   | { type: 'pptReady'; presignedUrl: string; chatId: string }
   /** PPT generation failed. */
-  | { type: 'pptError'; message: string }
-  /** Inline card prompting the user to browse for a codebase folder. */
-  | { type: 'folderPickerPrompt'; defaultPath?: string };
+  | { type: 'pptError'; message: string };
 
 /** Chat entry with unique id for rendering. */
 export type ChatEntry = ChatEntryWithoutId & { id: string };

@@ -101,54 +101,12 @@ export type BrainEvent =
       stepNumber: number;
       stepName?: string;
     }
-  /** GWP planner output — markdown summary, spec files, and plan from planner-gwp-001. */
-  | {
-      type: 'gwpPlannerOutput';
-      markdown: string;
-      specFiles: Record<string, string>;
-      plan: unknown;
-    }
-  /** GWP codegen output — generated source files from codegen-gwp-002. */
-  | {
-      type: 'gwpCodegenOutput';
-      files: Record<string, string>;
-    }
-  /** GWP builder output — build result and log file from builder-gwp-003. */
-  | {
-      type: 'gwpBuilderOutput';
-      logFile: { path: string; content: string } | null;
-      deployedUrl?: string;
-      status?: string;
-    }
-  /** GWP tester output — test result and log file from tester-gwp-004. */
-  | {
-      type: 'gwpTesterOutput';
-      logFile: { path: string; content: string } | null;
-      passed?: boolean;
-      summary?: string;
-      status?: string;
-    }
   /** Backend blocked execution because one or more steps lack agent/tool assignment. */
   | {
       type: 'executionBlocked';
       unmappedSteps: string[];
       message: string;
     }
-  /**
-   * Backend requests a workspace action before continuing.
-   *
-   *  - `clone_repo`      → backend keeps streaming; FE clones in the background.
-   *  - `scan_workspace`  → backend halts ([DONE] follows immediately); FE scans a
-   *                        local folder, then re-sends the request with source_code.
-   */
-  | {
-      type: 'workspaceAction';
-      action: 'clone_repo' | 'scan_workspace';
-      workflowId: string;
-      /** Present only when action === 'clone_repo'. */
-      url?: string;
-    };
-
 /** SDK-agnostic representation of an assistant response. */
 export type AssistantContent = readonly AssistantBlock[];
 

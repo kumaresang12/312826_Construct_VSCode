@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: construct-vscode/canvas-asl:latest
+    image: reinvention-ai/canvas-asl:latest
     container_name: canvas-asl
     ports:
       - '8001:8001'
