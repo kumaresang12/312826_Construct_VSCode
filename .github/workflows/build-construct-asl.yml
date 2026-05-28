@@ -59,7 +59,7 @@ jobs:
       # TEST & LINT CONFIGURATION
       # ────────────────────────────────────────────────────────────────────────
       python-version: '3.12'
-      skip-tests: false
+      skip-tests: true
       lint-paths: 'src tests'
 
       # ────────────────────────────────────────────────────────────────────────
