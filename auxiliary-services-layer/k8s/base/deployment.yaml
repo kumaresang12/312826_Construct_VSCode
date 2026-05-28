@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: construct-asl
+  namespace: construct
+  labels:
+    app: construct-asl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: construct-asl
+  template:
+    metadata:
+      labels:
+        app: construct-asl
+    spec:
+      serviceAccountName: construct-asl
+      containers:
+        - name: construct-asl
+          image: construct-asl:latest
+          ports:
+            - containerPort: 8001
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: construct-asl-config
+            - secretRef:
+                name: construct-asl-secret
+          volumeMounts:
+            - name: signing-key
+              mountPath: /etc/secrets/signing-key
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 2048Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8001
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: signing-key
+          secret:
+            secretName: construct-asl-secret
+            items:
+              - key: ASL_SIGNING_KEY_PEM
+                path: private.pem
+      restartPolicy: Always
