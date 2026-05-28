@@ -1,4 +1,4 @@
-name: Build Canvas ASL
+name: Build Construct ASL
 
 on:
   # push:
