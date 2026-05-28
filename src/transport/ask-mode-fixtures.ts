@@ -43,7 +43,7 @@ export const ASK_MODE_FIXTURES: AskModeFixture[] = [
 ### Key components
 | Package | Role |
 |---|---|
-| `312826_Construct_VSCode` | VS Code extension — UI, chat, tool loop |
+| \`312826_Construct_VSCode\` | VS Code extension — UI, chat, tool loop |
 | \`packages/integration-hub\` | Python backend — LLM routing, workflow orchestration |
 | \`packages/enterprise-memory\` | Vector store for retrieval-augmented context |
 | \`packages/connectors\` | Data connectors (Jira, Confluence, ADO, …) |
