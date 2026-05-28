@@ -416,7 +416,7 @@ export class ChatSessionCoordinator {
         : undefined;
     if (versionIntent) {
       console.log(
-        `[Canvas] Version intent detected: target_plan_version=${versionIntent.targetPlanVersion} workflow_id=${versionIntent.workflowId}`
+        `[Construct] Version intent detected: target_plan_version=${versionIntent.targetPlanVersion} workflow_id=${versionIntent.workflowId}`
       );
     }
 

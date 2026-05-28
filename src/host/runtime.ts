@@ -20,8 +20,8 @@ export const CLIENT_PURPOSE_SAMPLING = "sampling";
 /** Error prefix when no workspace folder is open. */
 const ERR_NO_WORKSPACE = "No workspace folder for";
 
-/** Error prefix when no .canvas project exists. */
-const ERR_NO_CANVAS = "No .canvas project for";
+/** Error prefix when no .construct project exists. */
+const ERR_NO_CONSTRUCT = "No .construct project for";
 
 /**
  * Resolves a configured Anthropic client for the current workspace project.
@@ -33,7 +33,7 @@ const ERR_NO_CANVAS = "No .canvas project for";
  * @param workspaceFolder - Current workspace folder URI
  * @param purpose - Context label used in error messages (e.g. {@link CLIENT_PURPOSE_CHAT}, {@link CLIENT_PURPOSE_SAMPLING})
  * @returns Configured Anthropic client
- * @throws Error if no workspace folder or no .canvas project
+ * @throws Error if no workspace folder or no .construct project
  */
 export async function resolveWorkspaceClient(
   context: vscode.ExtensionContext,
@@ -48,15 +48,15 @@ export async function resolveWorkspaceClient(
   const repo = new VsCodeProjectRepository(workspaceFolder);
   const project = await readProject(repo);
   if (!project) {
-    throw new Error(`${ERR_NO_CANVAS} ${purpose}`);
+    throw new Error(`${ERR_NO_CONSTRUCT} ${purpose}`);
   }
 
-  const authMode = vscode.workspace.getConfiguration("canvas").get<string>("authMode", "keycloak");
+  const authMode = vscode.workspace.getConfiguration("construct").get<string>("authMode", "keycloak");
 
   let apiKey: string;
   if (authMode === "keycloak" && keycloakAuth) {
     // Use the IH-scoped OBO token so IH auth passes.
-    // Falls back to canvas token (pre-exchange) then static key as last resort.
+    // Falls back to construct token (pre-exchange) then static key as last resort.
     apiKey =
       (await keycloakAuth.getExchangedToken("integration-hub-backend-core")) ??
       (await keycloakAuth.getValidToken()) ??

@@ -1,6 +1,6 @@
 /**
  * Host-agnostic journey tool factory — shared tool definitions for any host environment.
- * Canvas and headless-test both call this factory with their own I/O adapters.
+ * Construct and headless-test both call this factory with their own I/O adapters.
  *
  * Pure module: no VSCode API dependencies.
  *
@@ -151,7 +151,7 @@ export function buildNodeFromFlatInput(input: {
 
 /**
  * Creates journey tool definitions using the provided I/O deps.
- * Both Canvas and headless-test call this with their own adapters.
+ * Both Construct and headless-test call this with their own adapters.
  *
  * @param deps - Host-specific I/O implementations (filesystem, approval)
  * @returns Array of `betaZodTool` instances with `_meta` for Hub policy

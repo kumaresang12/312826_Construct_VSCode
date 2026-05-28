@@ -87,7 +87,7 @@ export async function initProjectGitRepo(folderPath: string): Promise<void> {
     await runGit(folderPath, ['commit', '-m', 'Initial project setup']);
   } catch (err) {
     console.warn(
-      '[canvas] Git initialisation skipped:',
+      '[construct] Git initialisation skipped:',
       err instanceof Error ? err.message : String(err)
     );
   }

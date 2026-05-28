@@ -190,7 +190,7 @@ export function createChatComposition(
 
   const getBackendUrl = async (): Promise<string | undefined> => {
     // Chat stream always goes directly to Integration Hub via project.backendUrl.
-    // The ASL (canvas.aslUrl) is used only for auth/token-exchange — never for chat.
+    // The ASL (construct.aslUrl) is used only for auth/token-exchange — never for chat.
     if (!repo) {
       return undefined;
     }
@@ -450,7 +450,7 @@ export function createChatComposition(
     // Store the workflow ID for step outputs.
     currentWorkflowId = workflowId;
     logChannel.appendLine(
-      `[Canvas] executionPayloadReady: workflow_id=${workflowId} plan_version=${planVersion ?? 'n/a'}`
+      `[Construct] executionPayloadReady: workflow_id=${workflowId} plan_version=${planVersion ?? 'n/a'}`
     );
 
     // Derive the display-friendly prefix for file names.
@@ -469,7 +469,7 @@ export function createChatComposition(
 
     if (lastHash === payloadHash) {
       logChannel.appendLine(
-        `[Canvas] Skipping duplicate execution payload for ${workflowId} (no changes detected)`
+        `[Construct] Skipping duplicate execution payload for ${workflowId} (no changes detected)`
       );
       return;
     }
@@ -531,7 +531,7 @@ export function createChatComposition(
         }
       } catch (err) {
         logChannel.appendLine(
-          `[Canvas] Error checking journey file existence: ${err instanceof Error ? err.message : String(err)}`
+          `[Construct] Error checking journey file existence: ${err instanceof Error ? err.message : String(err)}`
         );
       }
     }
@@ -539,7 +539,7 @@ export function createChatComposition(
     await writeTextDocumentAndSave(journeyUri, JSON.stringify(journey, null, 2));
     // Journey file is written to disk but NOT opened as a tab — it is embedded
     // inside the .board editor and accessible via the Board ↔ Journey toggle.
-    logChannel.appendLine(`[Canvas] Created journey file: ${journeyFileName}`);
+    logChannel.appendLine(`[Construct] Created journey file: ${journeyFileName}`);
 
     // Create the plan.md file in workspace root with versioning
     try {
@@ -571,7 +571,7 @@ export function createChatComposition(
           }
         } catch (err) {
           logChannel.appendLine(
-            `[Canvas] Error checking plan file existence: ${err instanceof Error ? err.message : String(err)}`
+            `[Construct] Error checking plan file existence: ${err instanceof Error ? err.message : String(err)}`
           );
         }
       }
@@ -580,10 +580,10 @@ export function createChatComposition(
       await writeTextDocumentAndSave(planUri, planMarkdown);
       // Open plan.md as a rendered markdown preview; .board opens after and becomes the active tab.
       await vscode.commands.executeCommand('markdown.showPreview', planUri);
-      logChannel.appendLine(`[Canvas] Created plan file: ${planFileName}`);
+      logChannel.appendLine(`[Construct] Created plan file: ${planFileName}`);
     } catch (err) {
       logChannel.appendLine(
-        `[Canvas] Failed to create plan.md: ${err instanceof Error ? err.message : String(err)}`
+        `[Construct] Failed to create plan.md: ${err instanceof Error ? err.message : String(err)}`
       );
     }
 
@@ -622,7 +622,7 @@ export function createChatComposition(
           }
         } catch (err) {
           logChannel.appendLine(
-            `[Canvas] Error checking board file existence: ${
+            `[Construct] Error checking board file existence: ${
               err instanceof Error ? err.message : String(err)
             }`
           );
@@ -633,10 +633,10 @@ export function createChatComposition(
       await writeTextDocumentAndSave(boardUri, boardJson);
       currentBoardUri = boardUri;
       await vscode.commands.executeCommand('vscode.openWith', boardUri, 'construct.board');
-      logChannel.appendLine(`[Canvas] Created board file: ${boardFileName}`);
+      logChannel.appendLine(`[Construct] Created board file: ${boardFileName}`);
     } catch (err) {
       logChannel.appendLine(
-        `[Canvas] Failed to create .board: ${err instanceof Error ? err.message : String(err)}`
+        `[Construct] Failed to create .board: ${err instanceof Error ? err.message : String(err)}`
       );
     }
   };
@@ -678,11 +678,11 @@ export function createChatComposition(
         }
         if (updated) {
           await writeTextDocumentAndSave(currentBoardUri, JSON.stringify(board, null, 2));
-          logChannel.appendLine(`[Canvas] Board activity step ${stepNumber} → ${newStatus}`);
+          logChannel.appendLine(`[Construct] Board activity step ${stepNumber} → ${newStatus}`);
         }
       } catch (err) {
         logChannel.appendLine(
-          `[Canvas] Failed to update board status for step ${stepNumber}: ${err instanceof Error ? err.message : String(err)}`
+          `[Construct] Failed to update board status for step ${stepNumber}: ${err instanceof Error ? err.message : String(err)}`
         );
       }
     });
@@ -695,7 +695,7 @@ export function createChatComposition(
    */
   const onStepStarted = async (stepNumber: number, stepName?: string): Promise<void> => {
     logChannel.appendLine(
-      `[Canvas] onStepStarted: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}`
+      `[Construct] onStepStarted: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}`
     );
     await updateBoardActivityStatus(stepNumber, 'in_progress');
   };
@@ -706,11 +706,11 @@ export function createChatComposition(
    */
   const onStepCompleted = async (stepNumber: number, output: string): Promise<void> => {
     logChannel.appendLine(
-      `[Canvas] onStepCompleted called: step ${stepNumber}, output length: ${output.length}`
+      `[Construct] onStepCompleted called: step ${stepNumber}, output length: ${output.length}`
     );
 
     if (!workspaceFolder) {
-      logChannel.appendLine(`[Canvas] No workspace folder - cannot save step output`);
+      logChannel.appendLine(`[Construct] No workspace folder - cannot save step output`);
       return;
     }
 
@@ -747,14 +747,14 @@ export function createChatComposition(
       const fileName = stepNameRaw ? `${slugify(stepNameRaw)}.md` : `step${stepNumber}_output.md`;
       const uri = vscode.Uri.joinPath(outputFolder, fileName);
 
-      logChannel.appendLine(`[Canvas] Writing step output to: ${uri.fsPath}`);
+      logChannel.appendLine(`[Construct] Writing step output to: ${uri.fsPath}`);
       await writeTextDocumentAndSave(uri, output);
       // Update board activity to completed
       await updateBoardActivityStatus(stepNumber, 'completed');
-      logChannel.appendLine(`[Canvas] Successfully created step output file: ${uri.fsPath}`);
+      logChannel.appendLine(`[Construct] Successfully created step output file: ${uri.fsPath}`);
     } catch (err) {
       logChannel.appendLine(
-        `[Canvas] Failed to create step output file: ${err instanceof Error ? err.message : String(err)}`
+        `[Construct] Failed to create step output file: ${err instanceof Error ? err.message : String(err)}`
       );
     }
   };
@@ -777,7 +777,7 @@ export function createChatComposition(
       void context.workspaceState.update('construct.journeySlugs', Object.fromEntries(journeySlugMap));
     }
     logChannel.appendLine(
-      `[Canvas] Journey title received for ${workflowId ?? 'unknown'}: "${title}" → slug: "${currentJourneySlug}"`
+      `[Construct] Journey title received for ${workflowId ?? 'unknown'}: "${title}" → slug: "${currentJourneySlug}"`
     );
   };
 

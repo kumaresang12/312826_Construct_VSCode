@@ -44,7 +44,7 @@ type SSEChunk =
 ;
 
 /**
- * Converts canvas session messages (Anthropic format) to OpenAI message array.
+ * Converts construct session messages (Anthropic format) to OpenAI message array.
  * Injects `system` as the first message when provided.
  *
  * Handles assistant content that may be an array of text blocks (Anthropic shape)
@@ -141,7 +141,7 @@ function tryParseExecutionPayloadJson(jsonText: string): EmbeddedExecutionPayloa
   // Shape A: { workflow_id, execution_payload }
   if (isRecord(parsed.execution_payload)) {
     if (typeof parsed.workflow_id !== 'string' || parsed.workflow_id.length === 0) {
-      console.warn('[Canvas] Backend sent embedded execution_payload without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
+      console.warn('[Construct] Backend sent embedded execution_payload without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
       // Return null to skip this embedded payload - proper SSE event should provide it
       return null;
     }
@@ -151,7 +151,7 @@ function tryParseExecutionPayloadJson(jsonText: string): EmbeddedExecutionPayloa
   // Shape B: { workflow_id, matches, ... } (payload itself)
   if (Array.isArray(parsed.matches)) {
     if (typeof parsed.workflow_id !== 'string' || parsed.workflow_id.length === 0) {
-      console.warn('[Canvas] Backend sent embedded execution payload without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
+      console.warn('[Construct] Backend sent embedded execution payload without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
       // Return null to skip this embedded payload - proper SSE event should provide it
       return null;
     }
@@ -161,7 +161,7 @@ function tryParseExecutionPayloadJson(jsonText: string): EmbeddedExecutionPayloa
   // Shape C: { workflow_id, indicative_journey }
   if (isRecord(parsed.indicative_journey)) {
     if (typeof parsed.workflow_id !== 'string' || parsed.workflow_id.length === 0) {
-      console.warn('[Canvas] Backend sent embedded indicative_journey without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
+      console.warn('[Construct] Backend sent embedded indicative_journey without workflow_id. Ignoring embedded payload (will use SSE event instead). Payload keys:', Object.keys(parsed));
       // Return null to skip this embedded payload - proper SSE event should provide it
       return null;
     }
@@ -736,7 +736,7 @@ export function createOpenAICompatModelPort(
         const raw = trimmed.slice(6);
         // IH mid-stream error event — emitted when a capability is matched but the
         // tenant is not entitled to it (not_entitled path). Throw so the error
-        // propagates through executeBrainTurn → turn-orchestrator → Canvas error bubble.
+        // propagates through executeBrainTurn → turn-orchestrator → Construct error bubble.
         try {
           const maybeError = JSON.parse(raw) as Record<string, unknown>;
           if (maybeError.type === 'error' && typeof maybeError.message === 'string') {
@@ -777,7 +777,7 @@ export function createOpenAICompatModelPort(
           });
         } else if (chunk.kind === 'executionPayloadReady') {
           hasExecutionPayloadEvent = true;
-          console.log('[Canvas] SSE execution_payload_ready event received. workflow_id:', chunk.workflowId, 'plan_version:', chunk.planVersion);
+          console.log('[Construct] SSE execution_payload_ready event received. workflow_id:', chunk.workflowId, 'plan_version:', chunk.planVersion);
           emit({
             type: 'executionPayloadReady',
             workflowId: chunk.workflowId,
@@ -839,7 +839,7 @@ export function createOpenAICompatModelPort(
           rawAccumulated = payloadResult.cleaned.trimEnd();
           const p = payloadResult.chunk;
           if (p.kind === 'executionPayloadReady') {
-            console.log('[Canvas] Embedded execution payload extracted. workflow_id:', p.workflowId);
+            console.log('[Construct] Embedded execution payload extracted. workflow_id:', p.workflowId);
             emit({
               type: 'executionPayloadReady',
               workflowId: p.workflowId,
@@ -850,10 +850,10 @@ export function createOpenAICompatModelPort(
             hasExecutionPayloadEvent = true;
           }
         } else {
-          console.log('[Canvas] Embedded payload extraction returned null (likely missing workflow_id). hasExecutionPayloadEvent:', hasExecutionPayloadEvent);
+          console.log('[Construct] Embedded payload extraction returned null (likely missing workflow_id). hasExecutionPayloadEvent:', hasExecutionPayloadEvent);
         }
       } else {
-        console.log('[Canvas] Skipping embedded payload extraction because SSE event already received');
+        console.log('[Construct] Skipping embedded payload extraction because SSE event already received');
       }
 
       // Layer 2: Strip remaining execution payload and journey JSON that leaked into text.

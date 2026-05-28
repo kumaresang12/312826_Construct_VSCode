@@ -1,12 +1,12 @@
 /**
- * Canvas extension entry point.
+ * Construct extension entry point.
  * Wires domain modules (project, chat, transport, tools, MCP) with VSCode APIs.
  * @module extension
  */
 
 import * as vscode from 'vscode';
 import { KeycloakAuthProvider } from './auth/keycloakAuth';
-import { CANVAS_SKILLS } from './brain/skills';
+import { CONSTRUCT_SKILLS } from './brain/skills';
 import { registerCommands } from './commands/registry';
 import { createChatComposition } from './host/chat-composition';
 import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
@@ -26,7 +26,7 @@ import { JourneyEditorProvider } from './views/journey/provider';
 import { FileTreeProvider } from './views/tree/provider';
 
 /** Output channel name for MCP connection and server logs. */
-const MCP_LOG_CHANNEL = 'Canvas MCP';
+const MCP_LOG_CHANNEL = 'Construct MCP';
 
 /**
  * Registers the journey editor provider for `.journey` files.
@@ -52,10 +52,10 @@ const REGISTRATION_BASE_DELAY_MS = 2000;
 const REGISTRATION_MAX_DELAY_MS = 30_000;
 
 /**
- * Register Canvas skills on the Integration Hub so the routing system
+ * Register Construct skills on the Integration Hub so the routing system
  * can inject them into agent prompts.
  *
- * Retries with exponential backoff so Canvas can activate before the Hub
+ * Retries with exponential backoff so Construct can activate before the Hub
  * is available.
  */
 async function registerSkillsOnHub(
@@ -69,10 +69,10 @@ async function registerSkillsOnHub(
       const resp = await hubFetch(`${backendUrl}/providers/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'canvas', skills: CANVAS_SKILLS }),
+        body: JSON.stringify({ name: 'construct', skills: CONSTRUCT_SKILLS }),
       });
       if (resp.ok) {
-        logChannel.appendLine('Registered Canvas skills on Integration Hub');
+        logChannel.appendLine('Registered Construct skills on Integration Hub');
         return;
       }
       logChannel.appendLine(
@@ -91,13 +91,13 @@ async function registerSkillsOnHub(
 }
 
 /**
- * Activates the Canvas extension.
+ * Activates the Construct extension.
  *
  * Wires together all domain modules:
  * - Registers the Home panel, Chat panels, Journey editor, and File Tree providers
  * - Sets up commands for project creation, home panel, and API key management
  * - Creates the MCP client manager with host callbacks and connects to configured servers
- * - Opens the chat panel when a Canvas project exists and no editors are visible
+ * - Opens the chat panel when a Construct project exists and no editors are visible
  *
  * @param context - Extension context providing subscriptions, secrets, and global state
  */
@@ -166,7 +166,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       void mcpManager.notifyRootsChanged();
     }),
-    // Route vscode://accenture.canvas/auth/callback back to the auth provider.
+    // Route vscode://accenture.construct/auth/callback back to the auth provider.
     vscode.window.registerUriHandler({
       handleUri(uri: vscode.Uri) {
         logChannel.appendLine(`[Auth] URI handler received: ${uri.toString()}`);
@@ -243,7 +243,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (error) {
         logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);
         void vscode.window.showErrorMessage(
-          `Canvas: Failed to read .canvas project file — it may be corrupted. ${toErrorMessage(error)}`
+          `Construct: Failed to read .construct project file — it may be corrupted. ${toErrorMessage(error)}`
         );
       }
     })();

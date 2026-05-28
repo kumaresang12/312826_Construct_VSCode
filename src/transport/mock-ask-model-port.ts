@@ -14,7 +14,7 @@
  *  2. NAMED FIXTURE FALLBACK — when no chunks are provided (or chunks is
  *     empty), falls back to the hardcoded fixture patterns in
  *     `ask-mode-fixtures.ts`.  Used for generic meta-questions about the
- *     Canvas project itself.
+ *     Construct project itself.
  *
  * In both cases the mock strictly emits only:
  *   thinking → thinkingDelta (bullets) → textDelta (answer) → done
@@ -23,7 +23,7 @@
  * trigger the journey/execution flow.  This enforces Ask Mode RULE #0 at the
  * transport layer, mirroring the IH skills-loader constraint.
  *
- * Usage: enabled when `canvas.askMode.useMock` is `true` (default).
+ * Usage: enabled when `construct.askMode.useMock` is `true` (default).
  *        Flip to `false` once the IH Ask Mode endpoint is live.
  *
  * @module transport/mock-ask-model-port
@@ -59,7 +59,7 @@ No enterprise knowledge was found for your question. Two ways to get a real answ
 1. **Add a fixture** — open \`src/transport/ask-mode-fixtures.ts\` and add an entry whose \`pattern\` matches your question.
 2. **Expand the knowledge base** — the Method One JSON files live in \`data/method_one_plans/\`. Ask about a topic covered there (e.g. *"What are the SAP Core implementation phases?"*).
 
-Set \`canvas.askMode.useMock: false\` in VS Code settings to route to the real Integration Hub Ask Mode endpoint.`;
+Set \`construct.askMode.useMock: false\` in VS Code settings to route to the real Integration Hub Ask Mode endpoint.`;
 
 // ---------------------------------------------------------------------------
 // Helpers

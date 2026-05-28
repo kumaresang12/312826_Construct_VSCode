@@ -217,7 +217,7 @@ function asTrustedHtml(html: string): string | TrustedHTML {
   }
   if (!markdownPolicy) {
     try {
-      markdownPolicy = tt.createPolicy('canvas-markdown', {
+      markdownPolicy = tt.createPolicy('construct-markdown', {
         createHTML: (s) => s,
       });
     } catch {

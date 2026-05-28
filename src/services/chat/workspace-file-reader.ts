@@ -147,7 +147,7 @@ export async function readWorkspaceFiles(folderPath: string): Promise<Record<str
 export async function cloneAndReadRepo(
   url: string,
   onUpdate: SendUpdate,
-  /** If provided, clone into this directory instead of os.tmpdir()/canvas-clone. */
+  /** If provided, clone into this directory instead of os.tmpdir()/construct-clone. */
   destDir?: string
 ): Promise<{ clonedPath: string; files: Record<string, string> }> {
   const repoName = url.split('/').pop()?.replace(/\.git$/, '') ?? 'repo';
@@ -155,7 +155,7 @@ export async function cloneAndReadRepo(
   if (destDir) {
     cloneDest = path.join(destDir, repoName);
   } else {
-    const tempBase = path.join(os.tmpdir(), 'canvas-clone');
+    const tempBase = path.join(os.tmpdir(), 'construct-clone');
     await fs.promises.mkdir(tempBase, { recursive: true });
     cloneDest = path.join(tempBase, `${repoName}-${Date.now()}`);
   }
@@ -167,7 +167,7 @@ export async function cloneAndReadRepo(
     const existing = await fs.promises.readdir(cloneDest);
     if (existing.length > 0) {
       alreadyCloned = true;
-      console.log(`[Canvas] cloneAndReadRepo: reusing existing clone at ${cloneDest}`);
+      console.log(`[Construct] cloneAndReadRepo: reusing existing clone at ${cloneDest}`);
     }
   } catch {
     // Directory doesn't exist — proceed with clone.

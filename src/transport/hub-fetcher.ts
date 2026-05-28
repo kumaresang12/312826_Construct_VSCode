@@ -40,8 +40,8 @@ export function createHubFetcher<T>(config: HubFetcherConfig<T>): HubFetcher<T> 
   let cached: T | undefined;
 
   const warnFallback = (reason: string) => {
-    console.warn(`[Canvas] ${reason}`);
-    console.warn(`[Canvas] Using compile-time ${label} fallback — Hub may be down`);
+    console.warn(`[Construct] ${reason}`);
+    console.warn(`[Construct] Using compile-time ${label} fallback — Hub may be down`);
   };
 
   return {

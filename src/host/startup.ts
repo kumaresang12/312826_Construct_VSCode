@@ -43,7 +43,7 @@ function openHome(extensionUri: vscode.Uri, globalState: vscode.Memento): void {
 
 /**
  * Runs startup behavior when no editors are visible.
- * When a workspace folder exists: opens WELCOME.md in preview if present, or opens chat when a Canvas project exists (but not both — welcome takes priority to avoid the sidebar opening over the preview).
+ * When a workspace folder exists: opens WELCOME.md in preview if present, or opens chat when a Construct project exists (but not both — welcome takes priority to avoid the sidebar opening over the preview).
  * Otherwise: opens the Home panel.
  * Closes Cursor/Copilot (secondary sidebar) and auxiliary bar after a short delay.
  *
@@ -61,7 +61,7 @@ export function runStartupBehavior(
   // Always close the secondary sidebar (Copilot / Cursor) and auxiliary bar on
   // startup — even when editors are already restored from the previous session.
   // Only the secondary sidebar and auxiliary bar are closed; the primary sidebar
-  // (Canvas chat) is left untouched.
+  // (Construct chat) is left untouched.
   const closeSecondaryPanels = () => {
     void vscode.commands.executeCommand('workbench.action.closeSecondarySideBar');
     void vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');

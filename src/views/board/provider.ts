@@ -69,7 +69,7 @@ async function getBoardCombinedHtml(
   <style>
     html, body { height: 100%; margin: 0; overflow: hidden; }
     /* Toggle bar: fixed at top, always above both views */
-    #canvas-toggle-bar {
+    #construct-toggle-bar {
       position: fixed;
       top: 0; left: 0; right: 0;
       height: 36px;
@@ -81,7 +81,7 @@ async function getBoardCombinedHtml(
       background: var(--vscode-editor-background, #1e1e1e);
       border-bottom: 1px solid var(--vscode-editorWidget-border, #454545);
     }
-    #canvas-toggle-bar button {
+    #construct-toggle-bar button {
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -95,8 +95,8 @@ async function getBoardCombinedHtml(
       cursor: pointer;
       opacity: 0.7;
     }
-    #canvas-toggle-bar button:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.07)); }
-    #canvas-toggle-bar button.active {
+    #construct-toggle-bar button:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.07)); }
+    #construct-toggle-bar button.active {
       opacity: 1;
       background: var(--vscode-button-secondaryBackground, #3a3d41);
       color: var(--vscode-button-secondaryForeground, #fff);
@@ -116,7 +116,7 @@ async function getBoardCombinedHtml(
   </style>
 </head>
 <body>
-  <div id="canvas-toggle-bar">
+  <div id="construct-toggle-bar">
     <button id="btn-board" class="active" title="Kanban board view">&#9776; Board</button>
     <button id="btn-journey" title="Journey graph view">&#9741; Journey</button>
   </div>
@@ -156,7 +156,7 @@ async function getBoardCombinedHtml(
         btnBoard.classList.toggle('active',   view === 'board');
         btnJourney.classList.toggle('active', view === 'journey');
         if (view === 'journey') {
-          window.dispatchEvent(new CustomEvent('canvas:journeyShow'));
+          window.dispatchEvent(new CustomEvent('construct:journeyShow'));
         }
       }
       btnBoard.addEventListener('click',   function() { switchTo('board'); });

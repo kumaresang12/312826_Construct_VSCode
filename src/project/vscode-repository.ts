@@ -18,11 +18,11 @@ import { initProjectGitRepo } from "./git-service";
  * for repository initialization.
  */
 export class VsCodeProjectRepository implements ProjectRepository {
-  /** @param folder - Workspace root URI containing the `.canvas` file */
+  /** @param folder - Workspace root URI containing the `.construct` file */
   constructor(private readonly folder: vscode.Uri) {}
 
   /**
-   * Reads and validates the `.canvas` project config.
+   * Reads and validates the `.construct` project config.
    *
    * @returns Parsed config, or `undefined` if the file does not exist
    * @throws {SyntaxError} If the file contains invalid JSON

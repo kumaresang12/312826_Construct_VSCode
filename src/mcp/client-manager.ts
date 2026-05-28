@@ -29,7 +29,7 @@ import { toErrorMessage } from "../util/errors";
 const SERVER_NOT_CONNECTED = (serverName: string): string =>
   `MCP server "${serverName}" not connected`;
 
-const CLIENT_NAME = "canvas";
+const CLIENT_NAME = "construct";
 const CLIENT_VERSION = "0.1.0";
 
 /** Internal state for a single connected MCP server. Not exposed. */
@@ -77,7 +77,7 @@ export class McpClientManager {
    * Connects to all configured MCP servers in parallel.
    * Individual connection failures do not prevent other servers from connecting.
    *
-   * @param configs - Server configurations from the `.canvas` project file
+   * @param configs - Server configurations from the `.construct` project file
    * @returns Array of servers that failed to connect, with their errors
    */
   async connectAll(

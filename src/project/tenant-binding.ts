@@ -3,11 +3,11 @@
  * project formation.
  *
  * Stored at `.rai/.tenant` (gitignored), separate from the project config in
- * `.canvas` so the immutable project identity is never mixed with mutable
+ * `.construct` so the immutable project identity is never mixed with mutable
  * identity state.
  *
  * The checksum is SHA-256 over the four binding fields, including `projectHash`
- * from `.canvas`, so a valid `.rai/.tenant` cannot be transplanted between
+ * from `.construct`, so a valid `.rai/.tenant` cannot be transplanted between
  * projects.
  *
  * @module project/tenant-binding
@@ -55,7 +55,7 @@ export type TenantBinding = z.infer<typeof tenantBindingSchema>;
  * @param clientId - Client identifier
  * @param clientName - Human-readable client name
  * @param setAt - ISO-8601 binding timestamp
- * @param projectHash - Immutable project hash from `.canvas` (binds this record to one project)
+ * @param projectHash - Immutable project hash from `.construct` (binds this record to one project)
  */
 export function computeTenantChecksum(
   clientId: string,
@@ -79,7 +79,7 @@ export type TenantBindingResult =
  * Verifies a raw binding object against its embedded checksum.
  *
  * @param raw - Parsed (but not yet trusted) binding
- * @param projectHash - Immutable project hash from `.canvas`
+ * @param projectHash - Immutable project hash from `.construct`
  * @returns `valid` if the checksum matches; `tampered` otherwise
  */
 export function verifyTenantBinding(
@@ -103,7 +103,7 @@ export function verifyTenantBinding(
  *
  * @param clientId - Client identifier
  * @param clientName - Human-readable client name
- * @param projectHash - Immutable project hash from `.canvas`
+ * @param projectHash - Immutable project hash from `.construct`
  */
 export function createTenantBinding(
   clientId: string,

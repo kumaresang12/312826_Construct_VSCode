@@ -1,7 +1,7 @@
 /**
  * Gate contract — types, defaults, and Hub fetcher for workflow gate names.
  *
- * The Integration Hub is the single authority for gate definitions.  Canvas
+ * The Integration Hub is the single authority for gate definitions.  Construct
  * fetches the contract at startup via ``GET /workflow/graph`` and extracts
  * gate names and stage-gate mappings.  If the Hub is unreachable the extension
  * falls back to {@link DEFAULT_GATE_CONTRACT}.
@@ -76,7 +76,7 @@ const GRAPH_PATH = '/workflow/graph';
 /**
  * Fetch the gate contract from the Integration Hub's workflow graph endpoint.
  *
- * @param backendUrl - Base URL of the Integration Hub (from ``.canvas``)
+ * @param backendUrl - Base URL of the Integration Hub (from ``.construct``)
  * @returns The Hub's gate contract, or {@link DEFAULT_GATE_CONTRACT} on failure
  */
 export async function fetchGateContract(backendUrl: string): Promise<GateContract> {

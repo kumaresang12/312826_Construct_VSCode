@@ -454,7 +454,7 @@ export function App() {
   const ready = useRef(false);
 
   // switchView is kept for React state sync (active button highlight on board side).
-  // The actual CSS class toggle + canvas:journeyShow dispatch is handled by the
+  // The actual CSS class toggle + construct:journeyShow dispatch is handled by the
   // plain-JS toggle bar in the HTML so it works independently of React.
   const switchView = useCallback((view: 'board' | 'journey') => {
     setActiveView(view);
@@ -464,10 +464,10 @@ export function App() {
   useEffect(() => {
     const handler = () => setActiveView('journey');
     const handlerBack = () => setActiveView('board');
-    window.addEventListener('canvas:journeyShow', handler);
+    window.addEventListener('construct:journeyShow', handler);
     // Listen for board button click (re-dispatched from the HTML bar if needed)
     return () => {
-      window.removeEventListener('canvas:journeyShow', handler);
+      window.removeEventListener('construct:journeyShow', handler);
     };
   }, []);
 
@@ -702,7 +702,7 @@ export function App() {
           <span className="codicon codicon-project board-header__icon" />
           <h1 className="board-header__title">{board.title}</h1>
 
-          {/* Toggle is rendered by the plain-JS bar in the HTML (#canvas-toggle-bar) */}
+          {/* Toggle is rendered by the plain-JS bar in the HTML (#construct-toggle-bar) */}
 
           <button
             className={`board-execute-btn${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}

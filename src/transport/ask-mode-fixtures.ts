@@ -5,7 +5,7 @@
  * thinking trace (simulates reasoning bullets), and the answer text.
  *
  * These stand in for a real LLM until the Integration Hub Ask Mode endpoint
- * is live. Set `canvas.askMode.useMock: false` in VS Code settings to switch
+ * is live. Set `construct.askMode.useMock: false` in VS Code settings to switch
  * to the real backend.
  *
  * @module transport/ask-mode-fixtures
@@ -30,20 +30,20 @@ export interface AskModeFixture {
 export const ASK_MODE_FIXTURES: AskModeFixture[] = [
   // ── Project summary ───────────────────────────────────────────────────────
   {
-    pattern: /what (are we|is this project|is canvas)|summarize|overview/i,
+    pattern: /what (are we|is this project|is construct)|summarize|overview/i,
     thinking: [
-      'Reading project configuration and .canvas file…',
-      'Identifying core components: canvas extension, integration hub, webview…',
+      'Reading project configuration and .construct file…',
+      'Identifying core components: construct extension, integration hub, webview…',
       'Summarising architecture layers and boundaries…',
     ],
     answer: `## Project Overview
 
-**Reinvention.AI / Canvas** is a VS Code extension that turns the IDE into an AI-powered delivery platform.
+**Reinvention.AI / Construct** is a VS Code extension that turns the IDE into an AI-powered delivery platform.
 
 ### Key components
 | Package | Role |
 |---|---|
-| \`packages/canvas\` | VS Code extension — UI, chat, tool loop |
+| `312826_Construct_VSCode` | VS Code extension — UI, chat, tool loop |
 | \`packages/integration-hub\` | Python backend — LLM routing, workflow orchestration |
 | \`packages/enterprise-memory\` | Vector store for retrieval-augmented context |
 | \`packages/connectors\` | Data connectors (Jira, Confluence, ADO, …) |
@@ -68,7 +68,7 @@ export const ASK_MODE_FIXTURES: AskModeFixture[] = [
 > **Note:** This is a mock response. In production, Ask Mode will query IH for live workflow state.
 
 ### Completed
-- ✅ Canvas extension core (chat panel, session management, tool loop)
+- ✅ Construct extension core (chat panel, session management, tool loop)
 - ✅ Integration Hub v3 (agent_activity events, execution payloads)
 - ✅ Ask Mode UI toggle — **you're looking at it now**
 

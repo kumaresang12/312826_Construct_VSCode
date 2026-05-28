@@ -6,7 +6,7 @@
  * ## Workflow Stage Ownership
  *
  * The Integration Hub owns the authoritative workflow stage graph
- * (stages, transitions, gates). Canvas fetches the live list at runtime
+ * (stages, transitions, gates). Construct fetches the live list at runtime
  * via `transport/stages.ts` (`GET /v2/workflow/stages`). The constants
  * below are **compile-time fallbacks only** — used when the Hub is
  * unreachable and for TypeScript type derivation. They must not be

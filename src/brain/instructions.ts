@@ -7,7 +7,7 @@
  *
  * First-prompt registration mandate is owned by the Integration Hub so it can
  * be positioned at the very top of the final system prompt (before the agent
- * persona).  Canvas signals first-prompt state via ``_isFirstPrompt`` and
+ * persona).  Construct signals first-prompt state via ``_isFirstPrompt`` and
  * ``_projectHash`` in ``extraBody``.
  *
  * Foreign tool names are intentionally omitted — each tool carries its own

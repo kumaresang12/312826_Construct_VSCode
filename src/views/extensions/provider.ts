@@ -31,7 +31,7 @@ interface StepContext {
 }
 
 /**
- * Provides the Extensions webview in the Canvas sidebar.
+ * Provides the Extensions webview in the Construct sidebar.
  *
  * Supports step-context mode: when a journey node triggers "Explore Extensions",
  * the provider receives context and forwards it to the webview so both agent

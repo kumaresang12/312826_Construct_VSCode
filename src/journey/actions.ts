@@ -9,7 +9,7 @@
  *
  * Extracted from views/journey/provider to keep view providers thin.
  * Each handler validates input, builds an LLM prompt, and dispatches
- * to the chat via `canvas.chat.sendJourneyAction`.
+ * to the chat via `construct.chat.sendJourneyAction`.
  *
  * @module journey/actions
  */

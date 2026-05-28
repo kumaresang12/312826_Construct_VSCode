@@ -23,7 +23,7 @@ body:not(.view-board):not(.view-journey) {
   flex-direction: column;
 }
 
-.journey-canvas-area {
+.journey-construct-area {
   flex: 1;
   min-height: 0;
   position: relative;

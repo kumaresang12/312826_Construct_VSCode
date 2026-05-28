@@ -1,5 +1,5 @@
 /**
- * Command registry for the Canvas extension.
+ * Command registry for the Construct extension.
  * @module commands/registry
  */
 

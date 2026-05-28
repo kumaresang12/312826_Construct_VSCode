@@ -1,5 +1,5 @@
 /**
- * ASL-backed authentication provider for the Canvas VS Code extension.
+ * ASL-backed authentication provider for the Construct VS Code extension.
  *
  * The extension owns the PKCE flow mechanics (code_verifier/code_challenge
  * generation, SecretStorage token cache) but delegates ALL Keycloak HTTP calls
@@ -11,9 +11,9 @@
  * 1. Extension generates code_verifier + code_challenge locally.
  * 2. Extension → GET  aslUrl/auth/authorize-url → receives base Keycloak auth URL.
  * 3. Extension appends PKCE params, opens system browser.
- * 4. User authenticates → browser → vscode://accenture.canvas/auth/callback?code=XXX
+ * 4. User authenticates → browser → vscode://accenture.construct/auth/callback?code=XXX
  * 5. Extension → POST aslUrl/auth/token {code, code_verifier} → {access_token, …}
- * 6. Extension caches canvas token in SecretStorage.
+ * 6. Extension caches construct token in SecretStorage.
  * 7. For IH calls: POST aslUrl/token/exchange {audience} → IH-scoped token.
  *
  * @module auth/keycloakAuth
@@ -24,7 +24,7 @@ import * as vscode from 'vscode';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-/** Key used to persist the canvas token set in VS Code SecretStorage. */
+/** Key used to persist the construct token set in VS Code SecretStorage. */
 const TOKEN_SECRET_KEY = 'construct.keycloak.tokens';
 
 /** Key used to persist per-audience exchanged tokens. */
@@ -104,7 +104,7 @@ export class KeycloakAuthProvider {
   // ── Public API ────────────────────────────────────────────────────────────────
 
   /**
-   * Returns a valid canvas access token (JWT string), silently refreshing it
+   * Returns a valid construct access token (JWT string), silently refreshing it
    * when it is within {@link EXPIRY_BUFFER_SECONDS} of expiry.
    *
    * Returns `undefined` when no session exists or the session cannot be refreshed.
@@ -145,8 +145,8 @@ export class KeycloakAuthProvider {
    * @param audience - e.g. "integration-hub-backend-core"
    */
   async getExchangedToken(audience: string): Promise<string | undefined> {
-    const canvasToken = await this.getValidToken();
-    if (!canvasToken) {
+    const constructToken = await this.getValidToken();
+    if (!constructToken) {
       return undefined;
     }
 
@@ -167,7 +167,7 @@ export class KeycloakAuthProvider {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${canvasToken}`,
+          Authorization: `Bearer ${constructToken}`,
         },
         body: JSON.stringify({ audience }),
       });
@@ -206,7 +206,7 @@ export class KeycloakAuthProvider {
 
   private async _doLogin(): Promise<void> {
     if (!this._aslUrl) {
-      throw new Error('ASL URL is not configured — open a Canvas project first.');
+      throw new Error('ASL URL is not configured — open a Construct project first.');
     }
 
     const codeVerifier = this._generateVerifier();
@@ -257,7 +257,7 @@ export class KeycloakAuthProvider {
 
   /**
    * Called by the VS Code URI handler when Keycloak redirects back to
-   * `vscode://accenture.canvas/auth/callback`.
+   * `vscode://accenture.construct/auth/callback`.
    *
    * Extracts the authorization code and delegates the code exchange to the ASL.
    */
@@ -288,7 +288,7 @@ export class KeycloakAuthProvider {
   }
 
   /**
-   * Clears the stored canvas session and any cached exchange tokens.
+   * Clears the stored construct session and any cached exchange tokens.
    */
   async signOut(): Promise<void> {
     await this._clearTokens();
@@ -324,8 +324,8 @@ export class KeycloakAuthProvider {
    * @param clientId - e.g. "GSK"
    */
   async fetchAndCacheScopeToken(clientId: string): Promise<void> {
-    const canvasToken = await this.getValidToken();
-    if (!canvasToken || !this._aslUrl) {
+    const constructToken = await this.getValidToken();
+    if (!constructToken || !this._aslUrl) {
       return;
     }
     try {
@@ -333,7 +333,7 @@ export class KeycloakAuthProvider {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${canvasToken}`,
+          Authorization: `Bearer ${constructToken}`,
         },
         body: JSON.stringify({ client_id: clientId }),
       });
@@ -352,12 +352,12 @@ export class KeycloakAuthProvider {
     } catch (err) {
       // Non-fatal — IH still functions without client scope, just without context filtering
       const msg = err instanceof Error ? err.message : String(err);
-      void vscode.window.showWarningMessage(`Canvas: Could not fetch scope token — ${msg}`);
+      void vscode.window.showWarningMessage(`Construct: Could not fetch scope token — ${msg}`);
     }
   }
 
   /**
-   * Reads the user's first name from the canvas access token JWT claims.
+   * Reads the user's first name from the construct access token JWT claims.
    * Falls back to 'Consultant' if the token is absent or has no name claim.
    */
   async getFirstName(): Promise<string> {
@@ -416,7 +416,7 @@ export class KeycloakAuthProvider {
 
   // ── ASL HTTP helpers ─────────────────────────────────────────────────────────
 
-  /** POST code + code_verifier to the ASL; returns canvas tokens. */
+  /** POST code + code_verifier to the ASL; returns construct tokens. */
   private async _exchangeCodeViaAsl(code: string, codeVerifier: string): Promise<StoredTokens> {
     const resp = await fetch(`${this._aslUrl}/auth/token`, {
       method: 'POST',
@@ -426,7 +426,7 @@ export class KeycloakAuthProvider {
     return this._parseTokenResponse(resp);
   }
 
-  /** POST refresh_token to the ASL; returns new canvas tokens. */
+  /** POST refresh_token to the ASL; returns new construct tokens. */
   private async _refreshViaAsl(refreshToken: string): Promise<StoredTokens> {
     const resp = await fetch(`${this._aslUrl}/auth/refresh`, {
       method: 'POST',

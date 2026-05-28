@@ -32,7 +32,7 @@ import { hasToolName } from './utils';
 import { createWebviewSink, type OnStepCompletedCallback, type OnStepStartedCallback } from './webview-sink';
 
 /** Log prefix for turn execution failures. */
-const TURN_FAILED_PREFIX = '[Canvas] Turn execution failed:';
+const TURN_FAILED_PREFIX = '[Construct] Turn execution failed:';
 
 /** Token budget for extended thinking when the model supports it (Anthropic `thinking` block). */
 const THINKING_BUDGET_TOKENS = 10_000;

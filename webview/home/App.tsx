@@ -46,7 +46,7 @@ function folderName(uri: string): string {
   }
 }
 
-/** Form for creating a new Canvas project (name only). */
+/** Form for creating a new Construct project (name only). */
 function NewProjectForm({ onCancel }: { onCancel: () => void }) {
   const [name, setName] = useState('');
 
@@ -151,7 +151,7 @@ export function App() {
       <style>{globalCSS}</style>
       <div style={styles.container}>
         <div style={styles.header}>
-          <h2 style={styles.title}>Canvas</h2>
+          <h2 style={styles.title}>Construct</h2>
           <p style={styles.subtitle}>AI orchestration workspace</p>
         </div>
 

@@ -1,5 +1,5 @@
 /**
- * File tree provider for the Canvas sidebar.
+ * File tree provider for the Construct sidebar.
  *
  * Lists non-hidden files in the workspace root (single level).
  * Clicking a file opens it in the editor.
@@ -10,7 +10,7 @@
 import * as vscode from "vscode";
 
 /**
- * `TreeDataProvider` for the Files view in the Canvas activity bar sidebar.
+ * `TreeDataProvider` for the Files view in the Construct activity bar sidebar.
  * Displays workspace files as a flat list, excluding dotfiles.
  */
 export class FileTreeProvider implements vscode.TreeDataProvider<vscode.Uri> {

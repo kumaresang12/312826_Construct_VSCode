@@ -196,8 +196,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    window.addEventListener('canvas:journeyShow', fitViewSafe);
-    return () => window.removeEventListener('canvas:journeyShow', fitViewSafe);
+    window.addEventListener('construct:journeyShow', fitViewSafe);
+    return () => window.removeEventListener('construct:journeyShow', fitViewSafe);
   }, [fitViewSafe]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -266,7 +266,7 @@ export function App() {
 
   return (
     <div className="journey-container">
-      <div className="journey-canvas-area">
+      <div className="journey-construct-area">
         <ReactFlow
           nodes={nodes}
           edges={edges}

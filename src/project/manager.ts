@@ -1,7 +1,7 @@
 /**
- * Project lifecycle — create and read `.canvas` project metadata files.
+ * Project lifecycle — create and read `.construct` project metadata files.
  *
- * Each Canvas project is a folder containing a `.canvas` JSON file with
+ * Each Construct project is a folder containing a `.construct` JSON file with
  * the project name, creation timestamp, backend URL, optional project ID,
  * and optional MCP server configurations.
  *
@@ -21,7 +21,7 @@ import {
 } from './tenant-binding';
 
 /**
- * Creates a new project by writing a `.canvas` metadata file and a
+ * Creates a new project by writing a `.construct` metadata file and a
  * `WELCOME.md` guide into the given folder.
  *
  * @param repo - Project repository
@@ -55,7 +55,7 @@ export async function createProject(
 }
 
 /**
- * Reads and validates the `.canvas` project config from a workspace folder.
+ * Reads and validates the `.construct` project config from a workspace folder.
  *
  * Returns `undefined` if the file is missing, unreadable, or fails zod validation.
  * Does not throw — invalid JSON or schema errors are swallowed.
@@ -74,7 +74,7 @@ export async function readProject(repo: ProjectRepository): Promise<ProjectConfi
  * binding was created for this specific project.
  *
  * @param repo - Project repository
- * @param projectHash - Immutable hash from the `.canvas` project config
+ * @param projectHash - Immutable hash from the `.construct` project config
  * @returns `{status:'valid', binding}`, `{status:'missing'}`, or `{status:'tampered'}`
  */
 export async function readAndVerifyTenantBinding(
@@ -102,7 +102,7 @@ export async function readAndVerifyTenantBinding(
  * @param repo - Project repository
  * @param clientId - Client identifier, e.g. "GSK"
  * @param clientName - Human-readable client name, e.g. "GlaxoSmithKline"
- * @param projectHash - Immutable hash from the `.canvas` project config
+ * @param projectHash - Immutable hash from the `.construct` project config
  */
 export async function writeTenantBinding(
   repo: ProjectRepository,
@@ -117,7 +117,7 @@ export async function writeTenantBinding(
 /**
  * Deletes the `.rai/.tenant` file, forcing the picker to reappear on next sign-in.
  *
- * Called by the "Canvas: Reset Client Binding" command.
+ * Called by the "Construct: Reset Client Binding" command.
  *
  * @param repo - Project repository
  */

@@ -37,7 +37,7 @@ export async function fetchAvailableModels(backendUrl: string): Promise<readonly
   try {
     const resp = await hubFetch(`${backendUrl}${MODELS_PATH}`);
     if (!resp.ok) {
-      console.warn(`[Canvas] Failed to fetch models: ${resp.status}`);
+      console.warn(`[Construct] Failed to fetch models: ${resp.status}`);
       return FALLBACK;
     }
     const body = (await resp.json()) as Record<string, unknown>;
@@ -48,7 +48,7 @@ export async function fetchAvailableModels(backendUrl: string): Promise<readonly
         ? body.data
         : null;
     if (!raw) {
-      console.warn('[Canvas] Invalid models response shape');
+      console.warn('[Construct] Invalid models response shape');
       return FALLBACK;
     }
     cached = raw.map((m: Record<string, unknown>) => ({
@@ -59,7 +59,7 @@ export async function fetchAvailableModels(backendUrl: string): Promise<readonly
     }));
     return cached;
   } catch {
-    console.warn('[Canvas] Could not reach Hub for models, using defaults');
+    console.warn('[Construct] Could not reach Hub for models, using defaults');
     return FALLBACK;
   }
 }

@@ -3,7 +3,7 @@
  *
  * Providers register notification methods (e.g. `notifications/project_saved`)
  * with the Hub, which emits them after a successful proxied tool call.
- * Canvas registers handlers here so the MCP client manager can dispatch them.
+ * Construct registers handlers here so the MCP client manager can dispatch them.
  *
  * @module mcp/tool-actions
  */

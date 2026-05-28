@@ -2,7 +2,7 @@
  * ASL fetch wrapper.
  *
  * Mirrors hub-fetch.ts but targets the ASL (Auxiliary Service Layer) instead
- * of the Integration Hub.  Attaches the canvas-backend-core Bearer token.
+ * of the Integration Hub.  Attaches the construct-backend-core Bearer token.
  * Used for ASL-hosted services: Minio, and any future ASL endpoints.
  *
  * Call {@link configureAslFetch} once after the project is loaded.
@@ -19,14 +19,14 @@ let storedProvider: KeycloakAuthProvider | undefined;
 /**
  * Configures the ASL fetch transport with the auth provider.
  *
- * @param authProvider - KeycloakAuthProvider instance for canvas token access.
+ * @param authProvider - KeycloakAuthProvider instance for construct token access.
  */
 export function configureAslFetch(authProvider: KeycloakAuthProvider): void {
   storedProvider = authProvider;
 }
 
 /**
- * Drop-in replacement for `fetch()` that injects the canvas Bearer token
+ * Drop-in replacement for `fetch()` that injects the construct Bearer token
  * into requests directed at the ASL.
  *
  * Caller-provided headers are preserved and merged (caller wins on conflict).

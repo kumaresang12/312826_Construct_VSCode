@@ -46,7 +46,7 @@ export const CHAT_VIEW_TYPE = 'construct.chat';
 const MULTI_SESSION_CONTEXT_KEY = 'construct.chat.hasMultipleSessions';
 
 /**
- * Manages the chat WebviewView in the Canvas sidebar.
+ * Manages the chat WebviewView in the Construct sidebar.
  * Delegates session lifecycle and elicitation to ChatSessionCoordinator.
  */
 export class ChatViewProvider implements vscode.WebviewViewProvider {
@@ -169,7 +169,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   // Await S3 upload — if it fails, abort the turn and show an error.
                   if (attachment) {
                     if (!project?.auxiliaryServiceUrl) {
-                      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .canvas file.');
+                      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
                       return;
                     }
                     const aslUrl = project.auxiliaryServiceUrl;
@@ -332,12 +332,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   /**
-   * Shows the chat view in the sidebar, creates a new session, and focuses the Canvas view container.
+   * Shows the chat view in the sidebar, creates a new session, and focuses the Construct view container.
    */
   createOrShow(): string {
     const sessionId = this.getCoordinator().newSession();
     this.view?.show?.(true);
-    void vscode.commands.executeCommand('workbench.view.extension.canvas');
+    void vscode.commands.executeCommand('workbench.view.extension.construct');
     this.updateViewState();
     return sessionId;
   }
@@ -347,7 +347,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    */
   reveal(): void {
     this.view?.show?.(true);
-    void vscode.commands.executeCommand('workbench.view.extension.canvas');
+    void vscode.commands.executeCommand('workbench.view.extension.construct');
   }
 
   /**
@@ -514,7 +514,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   /**
    * Signs the user out: clears the stored token and tells the webview to show
-   * the sign-in welcome screen. Called by the `canvas.signOut` command.
+   * the sign-in welcome screen. Called by the `construct.signOut` command.
    */
   async signOut(): Promise<void> {
     if (this.keycloakAuth) {
@@ -522,7 +522,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
     // Push authRequired so the webview reverts to the welcome/sign-in screen.
     this.post({ type: 'authRequired' });
-    vscode.window.showInformationMessage('Canvas: Signed out successfully.');
+    vscode.window.showInformationMessage('Construct: Signed out successfully.');
   }
 
   /**
@@ -636,7 +636,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
       if (result.status === 'tampered') {
         // Binding exists but checksum mismatch — tell IH, which will block the
-        // session and instruct the user to run Canvas: Reset Client Binding.
+        // session and instruct the user to run Construct: Reset Client Binding.
         const firstName = this.keycloakAuth
           ? await this.keycloakAuth.getFirstName()
           : 'Consultant';
@@ -649,7 +649,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
     // Fetch client list from ASL.
     if (!project?.auxiliaryServiceUrl) {
-      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .canvas file.');
+      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
       return;
     }
     const aslUrl = project.auxiliaryServiceUrl;
@@ -766,7 +766,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   /**
    * Deletes .rai/.tenant and re-runs the sign-in flow so the picker reappears.
-   * Called by the "Canvas: Reset Client Binding" command.
+   * Called by the "Construct: Reset Client Binding" command.
    */
   async resetClientBinding(): Promise<void> {
     if (!this.workspaceFolder) {

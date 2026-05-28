@@ -1,7 +1,7 @@
 /**
  * A2A-aligned agent skills contributed to Hub-owned agent cards.
  *
- * Each skill describes a capability (tool-usage instructions) that Canvas
+ * Each skill describes a capability (tool-usage instructions) that Construct
  * contributes to a Hub-owned agent.  Skills are registered once at startup
  * via ``POST /v2/providers/register`` — the same pattern as enterprise-memory.
  * The Hub stores them in the provider registry and merges matching skills
@@ -28,9 +28,9 @@ export interface AgentSkill {
   readonly category: AgentCategory;
 }
 
-export const CANVAS_SKILLS: readonly AgentSkill[] = [
+export const CONSTRUCT_SKILLS: readonly AgentSkill[] = [
   {
-    id: "canvas-explorer-tools",
+    id: "construct-explorer-tools",
     name: "Explorer Tool Usage",
     category: "explorer",
     description: [
@@ -46,7 +46,7 @@ export const CANVAS_SKILLS: readonly AgentSkill[] = [
     ].join("\n"),
   },
   {
-    id: "canvas-architect-tools",
+    id: "construct-architect-tools",
     name: "Architect Tool Usage",
     category: "architect",
     description: [
@@ -105,7 +105,7 @@ export const CANVAS_SKILLS: readonly AgentSkill[] = [
     ].join("\n"),
   },
   {
-    id: "canvas-coder-tools",
+    id: "construct-coder-tools",
     name: "Coder Tool Usage",
     category: "coder",
     description: [
@@ -125,7 +125,7 @@ export const CANVAS_SKILLS: readonly AgentSkill[] = [
     ].join("\n"),
   },
   {
-    id: "canvas-debugger-tools",
+    id: "construct-debugger-tools",
     name: "Debugger Tool Usage",
     category: "debugger",
     description: [
@@ -141,7 +141,7 @@ export const CANVAS_SKILLS: readonly AgentSkill[] = [
     ].join("\n"),
   },
   {
-    id: "canvas-publisher-tools",
+    id: "construct-publisher-tools",
     name: "Publisher Tool Usage",
     category: "publisher",
     description: [
@@ -157,7 +157,7 @@ export const CANVAS_SKILLS: readonly AgentSkill[] = [
     ].join("\n"),
   },
   {
-    id: "canvas-executor-tools",
+    id: "construct-executor-tools",
     name: "Executor Tool Usage",
     category: "executor",
     description: [

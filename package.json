@@ -29,7 +29,7 @@
         {
           "id": "construct",
           "title": "Chat",
-          "icon": "resources/canvas.svg"
+          "icon": "resources/construct.svg"
         },
         {
           "id": "constructExtensions",

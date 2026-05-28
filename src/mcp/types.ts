@@ -35,7 +35,7 @@ const httpServerSchema = z.object({
 /**
  * Zod schema for MCP server configuration (stdio or HTTP transport).
  *
- * Discriminated by `transport` field. Used in `.canvas` project file
+ * Discriminated by `transport` field. Used in `.construct` project file
  * under the `mcpServers` array.
  */
 export const mcpServerConfigSchema = z.discriminatedUnion("transport", [

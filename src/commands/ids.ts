@@ -1,5 +1,5 @@
 /**
- * Centralized command ID constants for the Canvas extension.
+ * Centralized command ID constants for the Construct extension.
  *
  * Prevents hardcoded string duplication across modules.
  * @module commands/ids
