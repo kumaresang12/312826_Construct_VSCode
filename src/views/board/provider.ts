@@ -15,6 +15,9 @@ import { handleAddNodeRequest, handleRemoveNodeRequest } from '../../journey/act
 import type { JourneyActionMeta } from '../../journey/types';
 import { getNonce } from '../webview-html';
 
+// Create output channel for debugging (shared with journey provider)
+const journeyLogChannel = vscode.window.createOutputChannel('Construct Journey');
+
 /**
  * Builds a combined HTML page that hosts both the board React app (#board-root)
  * and the journey React app (#journey-root).  The toggle in the board app controls
@@ -425,6 +428,8 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.webview.onDidReceiveMessage(async (msg) => {
+      journeyLogChannel.appendLine(`[BoardProvider] Message received: ${msg?.type}`);
+      
       if (msg?.type === 'ready') {
         pushDocumentToWebview();
         return;
@@ -432,6 +437,14 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
 
       if (msg?.type === 'journeyReady') {
         void pushJourneyToWebview();
+        return;
+      }
+
+      if (msg?.type === 'openAdminPanel') {
+        journeyLogChannel.appendLine('[BoardProvider] openAdminPanel message received');
+        journeyLogChannel.appendLine(`[BoardProvider] nodeId: ${msg.nodeId}`);
+        journeyLogChannel.show();
+        vscode.commands.executeCommand('construct.openAdminPanel', msg.nodeId, msg.nodeData);
         return;
       }
 

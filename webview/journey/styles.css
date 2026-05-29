@@ -11,6 +11,28 @@ body,
   color: var(--vscode-editor-foreground);
 }
 
+/* Adaptive Agent pulsing glow animation */
+@keyframes adaptiveAgentPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(232, 114, 12, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(232, 114, 12, 0);
+  }
+}
+
+/* Pulsing gear icon animation for board view */
+@keyframes gearIconPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.7;
+  }
+}
+
 /* When standalone, body/html need full viewport height */
 body:not(.view-board):not(.view-journey) {
   height: 100vh;

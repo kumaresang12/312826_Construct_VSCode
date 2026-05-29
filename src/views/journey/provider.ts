@@ -27,6 +27,9 @@ import {
   handleUpdateNodeRequest,
 } from "../../journey/actions";
 
+// Create output channel for debugging
+const journeyLogChannel = vscode.window.createOutputChannel('Construct Journey');
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JourneyMessageHandler = (document: vscode.TextDocument, msg: any) => void;
 
@@ -41,6 +44,13 @@ const JOURNEY_MESSAGE_HANDLERS: Record<string, JourneyMessageHandler> = {
   addUserRequest: handleAddUserRequest,
   removeUserRequest: handleRemoveUserRequest,
   exploreExtensionsRequest: handleExploreExtensionsRequest,
+  openAdminPanel: (document, msg) => {
+    journeyLogChannel.appendLine('[JourneyProvider] openAdminPanel message received');
+    journeyLogChannel.appendLine(`[JourneyProvider] nodeId: ${msg.nodeId}`);
+    journeyLogChannel.appendLine(`[JourneyProvider] nodeData: ${JSON.stringify(msg.nodeData, null, 2)}`);
+    journeyLogChannel.show();
+    vscode.commands.executeCommand('construct.openAdminPanel', msg.nodeId, msg.nodeData);
+  },
 };
 
 /**
@@ -97,6 +107,7 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.webview.onDidReceiveMessage((msg) => {
+      journeyLogChannel.appendLine(`[JourneyProvider] Message received: ${msg?.type}`);
       if (msg?.type === "ready") {
         pushDocumentToWebview();
         return;

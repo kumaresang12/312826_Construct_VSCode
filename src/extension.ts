@@ -22,6 +22,7 @@ import { BoardEditorProvider } from './views/board/provider';
 import { CHAT_VIEW_TYPE } from './views/chat/view-provider';
 import { EXTENSIONS_VIEW_TYPE, ExtensionsViewProvider } from './views/extensions/provider';
 import { HOME_VIEW_TYPE, HomePanelSerializer } from './views/home/provider';
+import { ADMIN_VIEW_TYPE, AdminPanelSerializer } from './views/admin/provider';
 import { JourneyEditorProvider } from './views/journey/provider';
 import { FileTreeProvider } from './views/tree/provider';
 
@@ -178,6 +179,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewPanelSerializer(
       HOME_VIEW_TYPE,
       new HomePanelSerializer(extensionUri, context.globalState)
+    ),
+    vscode.window.registerWebviewPanelSerializer(
+      ADMIN_VIEW_TYPE,
+      new AdminPanelSerializer(extensionUri)
     ),
     vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),

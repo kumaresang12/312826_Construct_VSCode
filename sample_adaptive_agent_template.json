@@ -1,0 +1,41 @@
+{
+  "agent": {
+    "id": "",
+    "domain": "",
+    "title": "",
+    "description": ""
+  },
+  "server": {
+    "bind_host": "",
+    "public_host": "",
+    "port": 0
+  },
+  "skill": {
+    "id": "",
+    "name": "",
+    "description": "",
+    "tags": [],
+    "examples": [],
+    "required_inputs": [
+      {
+        "name": "",
+        "type": "",
+        "description": ""
+      }
+    ],
+    "produces": [
+      {
+        "name": "",
+        "type": "",
+        "description": ""
+      }
+    ],
+    "routing_hints": {
+      "handles": [],
+      "does_not_handle": []
+    }
+  },
+  "runtime": {
+    "system_prompt": ""
+  }
+}

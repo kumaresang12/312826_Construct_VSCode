@@ -27,6 +27,7 @@ export const ACTION_TOOL_MAP: Record<JourneyActionMeta['action'], readonly strin
   useAlternateAgent: [],
   clearStepAgent: [],
   executeWorkflow: [],
+  configure_adaptive_agent: [],
   // Phase-level operations need the full tool catalog to write .journey/.board/plan files
   addPhase: undefined,
   removePhase: undefined,

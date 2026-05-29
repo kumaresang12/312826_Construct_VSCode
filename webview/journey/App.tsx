@@ -30,6 +30,8 @@ interface JourneyFile {
   }>;
 }
 
+import { isAdaptiveAgent } from '../../shared/agent-utils';
+
 const nodeTypes = {
   phaseNode: PhaseNode,
   stepNode: StepNode,
@@ -106,17 +108,44 @@ export function App() {
 
   const handleNodeClick = useCallback(
     (nodeId: string) => {
+      console.log('[Journey] Node clicked:', nodeId);
       if (!journey) {
+        console.log('[Journey] No journey data');
         return;
       }
       const node = journey.nodes.find((n) => n.id === nodeId);
       if (!node) {
+        console.log('[Journey] Node not found:', nodeId);
         return;
       }
+
+      console.log('[Journey] Node data:', node.data);
+      console.log('[Journey] Node type:', node.type);
+      console.log('[Journey] Is adaptive agent?', isAdaptiveAgent(node.data));
+
+      // Check if this is an AGENT node (not a step) with adaptive agent mapping
+      // Only agent nodes (type='agent') should open the admin panel, not steps
+      const isAgentNode = node.type === 'agent';
+      if (isAgentNode && isAdaptiveAgent(node.data)) {
+        console.log('[Journey] Opening admin panel for adaptive agent');
+        const message = {
+          type: 'openAdminPanel',
+          nodeId: node.id,
+          nodeData: node.data,
+        };
+        console.log('[Journey] Posting message:', message);
+        console.log('[Journey] vscode object:', typeof vscode);
+        vscode.postMessage(message);
+        console.log('[Journey] Message posted successfully');
+        return;
+      }
+
       const hasOutgoingFlow = journey.edges.some((e) => e.source === nodeId);
       if (hasOutgoingFlow) {
+        console.log('[Journey] Node has outgoing flow, ignoring click');
         return;
       }
+
       setSelectedNode({
         id: node.id,
         type: remapNodeType(node.type || 'journeyStep', node.data),

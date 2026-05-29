@@ -107,4 +107,13 @@ export type JourneyActionMeta =
       label?: string;
       phaseName?: string;
       subPhaseName?: string;
+    }
+  | {
+      action: 'configure_adaptive_agent';
+      nodeId?: string;
+      label?: string;
+      config: Record<string, unknown>;
+      workflow_id?: string;
+      step_number?: number;
+      plan_version?: string;
     };

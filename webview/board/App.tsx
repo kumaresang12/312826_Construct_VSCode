@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
+import { isAdaptiveAgent } from '../../shared/agent-utils';
 
 // ---------------------------------------------------------------------------
 // Types  (mirroring board-schema.ts — kept inline to avoid host-side imports)
@@ -179,7 +180,10 @@ function ActivityCard({
             }}
             aria-label={`Configure ${activity.name}`}
           >
-            <span className="codicon codicon-settings-gear" />
+            <span 
+              className="codicon codicon-settings-gear" 
+              style={activity.agent?.agentId && ['adaptive-agent-001', 'orchestrator-001'].includes(activity.agent.agentId) ? { animation: 'gearIconPulse 7s ease-in-out infinite', color: '#e8720c' } : undefined}
+            />
           </button>
           <button
             className="board-activity__icon-btn"
@@ -540,9 +544,39 @@ export function App() {
 
   const openConfigure = useCallback(
     (phaseName: string, subPhaseName: string, activity: BoardActivity) => {
+      // Check if this activity has an adaptive agent assigned
+      const agentMapping = activity.agent?.agentId
+        ? {
+            agentId: activity.agent.agentId,
+            agentName: activity.agent.agentName,
+            agentType: activity.agent.agentType,
+          }
+        : undefined;
+
+      if (agentMapping && isAdaptiveAgent({ agentMapping })) {
+        // Open admin panel for adaptive agent configuration
+        vscode.postMessage({
+          type: 'openAdminPanel',
+          nodeId: activity.id,
+          nodeData: {
+            stepName: activity.name,
+            stepDescription: activity.description ?? '',
+            stepType: activity.agent?.agentType ?? '',
+            stepNumber: activity.stepNumber ?? '',
+            workflowId: board?.workflowId ?? '',
+            planVersion: board?.planVersion,
+            agentMapping,
+            toolMapping: activity.toolName ? { toolId: activity.toolName, toolName: activity.toolName } : undefined,
+            alternateAgents: activity.alternateAgents ?? [],
+          },
+        });
+        return;
+      }
+
+      // Regular configuration panel for non-adaptive agents
       setSelectedActivity({ activity, phaseName, subPhaseName });
     },
-    []
+    [board]
   );
 
   const closeConfig = useCallback(() => setSelectedActivity(null), []);

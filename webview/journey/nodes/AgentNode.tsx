@@ -1,5 +1,6 @@
 import type { NodeProps } from "@xyflow/react";
 import { Handle, Position } from "@xyflow/react";
+import { isAdaptiveAgent } from '../../../shared/agent-utils';
 import { useNodeClickAction } from "../hooks";
 import { StatusBadge } from "../StatusBadge";
 import type { AgentNodeData } from "../types";
@@ -10,12 +11,6 @@ import type { AgentNodeData } from "../types";
  * @param data - Node data (label, icon, status, etc.)
  */
 const ADAPTIVE_AGENT_COLOR = '#e8720c';
-
-function isAdaptiveAgent(d: AgentNodeData): boolean {
-  const id = d.agentMapping?.agentId ?? '';
-  const name = d.agentMapping?.agentName ?? '';
-  return id === 'adaptive-agent-001' || id === 'orchestrator-001' || name === 'Adaptive Agent';
-}
 
 export function AgentNode({ data }: NodeProps) {
   const d = data as AgentNodeData;
@@ -28,6 +23,8 @@ export function AgentNode({ data }: NodeProps) {
     ? {
         background: `radial-gradient(circle at 30% 30%, rgba(232, 114, 12, 0.18) 0%, transparent 70%), var(--vscode-editorWidget-background)`,
         borderColor: ADAPTIVE_AGENT_COLOR,
+        animation: 'adaptiveAgentPulse 7s ease-in-out infinite',
+        boxShadow: `0 0 0 0 ${ADAPTIVE_AGENT_COLOR}`,
       }
     : undefined;
 
@@ -35,6 +32,8 @@ export function AgentNode({ data }: NodeProps) {
     <div
       className="journey-circle-node journey-circle-node--default"
       onClick={handleClick}
+      style={{ cursor: adaptive ? 'pointer' : 'default' }}
+      title={adaptive ? 'Click to configure Adaptive Agent' : undefined}
     >
       <div className="journey-circle-node__circle" style={circleStyle}>
         <Handle type="target" position={Position.Left} id="left" />

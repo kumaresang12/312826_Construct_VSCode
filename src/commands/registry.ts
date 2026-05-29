@@ -10,6 +10,7 @@ import { HUB_KEY_SECRET } from '../util/secrets';
 import type { ChatViewProvider } from '../views/chat/view-provider';
 import type { ExtensionsViewProvider } from '../views/extensions/provider';
 import { createHomePanel } from '../views/home/provider';
+import { createAdminPanel } from '../views/admin/provider';
 import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
 
 /**
@@ -100,6 +101,42 @@ export function registerCommands(
 
     vscode.commands.registerCommand('construct.resetClientBinding', () => {
       void chatViewProvider.resetClientBinding();
-    })
+    }),
+
+    vscode.commands.registerCommand(
+      'construct.openAdminPanel',
+      async (nodeId: string, nodeData: Record<string, unknown>) => {
+        console.log('[Commands] openAdminPanel called with:', { nodeId, nodeData });
+        try {
+          createAdminPanel(extensionUri, nodeId, nodeData, async (config) => {
+            console.log('[Commands] Admin panel submitted config:', config);
+            // Extract workflow context from nodeData
+            const workflowId = nodeData.workflowId as string | undefined;
+            const stepNumber = nodeData.stepNumber as number | undefined;
+            const planVersion = nodeData.planVersion as string | undefined;
+
+            // Construct journey action payload
+            const meta: JourneyActionMeta = {
+              action: 'configure_adaptive_agent',
+              workflow_id: workflowId,
+              step_number: stepNumber,
+              plan_version: planVersion,
+              config,
+            };
+
+            // Dispatch to chat via SEND_JOURNEY_ACTION_CMD
+            await vscode.commands.executeCommand(
+              SEND_JOURNEY_ACTION_CMD,
+              meta,
+              `Configure adaptive agent with custom parameters`,
+              undefined
+            );
+          });
+          console.log('[Commands] Admin panel created successfully');
+        } catch (error) {
+          console.error('[Commands] Error creating admin panel:', error);
+        }
+      }
+    )
   );
 }

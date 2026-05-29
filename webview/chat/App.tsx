@@ -1534,6 +1534,26 @@ function JourneyActionCard(props: JourneyActionCardProps) {
     );
   }
 
+  if (props.action === 'configure_adaptive_agent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-symbol-event" style={{ fontSize: 16, flexShrink: 0, color: '#e8720c' }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Configure Adaptive Agent</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        {props.nodeId && (
+          <div style={styles.journeyCardMeta}>
+            <span className="codicon codicon-settings-gear" style={{ fontSize: 10, opacity: 0.5 }} />
+            <span>Custom configuration</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const icon = NODE_TYPE_ICONS[props.nodeType] ?? 'codicon-add';
   return (
     <div style={styles.journeyCard}>
