@@ -31,26 +31,30 @@ export function PhaseNode({ data }: NodeProps) {
       {/* Add/Remove phase buttons — only on top-level phase nodes, not sub-phases */}
       {!isSubPhase && (
         <>
-          <div
+          <button
+            type="button"
             className="journey-phase-node__remove-btn"
+            aria-label={`Remove phase "${d.stepName ?? 'Phase'}"`}
             title={`Remove phase "${d.stepName ?? 'Phase'}"`}
             onClick={(e) => {
               e.stopPropagation();
               handleRemovePhase();
             }}
           >
-            <span className="codicon codicon-trash" />
-          </div>
-          <div
+            <span className="codicon codicon-trash" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="journey-phase-node__add-btn"
+            aria-label={`Add phase after "${d.stepName ?? 'Phase'}"`}
             title={`Add phase after "${d.stepName ?? 'Phase'}"`}
             onClick={(e) => {
               e.stopPropagation();
               handleAddPhase();
             }}
           >
-            <span className="codicon codicon-add" />
-          </div>
+            <span className="codicon codicon-add" aria-hidden="true" />
+          </button>
         </>
       )}
 
