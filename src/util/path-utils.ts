@@ -19,14 +19,24 @@ export function normalizePath(path: string): string {
 }
 
 /**
- * Returns true if the path escapes the workspace (contains `..`).
+ * Returns true if the path escapes the workspace.
+ *
+ * Rejects:
+ * - Absolute paths (Unix: leading `/`, Windows: drive letter `C:\` or UNC `\\`)
+ * - Paths containing parent-directory segments (`..`) after normalization
  *
  * @param path - Relative path to check
- * @returns True if the path contains parent directory segments (`..`)
+ * @returns True if the path is unsafe to use within the workspace
  */
 export function pathEscapesWorkspace(path: string): boolean {
   const normalized = normalizePath(path);
-  return normalized.startsWith("..") || normalized.includes("/..");
+  // Reject absolute paths: Unix root, Windows drive letter (e.g. C:/), or UNC (//host)
+  if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) || normalized.startsWith("//")) {
+    return true;
+  }
+  // Reject any segment that resolves to a parent directory
+  const segments = normalized.split("/");
+  return segments.includes("..");
 }
 
 /**
