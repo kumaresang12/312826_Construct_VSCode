@@ -53,7 +53,11 @@ export async function ensureParentDirectory(
   workspaceFolder: vscode.Uri,
   relativePath: string,
 ): Promise<void> {
-  const parentDir = pathPosix.dirname(relativePath);
+  const normalized = normalizePath(relativePath);
+  if (pathEscapesWorkspace(normalized)) {
+    throw new Error(`Path escapes workspace: ${relativePath}`);
+  }
+  const parentDir = pathPosix.dirname(normalized);
   if (parentDir !== ".") {
     await vscode.workspace.fs.createDirectory(
       vscode.Uri.joinPath(workspaceFolder, parentDir),
