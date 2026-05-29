@@ -46,7 +46,7 @@ export function createHubFetcher<T>(config: HubFetcherConfig<T>): HubFetcher<T> 
 
   return {
     async fetch(backendUrl: string): Promise<T> {
-      if (cached) {return cached;}
+      if (cached !== undefined) {return cached;}
 
       try {
         const resp = await hubFetch(`${backendUrl}${path}`);
