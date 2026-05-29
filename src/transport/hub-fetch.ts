@@ -15,26 +15,33 @@
  * @module transport/hub-fetch
  */
 
+import type * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
+import { getHubKey } from '../util/secrets';
 
 /** Fixed tenant identifier required by the Integration Hub. */
 const TENANT_ID = 'ihtenant1';
 
 let storedAuthMode: 'apiKey' | 'keycloak' = 'apiKey';
 let storedProvider: KeycloakAuthProvider | undefined;
+/** SecretStorage used to retrieve the Hub API key in `apiKey` mode. Not used in production (keycloak mode). */
+let storedSecrets: vscode.SecretStorage | undefined;
 
 /**
  * Configures auth for all subsequent {@link hubFetch} calls.
  *
- * @param authMode    - 'keycloak' (default) or 'apiKey'.
+ * @param authMode    - 'keycloak' (default) or 'apiKey' (local-dev only, unused in production).
  * @param authProvider - KeycloakAuthProvider instance; required when using 'keycloak' mode.
+ * @param secrets     - VSCode SecretStorage; required when using 'apiKey' mode.
  */
 export function configureHubFetch(
   authMode: 'apiKey' | 'keycloak' = 'keycloak',
-  authProvider?: KeycloakAuthProvider
+  authProvider?: KeycloakAuthProvider,
+  secrets?: vscode.SecretStorage
 ): void {
   storedAuthMode = authMode;
   storedProvider = authProvider;
+  storedSecrets = secrets;
 }
 
 /**
@@ -47,7 +54,10 @@ export async function hubFetch(url: string, init?: RequestInit): Promise<Respons
     'tenant-id': TENANT_ID,
   };
 
-  if (storedAuthMode === 'keycloak' && storedProvider) {
+  if (storedAuthMode === 'apiKey' && storedSecrets) {
+    const apiKey = await getHubKey(storedSecrets);
+    hubHeaders['x-api-key'] = apiKey;
+  } else if (storedAuthMode === 'keycloak' && storedProvider) {
     // Always use the IH-scoped OBO token from the ASL — no fallback.
     // If the token is absent the user is not logged in; IH will return 401.
     const ihToken = await storedProvider.getExchangedToken('integration-hub-backend-core');
