@@ -31,33 +31,34 @@ export function createRenameFileTool(workspaceFolder: vscode.Uri) {
       "Rename or move a file within the workspace. " +
       "Creates parent directories for the new path as needed.",
     inputSchema: z.object({
-      oldPath: z
+      old_path: z
         .string()
         .describe("Current relative path of the file"),
-      newPath: z
+      new_path: z
         .string()
         .describe("New relative path for the file"),
     }),
     run: async (input) => {
-      assertPathInWorkspace(input.oldPath);
-      assertPathInWorkspace(input.newPath);
+      assertPathInWorkspace(input.old_path);
+      assertPathInWorkspace(input.new_path);
 
-      const oldUri = vscode.Uri.joinPath(workspaceFolder, input.oldPath);
-      const newUri = vscode.Uri.joinPath(workspaceFolder, input.newPath);
+      const oldUri = vscode.Uri.joinPath(workspaceFolder, input.old_path);
+      const newUri = vscode.Uri.joinPath(workspaceFolder, input.new_path);
 
       try {
-        await ensureParentDirectory(workspaceFolder, input.newPath);
+        await ensureParentDirectory(workspaceFolder, input.new_path);
         await vscode.workspace.fs.rename(oldUri, newUri, {
           overwrite: false,
         });
-        return `Renamed ${input.oldPath} → ${input.newPath}`;
+        return `Renamed ${input.old_path} → ${input.new_path}`;
       } catch (err) {
         throw wrapToolError(
           "rename",
-          `${input.oldPath} → ${input.newPath}`,
+          `${input.old_path} → ${input.new_path}`,
           err,
         );
       }
+    },
     },
   }), { stages: ["APPROVED"], categories: ["coder"] });
 }
