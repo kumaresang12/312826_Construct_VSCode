@@ -1,41 +1,34 @@
 {
-  "agent": {
-    "id": "",
-    "domain": "",
-    "title": "",
-    "description": ""
-  },
-  "server": {
-    "bind_host": "",
-    "public_host": "",
-    "port": 0
-  },
-  "skill": {
-    "id": "",
-    "name": "",
-    "description": "",
-    "tags": [],
-    "examples": [],
-    "required_inputs": [
-      {
-        "name": "",
-        "type": "",
-        "description": ""
-      }
-    ],
-    "produces": [
-      {
-        "name": "",
-        "type": "",
-        "description": ""
-      }
-    ],
-    "routing_hints": {
-      "handles": [],
-      "does_not_handle": []
+  "name": "",
+  "description": "",
+  "supportedInterfaces": [
+    {
+      "url": "",
+      "protocolBinding": "",
+      "protocolVersion": ""
     }
+  ],
+  "version": "",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extendedAgentCard": false
   },
-  "runtime": {
-    "system_prompt": ""
-  }
+  "defaultInputModes": [],
+  "defaultOutputModes": [],
+  "skills": [
+    {
+      "id": "",
+      "name": "",
+      "description": "",
+      "tags": [],
+      "examples": []
+    }
+  ],
+  "provider": {
+    "organization": "",
+    "url": ""
+  },
+  "documentationUrl": "",
+  "iconUrl": ""
 }
