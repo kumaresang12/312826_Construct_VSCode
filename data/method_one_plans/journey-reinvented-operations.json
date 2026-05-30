@@ -1,0 +1,416 @@
+[
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 1,
+    "stepName": "Conduct Periodic Assessment for Operations Foundation",
+    "stepDescription": "In the context of Operations Reinvention, this method establishes a structured approach to assess the maturity of the operations foundation against specific outcomes. It focuses on identifying gaps between the as-is and to-be state, with an emphasis on strengthening foundational elements to drive accelerated transformation."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 2,
+    "stepName": "Conduct Periodic Assessment for Automated Operations",
+    "stepDescription": "In the context of Operations Reinvention, this method establishes a structured approach to assessing the maturity of the automated operations against specific outcomes. It focuses on identifying gaps between the as-is and to-be state, with an emphasis on evaluating automation opportunities to drive accelerated transformation."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 3,
+    "stepName": "Conduct Periodic Assessment for Value Driven Operations",
+    "stepDescription": "In the context of Operations Reinvention, this method establishes a structured approach to assess the maturity of value driven operations against specific outcomes. It focuses on identifying gaps between the as-is and to-be state, with an emphasis on strengthening value driven elements to drive accelerated transformation."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 4,
+    "stepName": "Conduct Periodic Assessment for Reinvented Operations",
+    "stepDescription": "In the context of Operations Reinvention, this method establishes a structured approach to assess the maturity of reinvented operations against specific outcomes. Reinvention focuses on redesigning the entire process value chain across functions, retained teams, global capability centers (GCC), global business services (GBS), and managed services."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 5,
+    "stepName": "Prioritize Process Performance Lead Indicators",
+    "stepDescription": "This method describes the process of comparing a client’s lead key performance indicators (KPIs) and lag business outcome indicators (BOIs) against internal and external benchmarks to assess performance gaps. It determines the degree of correlation between lead and lag indicators and identifies drivers contributing to these gaps."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 6,
+    "stepName": "Capture Client Expectations",
+    "stepDescription": "This method provides an approach for understanding and capturing clients’ expectations. Client expectations are relationship-driven, and they outline a shared vision for how Accenture will partner with clients to achieve their business objectives."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 7,
+    "stepName": "Define Performance Outcomes for Reinvention",
+    "stepDescription": "In the context of Reinvention, this method describes the process to identify and quantify the targets for key performance indicators (KPIs) at level 5 (L5) to level 6 (L6) to track the performance of value levers for achieving the business outcomes."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 8,
+    "stepName": "Define Initiatives for Reinvention",
+    "stepDescription": "In the context of Reinvention, this method identifies the capability change scope and the detailed list of initiatives at process level 5 (L5) to level 7 (L7) to meet the transformation goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 9,
+    "stepName": "Define Integrated Roadmap & Value Case for Reinvention",
+    "stepDescription": "Define Integrated Roadmap & Value Case method articulates the process of estimating costs and benefits associated with a transformation and providing an integrated view of the initiatives across the transformation journey. It helps in building a detailed value case (360° Value Case) with estimation at an initiative level, with the estimation including both financial and non-financial impacts."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 10,
+    "stepName": "Define Engagement Scope",
+    "stepDescription": "The Define Engagement Scope method defines and documents the specific boundaries, deliverables, constraints and objectives of an engagement. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 11,
+    "stepName": "Define Engagement Solution",
+    "stepDescription": "The Define Engagement Solution method defines the solution of an engagement and all its necessary components. Note: This method is not yet available in Method One."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 12,
+    "stepName": "Negotiate Commercial Agreement",
+    "stepDescription": "Negotiate Commercial Agreement is a method that focuses on establishing and formalizing the commercial terms of an engagement. It allows for alignment between the client’s expectations and the company’s operational and financial capabilities, addressing elements such as pricing models, value propositions, and contractual obligations."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 13,
+    "stepName": "Define Change",
+    "stepDescription": "This method is the strategic framework that defines, aligns, integrates, and guides all change activities across an organization’s transformation journey. It articulates a value-led change strategy and designs the human experience that brings it to life."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 14,
+    "stepName": "Plan Quality Management",
+    "stepDescription": "This method outlines quality standards, processes, practices, and guidelines to enable delivery performance through the implementation of quality management activities (quality planning, control, assurance, and improvement). It establishes processes to verify the gaps in deliverables through engagement level control activities (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 15,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 16,
+    "stepName": "Plan Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° Value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 17,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 18,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 19,
+    "stepName": "Define Integrated Delivery Governance for Operations",
+    "stepDescription": "In the context of Operations, this method outlines the process and escalation paths to swiftly address and resolve client escalations. It includes cadence structure for scheduling operational reviews and stakeholder touchpoints."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 20,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 21,
+    "stepName": "Define Engagement Financial Management",
+    "stepDescription": "This method describes the processes, roles and responsibilities for managing the financial aspects of an engagement. It produces the financial controls for the engagement, defines how the costs and revenues will be estimated, budgeted, baselined, monitored, and controlled throughout an engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 22,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 23,
+    "stepName": "Define Engagement Scope & Work Management",
+    "stepDescription": "This method creates the management plans that document how the engagement scope and work are managed and controlled, including processes, responsibilities, actions, and documentation throughout the engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 24,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 25,
+    "stepName": "Define Risks, Issues, Actions, Decisions, Assumptions & Defects Management",
+    "stepDescription": "This method establishes management plans for managing risks, issues, actions, defects, assumptions, and decisions in an engagement. These deliverables provide the approach and processes to effectively handle risks, address issues, drive actions, resolve defects and arbitrate decisions and assumptions."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 26,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 27,
+    "stepName": "Define Talent Demand & Fulfillment Management",
+    "stepDescription": "This method explains the strategy for managing the engagement’s talent demand, including role fulfillment, onboarding, and offboarding throughout the engagement lifecycle. It provides a systematic approach, principles, and procedures to manage and control talent operations against demand, covering the onboarding or offboarding process and overseeing the orientation materials for selected talent."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 28,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 29,
+    "stepName": "Define Work Environment, Connectivity & Access",
+    "stepDescription": "The Define Work Environment, Connectivity & Access method details the steps to create the work environment and connectivity plan for the new team’s delivery unit. It describes the responsibilities of Accenture and the client in implementing the work environment, office facilities, user provisioning, system access, communications equipment and other work environment technologies to deliver services."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 30,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 31,
+    "stepName": "Deploy Engagement Management Tools for Operations",
+    "stepDescription": "Deploy Engagement Management Tools establishes the tooling landscape for an engagement from definition and setup to training which were previously solutioned. It may include tools related to various phases like work management tools, design tools, testing tools, development tools, configuration management tools, and more, with exclusion of the tool’s instances included in the technology environments."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 32,
+    "stepName": "Support Engagement Management Tools for Operations",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 33,
+    "stepName": "Define Ecosystem Partner & Supplier Management",
+    "stepDescription": "This method establishes an approach to identify and define relationships with ecosystem partners and suppliers to achieve business objectives. It involves defining roles, responsibilities, collaboration mechanisms, adherence to legal and regulatory compliance, performance alignment to create value."
+  },
+  {
+    "phase": "Phase 1: Discover & Envision",
+    "stepNumber": 34,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 35,
+    "stepName": "Design & Model Business Processes for Reinvention",
+    "stepDescription": "In the context of Reinvention, this method begins with developing an operations-specific process hierarchy. This hierarchy is represented in the form of detailed “to-be” Z-curves for the transformed process."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 36,
+    "stepName": "Plan & Establish Operations Foundation",
+    "stepDescription": "This method outlines the process for planning and establishing the target state for operations foundation. It outlines the process to set up client feedback mechanism, define process performance metrics, establish control and compliance requirements, drive adoption of foundation assets, and meet contractual commitments."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 37,
+    "stepName": "Plan Operations Transformation",
+    "stepDescription": "This method establishes the process to plan operations transformation and reinvention. It describes the processes to select the initiatives based on success metrics, plan implementation with milestones, governance, guardrails, risks and mitigations to achieve top quartile productivity and/or business outcomes."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 38,
+    "stepName": "Execute Value Driven Operations Transformation",
+    "stepDescription": "This method outlines the process to execute the value driven operations transformation to deliver business outcomes, achieve top quartile business outcome indicators (BOIs) and client satisfaction."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 39,
+    "stepName": "Execute Automated Operations Transformation",
+    "stepDescription": "This method outlines the process to execute the automated operations transformation. It establishes the process to execute the automated operations transformation and to report the performance to meet client committed productivity and top quartile productivity."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 40,
+    "stepName": "Execute Operations Reinvention",
+    "stepDescription": "This method outlines the process to execute end-to-end (E2E) operations transformation, delivering business outcomes that are aligned with C-suite priorities and reinventing processes to autonomous (agentic)."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 41,
+    "stepName": "Design Change, Learning & Communication Journey",
+    "stepDescription": "The Design Change, Learning & Communication Journey method is a comprehensive framework to design the deliverables needed for the change journey. It was created to manage the design of stakeholder communications, learning initiatives, and engagement strategies during organizational transformations."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 42,
+    "stepName": "Develop Change, Learning & Communication Journey",
+    "stepDescription": "The Develop Change, Learning, and Communication Journey method serves as a framework for developing and generating change, communication, engagement material, and learning materials. It focuses on activating change champions, engaging stakeholders, and developing learning content and supporting materials in alignment with engagement strategies and roadmaps."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 43,
+    "stepName": "Deliver Change, Learning & Communication Journey",
+    "stepDescription": "The Deliver Change, Learning & Communication Journey method provides leadership and components needed for delivering continuous change. It ensures an experience-led, data-driven journey and effective communication, stakeholder engagement, training and learning deployment."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 44,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 45,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 46,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 47,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 48,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 49,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 50,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 51,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 52,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 53,
+    "stepName": "Support Engagement Management Tools for Operations",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 2: Design & Implement",
+    "stepNumber": 54,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 55,
+    "stepName": "Execute Value Driven Operations Transformation",
+    "stepDescription": "This method outlines the process to execute the value driven operations transformation to deliver business outcomes, achieve top quartile business outcome indicators (BOIs) and client satisfaction."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 56,
+    "stepName": "Execute Automated Operations Transformation",
+    "stepDescription": "This method outlines the process to execute the automated operations transformation. It establishes the process to execute the automated operations transformation and to report the performance to meet client committed productivity and top quartile productivity."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 57,
+    "stepName": "Execute Operations Reinvention",
+    "stepDescription": "This method outlines the process to execute end-to-end (E2E) operations transformation, delivering business outcomes that are aligned with C-suite priorities and reinventing processes to autonomous (agentic)."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 58,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 59,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 60,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 61,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 62,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 63,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 64,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 65,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 66,
+    "stepName": "Establish Work Environment, Connectivity & Access",
+    "stepDescription": "The Establish Work Environment, Connectivity & Access method includes detailed steps to follow when setting up the work environment, network connectivity, procurement process and user access. It outlines the steps to implement the work environment technology solutions, integrating technology and facilities, managing asset and establishing a technology-led operating model."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 67,
+    "stepName": "Support Engagement Management Tools for Operations",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 68,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 3: Run & Evolve",
+    "stepNumber": 69,
+    "stepName": "Close Engagement",
+    "stepDescription": "This method is the formal process of finalizing and closing an engagement or contract. It records lessons learnt, archive reusable information and documents."
+  }
+]

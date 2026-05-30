@@ -1,0 +1,1090 @@
+/**
+ * Board webview — renders a `.board` JSON document as a kanban-style board.
+ *
+ * Layout:
+ *   Board title
+ *   Phase row (collapsible)
+ *     └── SubPhase column  ×N   (horizontal scroll)
+ *           └── Activity card ×N  (expandable)
+ *
+ * @module board/App
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConfigurationPanel } from '../journey/ConfigurationPanel';
+import { vscode } from '../shared/vscode';
+
+// ---------------------------------------------------------------------------
+// Types  (mirroring board-schema.ts — kept inline to avoid host-side imports)
+// ---------------------------------------------------------------------------
+
+type ActivityStatus = 'yet_to_start' | 'in_progress' | 'completed' | 'failed';
+
+interface BoardAgent {
+  agentId?: string;
+  agentName?: string;
+  agentType?: string;
+}
+
+interface AlternateAgent {
+  agentId: string;
+  agentName?: string;
+  provider?: string;
+  skills?: string[];
+  score?: number;
+  justification?: string;
+}
+
+interface BoardActivity {
+  id: string;
+  stepNumber?: string;
+  name: string;
+  description?: string;
+  status: ActivityStatus;
+  skills?: string[];
+  agent?: BoardAgent;
+  toolName?: string;
+  alternateAgents?: AlternateAgent[];
+}
+
+interface BoardSubPhase {
+  id: string;
+  name: string;
+  description?: string;
+  status: ActivityStatus;
+  activities: BoardActivity[];
+}
+
+interface AddStepDraft {
+  phaseName: string;
+  subPhaseName: string;
+  stepName: string;
+  stepDescription: string;
+}
+
+interface DeleteStepDraft {
+  phaseName: string;
+  subPhaseName: string;
+  activity: BoardActivity;
+}
+
+interface ModifyStepDraft {
+  phaseName: string;
+  subPhaseName: string;
+  activity: BoardActivity;
+  modificationDescription: string;
+  attachment: { filename: string; contentType: string; content: string } | null;
+}
+
+interface AddPhaseDraft {
+  phaseName: string;
+  phaseDescription: string;
+  /** The phase after which the new one is inserted. null = insert at beginning. undefined = append at end. */
+  insertAfterPhaseName: string | null | undefined;
+}
+
+interface DeletePhaseDraft {
+  phaseName: string;
+}
+
+interface SelectedActivity {
+  activity: BoardActivity;
+  phaseName: string;
+  subPhaseName: string;
+}
+
+interface BoardPhase {
+  id: string;
+  name: string;
+  description?: string;
+  status: ActivityStatus;
+  subPhases: BoardSubPhase[];
+}
+
+interface BoardDocument {
+  version: 1;
+  workflowId: string;
+  planVersion?: number;
+  title: string;
+  description?: string;
+  createdAt: string;
+  phases: BoardPhase[];
+}
+
+// ---------------------------------------------------------------------------
+// Status helpers
+// ---------------------------------------------------------------------------
+
+const STATUS_LABEL: Record<ActivityStatus, string> = {
+  yet_to_start: 'Not Started',
+  in_progress: 'In Progress',
+  completed: 'Completed',
+  failed: 'Failed',
+};
+
+function StatusChip({ status }: { status: ActivityStatus }) {
+  return (
+    <span className={`board-status board-status--${status.replace(/_/g, '-')}`}>
+      {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Activity card
+// ---------------------------------------------------------------------------
+
+function ActivityCard({
+  activity,
+  onRemove,
+  onConfigure,
+  onModify,
+}: {
+  activity: BoardActivity;
+  onRemove: (activity: BoardActivity) => void;
+  onConfigure: (activity: BoardActivity) => void;
+  onModify: (activity: BoardActivity) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useCallback(() => setExpanded((v) => !v), []);
+
+  const hasDetail =
+    activity.description ||
+    activity.agent?.agentName ||
+    activity.toolName ||
+    (activity.skills && activity.skills.length > 0);
+
+  return (
+    <div className={`board-activity${expanded ? ' board-activity--expanded' : ''}`}>
+      <div className="board-activity__header" onClick={hasDetail ? toggle : undefined}>
+        <span className="board-activity__name">{activity.name}</span>
+        <div className="board-activity__header-right">
+          <button
+            className="board-activity__icon-btn"
+            title="Modify step"
+            onClick={(e) => {
+              e.stopPropagation();
+              onModify(activity);
+            }}
+            aria-label={`Modify ${activity.name}`}
+          >
+            <span className="codicon codicon-edit" />
+          </button>
+          <button
+            className="board-activity__icon-btn"
+            title="Configure step"
+            onClick={(e) => {
+              e.stopPropagation();
+              onConfigure(activity);
+            }}
+            aria-label={`Configure ${activity.name}`}
+          >
+            <span className="codicon codicon-settings-gear" />
+          </button>
+          <button
+            className="board-activity__icon-btn"
+            title="Remove step"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove(activity);
+            }}
+            aria-label={`Remove ${activity.name}`}
+          >
+            <span className="codicon codicon-trash" />
+          </button>
+          <StatusChip status={activity.status} />
+          {hasDetail && (
+            <span
+              className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'} board-activity__chevron`}
+            />
+          )}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="board-activity__body">
+          {activity.description && (
+            <p className="board-activity__description">{activity.description}</p>
+          )}
+
+          {activity.agent?.agentName && (
+            <div className="board-activity__meta-row">
+              <span className="codicon codicon-robot board-activity__meta-icon" />
+              <span className="board-activity__meta-label">Agent</span>
+              <span className="board-activity__meta-value">
+                {activity.agent.agentName}
+                {activity.agent.agentType && (
+                  <span className="board-activity__meta-sub"> · {activity.agent.agentType}</span>
+                )}
+              </span>
+            </div>
+          )}
+
+          {activity.toolName && (
+            <div className="board-activity__meta-row">
+              <span className="codicon codicon-tools board-activity__meta-icon" />
+              <span className="board-activity__meta-label">Tool</span>
+              <span className="board-activity__meta-value">{activity.toolName}</span>
+            </div>
+          )}
+
+          {activity.skills && activity.skills.length > 0 && (
+            <div className="board-activity__skills">
+              {activity.skills.map((s) => (
+                <span key={s} className="board-activity__skill-tag">
+                  {s}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SubPhase column
+// ---------------------------------------------------------------------------
+
+function SubPhaseColumn({
+  phaseName,
+  subPhase,
+  index,
+  onAddStep,
+  onRemoveStep,
+  onConfigureStep,
+  onModifyStep,
+}: {
+  phaseName: string;
+  subPhase: BoardSubPhase;
+  index: number;
+  onAddStep: (phaseName: string, subPhaseName: string) => void;
+  onRemoveStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+  onConfigureStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+  onModifyStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+}) {
+  return (
+    <div className="board-subphase">
+      <div className="board-subphase__header">
+        <span className="board-subphase__number">Sub Phase {index}</span>
+        <span className="codicon codicon-git-branch board-subphase__icon" />
+        <span className="board-subphase__name">{subPhase.name}</span>
+        <span className="board-subphase__count">{subPhase.activities.length}</span>
+        <button
+          className="board-subphase__add-btn"
+          title="Add step"
+          aria-label={`Add step in ${subPhase.name}`}
+          onClick={() => onAddStep(phaseName, subPhase.name)}
+        >
+          <span className="codicon codicon-add" />
+        </button>
+      </div>
+      <div className="board-subphase__cards">
+        {subPhase.activities.length === 0 ? (
+          <div className="board-subphase__empty">No activities</div>
+        ) : (
+          subPhase.activities.map((act) => (
+            <ActivityCard
+              key={act.id}
+              activity={act}
+              onRemove={(activity) => onRemoveStep(phaseName, subPhase.name, activity)}
+              onConfigure={(activity) => onConfigureStep(phaseName, subPhase.name, activity)}
+              onModify={(activity) => onModifyStep(phaseName, subPhase.name, activity)}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase row (collapsible)
+// ---------------------------------------------------------------------------
+
+function PhaseRow({
+  phase,
+  defaultOpen,
+  onAddStep,
+  onRemoveStep,
+  onConfigureStep,
+  onModifyStep,
+  onRemovePhase,
+  onAddPhaseAfter,
+}: {
+  phase: BoardPhase;
+  defaultOpen: boolean;
+  onAddStep: (phaseName: string, subPhaseName: string) => void;
+  onRemoveStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+  onConfigureStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+  onModifyStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
+  onRemovePhase: (phaseName: string) => void;
+  onAddPhaseAfter: (phaseName: string) => void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const toggle = useCallback(() => setOpen((v) => !v), []);
+
+  const allActivities = phase.subPhases.flatMap((s) => s.activities);
+  const totalActivities = allActivities.length;
+
+  // Derive phase status from activity statuses:
+  // - all completed  → completed
+  // - any failed     → failed
+  // - any in_progress or at least one completed → in_progress
+  // - otherwise      → yet_to_start
+  const derivedPhaseStatus = ((): ActivityStatus => {
+    if (totalActivities === 0) {
+      return phase.status;
+    }
+    const statuses = allActivities.map((a) => a.status);
+    if (statuses.every((s) => s === 'completed')) {
+      return 'completed';
+    }
+    if (statuses.some((s) => s === 'failed')) {
+      return 'failed';
+    }
+    if (statuses.some((s) => s === 'in_progress' || s === 'completed')) {
+      return 'in_progress';
+    }
+    return 'yet_to_start';
+  })();
+
+  // Count unique agents across all activities in this phase
+  const uniqueAgentNames = new Set<string>();
+  for (const sub of phase.subPhases) {
+    for (const act of sub.activities) {
+      const name = act.agent?.agentName ?? act.agent?.agentId;
+      if (name) {
+        uniqueAgentNames.add(name);
+      }
+    }
+  }
+  const totalAgents = uniqueAgentNames.size;
+
+  return (
+    <div className={`board-phase${open ? ' board-phase--open' : ''}`}>
+      <div className="board-phase__header-row">
+        <button className="board-phase__header" onClick={toggle} aria-expanded={open}>
+          <span
+            className={`codicon ${open ? 'codicon-chevron-down' : 'codicon-chevron-right'} board-phase__chevron`}
+          />
+          <span className="codicon codicon-layers board-phase__icon" />
+          <span className="board-phase__name">{phase.name}</span>
+          <div className="board-phase__header-right">
+            <span className="board-phase__count">
+              {String(phase.subPhases.length).padStart(2, '0')} Sub-Phases ·{' '}
+              {String(totalActivities).padStart(2, '0')} Activities
+              {totalAgents > 0 && <> · {String(totalAgents).padStart(2, '0')} Agents</>}
+            </span>
+            <StatusChip status={derivedPhaseStatus} />
+          </div>
+        </button>
+        <button
+          className="board-phase__delete-btn"
+          title={`Remove phase "${phase.name}"`}
+          aria-label={`Remove phase ${phase.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemovePhase(phase.name);
+          }}
+        >
+          <span className="codicon codicon-trash" />
+        </button>
+        <button
+          className="board-phase__add-after-btn"
+          title={`Add a new phase after "${phase.name}"`}
+          aria-label={`Add phase after ${phase.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddPhaseAfter(phase.name);
+          }}
+        >
+          <span className="codicon codicon-add" />
+        </button>
+      </div>
+
+      {open && (
+        <div className="board-phase__body">
+          {phase.subPhases.length === 0 ? (
+            <div className="board-phase__empty">No sub-phases</div>
+          ) : (
+            <div className="board-phase__columns">
+              {phase.subPhases.map((sub, i) => (
+                <SubPhaseColumn
+                  key={sub.id}
+                  phaseName={phase.name}
+                  subPhase={sub}
+                  index={i + 1}
+                  onAddStep={onAddStep}
+                  onRemoveStep={onRemoveStep}
+                  onConfigureStep={onConfigureStep}
+                  onModifyStep={onModifyStep}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Root App
+// ---------------------------------------------------------------------------
+
+export function App() {
+  const [board, setBoard] = useState<BoardDocument | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<AddStepDraft | null>(null);
+  const [deleteDraft, setDeleteDraft] = useState<DeleteStepDraft | null>(null);
+  const [modifyDraft, setModifyDraft] = useState<ModifyStepDraft | null>(null);
+  const modifyFileInputRef = useRef<HTMLInputElement>(null);
+  const [modifyAttachmentError, setModifyAttachmentError] = useState<string | null>(null);
+  const [addPhaseDraft, setAddPhaseDraft] = useState<AddPhaseDraft | null>(null);
+  const [deletePhaseDraft, setDeletePhaseDraft] = useState<DeletePhaseDraft | null>(null);
+  const [selectedActivity, setSelectedActivity] = useState<SelectedActivity | null>(null);
+  const [executionBlockedInfo, setExecutionBlockedInfo] = useState<{
+    unmappedSteps: string[];
+    message: string;
+  } | null>(null);
+  // Toggle between kanban board view and embedded journey graph view.
+  const [activeView, setActiveView] = useState<'board' | 'journey'>('board');
+  const ready = useRef(false);
+
+  // switchView is kept for React state sync (active button highlight on board side).
+  // The actual CSS class toggle + construct:journeyShow dispatch is handled by the
+  // plain-JS toggle bar in the HTML so it works independently of React.
+  const switchView = useCallback((view: 'board' | 'journey') => {
+    setActiveView(view);
+  }, []);
+
+  // Keep React activeView state in sync with the plain-JS toggle bar.
+  useEffect(() => {
+    const handler = () => setActiveView('journey');
+    const handlerBack = () => setActiveView('board');
+    window.addEventListener('construct:journeyShow', handler);
+    // Listen for board button click (re-dispatched from the HTML bar if needed)
+    return () => {
+      window.removeEventListener('construct:journeyShow', handler);
+    };
+  }, []);
+
+  const openAddStep = useCallback((phaseName: string, subPhaseName: string) => {
+    setDraft({ phaseName, subPhaseName, stepName: '', stepDescription: '' });
+  }, []);
+
+  const closeAddStep = useCallback(() => setDraft(null), []);
+
+  const submitAddStep = useCallback(() => {
+    if (!draft) {
+      return;
+    }
+    const stepName = draft.stepName.trim();
+    const stepDescription = draft.stepDescription.trim();
+    if (!stepName || !stepDescription) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'addStepRequest',
+      phaseName: draft.phaseName,
+      subPhaseName: draft.subPhaseName,
+      stepName,
+      stepDescription,
+    });
+    closeAddStep();
+  }, [closeAddStep, draft]);
+
+  const removeStep = useCallback(
+    (phaseName: string, subPhaseName: string, activity: BoardActivity) => {
+      setDeleteDraft({ phaseName, subPhaseName, activity });
+    },
+    []
+  );
+
+  const closeDeleteStep = useCallback(() => setDeleteDraft(null), []);
+
+  const openModifyStep = useCallback(
+    (phaseName: string, subPhaseName: string, activity: BoardActivity) => {
+      setModifyDraft({ phaseName, subPhaseName, activity, modificationDescription: '', attachment: null });
+      setModifyAttachmentError(null);
+    },
+    []
+  );
+
+  const closeModifyStep = useCallback(() => {
+    setModifyDraft(null);
+    setModifyAttachmentError(null);
+  }, []);
+
+  const submitModifyStep = useCallback(() => {
+    if (!modifyDraft) {
+      return;
+    }
+    const modificationDescription = modifyDraft.modificationDescription.trim();
+    if (!modificationDescription) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'modifyStepRequest',
+      phaseName: modifyDraft.phaseName,
+      subPhaseName: modifyDraft.subPhaseName,
+      stepId: modifyDraft.activity.id,
+      stepName: modifyDraft.activity.name,
+      modificationDescription,
+      ...(modifyDraft.attachment ? { attachment: modifyDraft.attachment } : {}),
+    });
+    closeModifyStep();
+  }, [modifyDraft, closeModifyStep]);
+
+  const openConfigure = useCallback(
+    (phaseName: string, subPhaseName: string, activity: BoardActivity) => {
+      setSelectedActivity({ activity, phaseName, subPhaseName });
+    },
+    []
+  );
+
+  const closeConfig = useCallback(() => setSelectedActivity(null), []);
+
+  const configNodeData = useMemo<Record<string, unknown>>(() => {
+    if (!selectedActivity) {
+      return {};
+    }
+    const act = selectedActivity.activity;
+    return {
+      stepName: act.name,
+      stepDescription: act.description ?? '',
+      stepType: act.agent?.agentType ?? '',
+      stepNumber: act.stepNumber ?? '',
+      workflowId: board?.workflowId ?? '',
+      planVersion: board?.planVersion,
+      agentMapping: act.agent?.agentId
+        ? {
+            agentId: act.agent.agentId,
+            agentName: act.agent.agentName,
+            agentType: act.agent.agentType,
+          }
+        : undefined,
+      toolMapping: act.toolName ? { toolId: act.toolName, toolName: act.toolName } : undefined,
+      alternateAgents: act.alternateAgents ?? [],
+    };
+  }, [selectedActivity]);
+
+  // Activities that have neither a primary agent nor a tool — block execution.
+  const unmappedActivities = useMemo(() => {
+    if (!board) {
+      return [];
+    }
+    return board.phases
+      .flatMap((p) => p.subPhases)
+      .flatMap((s) => s.activities)
+      .filter((a) => !a.agent?.agentId && !a.toolName);
+  }, [board]);
+
+  const confirmDeleteStep = useCallback(() => {
+    if (!deleteDraft) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'removeStepRequest',
+      phaseName: deleteDraft.phaseName,
+      subPhaseName: deleteDraft.subPhaseName,
+      stepId: deleteDraft.activity.id,
+      stepName: deleteDraft.activity.name,
+    });
+    closeDeleteStep();
+  }, [deleteDraft, closeDeleteStep]);
+
+  const openAddPhase = useCallback((insertAfterPhaseName?: string | null) => {
+    setAddPhaseDraft({ phaseName: '', phaseDescription: '', insertAfterPhaseName });
+  }, []);
+
+  const closeAddPhase = useCallback(() => setAddPhaseDraft(null), []);
+
+  const submitAddPhase = useCallback(() => {
+    if (!addPhaseDraft) {
+      return;
+    }
+    const phaseName = addPhaseDraft.phaseName.trim();
+    const phaseDescription = addPhaseDraft.phaseDescription.trim();
+    if (!phaseName) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'addPhaseRequest',
+      phaseName,
+      phaseDescription,
+      insertAfterPhaseName: addPhaseDraft.insertAfterPhaseName,
+    });
+    closeAddPhase();
+  }, [addPhaseDraft, closeAddPhase]);
+
+  const removePhase = useCallback((phaseName: string) => {
+    setDeletePhaseDraft({ phaseName });
+  }, []);
+
+  const closeDeletePhase = useCallback(() => setDeletePhaseDraft(null), []);
+
+  const confirmDeletePhase = useCallback(() => {
+    if (!deletePhaseDraft) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'removePhaseRequest',
+      phaseName: deletePhaseDraft.phaseName,
+    });
+    closeDeletePhase();
+  }, [deletePhaseDraft, closeDeletePhase]);
+
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const msg = event.data as {
+        type: string;
+        target?: 'board' | 'journey';
+        content?: string;
+        unmappedSteps?: string[];
+        message?: string;
+      };
+      const isBoardTarget = msg.target === 'board' || msg.target === undefined;
+      if (msg.type === 'update' && isBoardTarget && msg.content) {
+        try {
+          const parsed = JSON.parse(msg.content) as BoardDocument;
+          setBoard(parsed);
+          setError(null);
+          // Clear any backend-reported blocked state on board refresh.
+          setExecutionBlockedInfo(null);
+        } catch {
+          setError('Failed to parse board file.');
+        }
+      }
+      if (msg.type === 'executionBlocked' && isBoardTarget) {
+        setExecutionBlockedInfo({
+          unmappedSteps: msg.unmappedSteps ?? [],
+          message: msg.message ?? 'Execution blocked: assign mappings for all steps first.',
+        });
+      }
+      // Journey PhaseNode ➕ button: provider resolves the position and sends this back
+      // so the board modal can collect the phase name/description from the user.
+      if (msg.type === 'openAddPhaseModal' && isBoardTarget) {
+        const after = (msg as { insertAfterPhaseName?: string | null }).insertAfterPhaseName;
+        openAddPhase(after);
+      }
+    };
+    window.addEventListener('message', handler);
+
+    if (!ready.current) {
+      ready.current = true;
+      vscode.postMessage({ type: 'ready' });
+    }
+
+    return () => window.removeEventListener('message', handler);
+  }, [openAddPhase]);
+
+  if (error) {
+    return <div className="board-error">{error}</div>;
+  }
+
+  if (!board) {
+    return (
+      <div className="board-empty">
+        <span className="codicon codicon-loading board-empty__icon" />
+        <span>Loading board…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="board-root">
+      {/* ── Header ── */}
+      <div className="board-header">
+        <div className="board-header__title-row">
+          <span className="codicon codicon-project board-header__icon" />
+          <h1 className="board-header__title">{board.title}</h1>
+
+          {/* Toggle is rendered by the plain-JS bar in the HTML (#construct-toggle-bar) */}
+
+          <button
+            className={`board-execute-btn${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}
+            disabled={unmappedActivities.length > 0}
+            title={
+              unmappedActivities.length > 0
+                ? 'Assign an agent or tool to all steps before execution'
+                : 'Execute workflow'
+            }
+            onClick={() =>
+              vscode.postMessage({
+                type: 'executeRequest',
+                workflowId: board.workflowId,
+                planVersion: board.planVersion,
+              })
+            }
+          >
+            <span className="codicon codicon-run" />
+            Execute
+          </button>
+        </div>
+        {board.description && <p className="board-header__description">{board.description}</p>}
+        <div className="board-header__meta">
+          <span className="board-header__meta-item">
+            <span className="codicon codicon-circuit-board" /> {board.workflowId}
+          </span>
+          <span className="board-header__meta-item">
+            <span className="codicon codicon-calendar" />{' '}
+            {new Date(board.createdAt).toLocaleString()}
+          </span>
+          <span className="board-header__meta-item">
+            <span className="codicon codicon-layers" /> {board.phases.length} phase
+            {board.phases.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+      </div>
+
+      {/* ── Phases ── */}
+      {unmappedActivities.length > 0 && (
+        <div className="board-unmapped-banner">
+          <span className="codicon codicon-warning board-unmapped-banner__icon" />
+          <span className="board-unmapped-banner__text">
+            Assign an agent or tool to all steps before execution.
+          </span>
+          <span className="board-unmapped-banner__steps">
+            Unmapped: {unmappedActivities.map((a) => a.name).join(', ')}
+          </span>
+        </div>
+      )}
+      {executionBlockedInfo && (
+        <div className="board-blocked-banner">
+          <span className="codicon codicon-error board-blocked-banner__icon" />
+          <span className="board-blocked-banner__text">{executionBlockedInfo.message}</span>
+          {executionBlockedInfo.unmappedSteps.length > 0 && (
+            <span className="board-blocked-banner__steps">
+              {executionBlockedInfo.unmappedSteps.join(', ')}
+            </span>
+          )}
+          <button
+            className="board-blocked-banner__dismiss"
+            onClick={() => setExecutionBlockedInfo(null)}
+            aria-label="Dismiss"
+          >
+            <span className="codicon codicon-close" />
+          </button>
+        </div>
+      )}
+      <div className="board-phases">
+        {board.phases.length === 0 ? (
+          <div className="board-empty">No phases in this board.</div>
+        ) : (
+          <>
+            {board.phases.map((phase, i) => (
+              <React.Fragment key={phase.id}>
+                <PhaseRow
+                  phase={phase}
+                  defaultOpen={i === 0}
+                  onAddStep={openAddStep}
+                  onRemoveStep={removeStep}
+                  onConfigureStep={openConfigure}
+                  onModifyStep={openModifyStep}
+                  onRemovePhase={removePhase}
+                  onAddPhaseAfter={openAddPhase}
+                />
+              </React.Fragment>
+            ))}
+            {/* Add Phase at end */}
+            <button
+              className="board-phase__add-footer-btn"
+              onClick={() => openAddPhase(board.phases[board.phases.length - 1]?.name)}
+            >
+              <span className="codicon codicon-add" />
+              Add Phase
+            </button>
+          </>
+        )}
+      </div>
+
+      {selectedActivity && (
+        <div className="board-config-overlay">
+          <ConfigurationPanel
+            nodeId={selectedActivity.activity.id}
+            nodeType="stepNode"
+            nodeData={configNodeData}
+            onClose={closeConfig}
+          />
+        </div>
+      )}
+
+      {deleteDraft && (
+        <div className="board-modal__backdrop" onClick={closeDeleteStep}>
+          <div className="board-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="board-modal__title">Remove Step</div>
+            <div className="board-modal__context">
+              {deleteDraft.phaseName} · {deleteDraft.subPhaseName}
+            </div>
+            <div className="board-modal__label">Step Name</div>
+            <div className="board-modal__delete-stepname">{deleteDraft.activity.name}</div>
+            <div className="board-modal__actions">
+              <button
+                className="board-modal__btn board-modal__btn--secondary"
+                onClick={closeDeleteStep}
+              >
+                No, Keep It
+              </button>
+              <button
+                className="board-modal__btn board-modal__btn--danger"
+                onClick={confirmDeleteStep}
+              >
+                Yes, Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deletePhaseDraft && (
+        <div className="board-modal__backdrop" onClick={closeDeletePhase}>
+          <div className="board-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="board-modal__title">Remove Phase</div>
+            <div className="board-modal__label">Phase Name</div>
+            <div className="board-modal__delete-stepname">{deletePhaseDraft.phaseName}</div>
+            <p className="board-modal__warning">
+              All sub-phases and steps inside this phase will also be removed.
+            </p>
+            <div className="board-modal__actions">
+              <button
+                className="board-modal__btn board-modal__btn--secondary"
+                onClick={closeDeletePhase}
+              >
+                No, Keep It
+              </button>
+              <button
+                className="board-modal__btn board-modal__btn--danger"
+                onClick={confirmDeletePhase}
+              >
+                Yes, Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {addPhaseDraft && (
+        <div className="board-modal__backdrop" onClick={closeAddPhase}>
+          <div className="board-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="board-modal__title">Add Phase</div>
+            <div className="board-modal__context">
+              {addPhaseDraft.insertAfterPhaseName === null
+                ? 'Inserting at the beginning'
+                : addPhaseDraft.insertAfterPhaseName !== undefined
+                  ? `Inserting after "${addPhaseDraft.insertAfterPhaseName}"`
+                  : 'Appending at the end'}
+            </div>
+
+            <label className="board-modal__label" htmlFor="board-phase-name">
+              Phase Name
+            </label>
+            <input
+              id="board-phase-name"
+              className="board-modal__input"
+              value={addPhaseDraft.phaseName}
+              onChange={(e) =>
+                setAddPhaseDraft((prev) => (prev ? { ...prev, phaseName: e.target.value } : prev))
+              }
+              placeholder="e.g. Phase 4: Scale & Optimise"
+              autoFocus
+            />
+
+            <label className="board-modal__label" htmlFor="board-phase-desc">
+              Description
+            </label>
+            <textarea
+              id="board-phase-desc"
+              className="board-modal__textarea"
+              value={addPhaseDraft.phaseDescription}
+              onChange={(e) =>
+                setAddPhaseDraft((prev) =>
+                  prev ? { ...prev, phaseDescription: e.target.value } : prev
+                )
+              }
+              rows={4}
+              placeholder="Describe the goal of this phase"
+            />
+
+            <div className="board-modal__actions">
+              <button
+                className="board-modal__btn board-modal__btn--secondary"
+                onClick={closeAddPhase}
+              >
+                Cancel
+              </button>
+              <button
+                className="board-modal__btn board-modal__btn--primary"
+                onClick={submitAddPhase}
+                disabled={!addPhaseDraft.phaseName.trim()}
+              >
+                Add Phase
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modifyDraft && (
+        <div className="board-modal__backdrop" onClick={closeModifyStep}>
+          <div className="board-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="board-modal__title">Modify Step</div>
+            <div className="board-modal__context">
+              {modifyDraft.phaseName} · {modifyDraft.subPhaseName} · <strong>{modifyDraft.activity.name}</strong>
+            </div>
+
+            <label className="board-modal__label" htmlFor="board-modify-desc">
+              Describe your modification
+            </label>
+            <textarea
+              id="board-modify-desc"
+              className="board-modal__textarea"
+              value={modifyDraft.modificationDescription}
+              onChange={(e) =>
+                setModifyDraft((prev) =>
+                  prev ? { ...prev, modificationDescription: e.target.value } : prev
+                )
+              }
+              rows={5}
+              placeholder="e.g. Also validate null values and log errors to the audit trail"
+              autoFocus
+            />
+
+            {/* Hidden file input */}
+            <input
+              ref={modifyFileInputRef}
+              type="file"
+              accept=".txt,.md,.markdown"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) { return; }
+                const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+                if (!['txt', 'md', 'markdown'].includes(ext)) {
+                  setModifyAttachmentError('Only .txt and .md files are supported.');
+                  e.target.value = '';
+                  return;
+                }
+                setModifyAttachmentError(null);
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  const content = ev.target?.result as string;
+                  setModifyDraft((prev) =>
+                    prev
+                      ? { ...prev, attachment: { filename: file.name, contentType: file.type || 'text/plain', content } }
+                      : prev
+                  );
+                };
+                reader.readAsText(file, 'utf-8');
+                e.target.value = '';
+              }}
+            />
+
+            {modifyAttachmentError && (
+              <div className="board-modal__attach-error">{modifyAttachmentError}</div>
+            )}
+
+            {modifyDraft.attachment ? (
+              <div className="board-modal__attachment-pill">
+                <span className="codicon codicon-file board-modal__attachment-icon" />
+                <span className="board-modal__attachment-name">{modifyDraft.attachment.filename}</span>
+                <button
+                  className="board-modal__attachment-remove"
+                  onClick={() => setModifyDraft((prev) => prev ? { ...prev, attachment: null } : prev)}
+                  title="Remove attachment"
+                  aria-label="Remove attachment"
+                >
+                  <span className="codicon codicon-close" />
+                </button>
+              </div>
+            ) : (
+              <div className="board-modal__attach-row">
+                <button
+                  className="board-modal__attach-btn"
+                  onClick={() => modifyFileInputRef.current?.click()}
+                  title="Attach a text file"
+                  aria-label="Attach a text file"
+                >
+                  <span className="codicon codicon-add" />
+                  Attach file
+                </button>
+              </div>
+            )}
+
+            <div className="board-modal__actions">
+              <button
+                className="board-modal__btn board-modal__btn--secondary"
+                onClick={closeModifyStep}
+              >
+                Cancel
+              </button>
+              <button
+                className="board-modal__btn board-modal__btn--primary"
+                onClick={submitModifyStep}
+                disabled={!modifyDraft.modificationDescription.trim()}
+              >
+                Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {draft && (
+        <div className="board-modal__backdrop" onClick={closeAddStep}>
+          <div className="board-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="board-modal__title">Add Step</div>
+            <div className="board-modal__context">
+              {draft.phaseName} · {draft.subPhaseName}
+            </div>
+
+            <label className="board-modal__label" htmlFor="board-step-name">
+              Step Name
+            </label>
+            <input
+              id="board-step-name"
+              className="board-modal__input"
+              value={draft.stepName}
+              onChange={(e) =>
+                setDraft((prev) => (prev ? { ...prev, stepName: e.target.value } : prev))
+              }
+              placeholder="e.g. Excel Data Integration"
+            />
+
+            <label className="board-modal__label" htmlFor="board-step-desc">
+              Description
+            </label>
+            <textarea
+              id="board-step-desc"
+              className="board-modal__textarea"
+              value={draft.stepDescription}
+              onChange={(e) =>
+                setDraft((prev) => (prev ? { ...prev, stepDescription: e.target.value } : prev))
+              }
+              rows={5}
+              placeholder="Describe what this step should do"
+            />
+
+            <div className="board-modal__actions">
+              <button
+                className="board-modal__btn board-modal__btn--secondary"
+                onClick={closeAddStep}
+              >
+                Cancel
+              </button>
+              <button
+                className="board-modal__btn board-modal__btn--primary"
+                onClick={submitAddStep}
+                disabled={!draft.stepName.trim() || !draft.stepDescription.trim()}
+              >
+                Add Step
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

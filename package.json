@@ -1,0 +1,221 @@
+{
+  "name": "construct",
+  "displayName": "Construct",
+  "description": "AI orchestration frontend for VSCode",
+  "version": "0.1.26",
+  "publisher": "accenture",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "icon": "resources/icon.png",
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onUri",
+    "onWebviewPanel:construct.home",
+    "onView:construct.extensions",
+    "onView:construct.chat",
+    "onView:construct.tree"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "construct",
+          "title": "Chat",
+          "icon": "resources/construct.svg"
+        },
+        {
+          "id": "constructExtensions",
+          "title": "Extensions",
+          "icon": "resources/extensions.svg"
+        }
+      ]
+    },
+    "views": {
+      "construct": [
+        {
+          "id": "construct.tree",
+          "name": "Files",
+          "type": "tree",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "construct.chat",
+          "name": "Chat",
+          "type": "webview"
+        }
+      ],
+      "constructExtensions": [
+        {
+          "id": "construct.extensions",
+          "name": "Extensions",
+          "type": "webview"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "construct.journey",
+        "displayName": "Journey",
+        "selector": [
+          {
+            "filenamePattern": "*.journey"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "construct.board",
+        "displayName": "Board",
+        "selector": [
+          {
+            "filenamePattern": "*.board"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "construct.createProject",
+        "title": "Construct: Create Project"
+      },
+      {
+        "command": "construct.home.open",
+        "title": "Construct: Open Home"
+      },
+      {
+        "command": "construct.setApiKey",
+        "title": "Construct: Set Hub Key"
+      },
+      {
+        "command": "construct.extensions.open",
+        "title": "Construct: Open Extensions"
+      },
+      {
+        "command": "construct.chat.open",
+        "title": "Construct: Open Chat"
+      },
+      {
+        "command": "construct.chat.newChat",
+        "title": "New Chat",
+        "icon": "$(add)"
+      },
+      {
+        "command": "construct.chat.switchSession",
+        "title": "Switch Chat Session",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "construct.setFeatureFlags",
+        "title": "Construct: Set Feature Flags"
+      },
+      {
+        "command": "construct.signIn",
+        "title": "Construct: Sign In"
+      },
+      {
+        "command": "construct.signOut",
+        "title": "Construct: Sign Out"
+      },
+      {
+        "command": "construct.resetClientBinding",
+        "title": "Construct: Reset Client Binding"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "construct.chat.newChat",
+          "when": "view == construct.chat",
+          "group": "navigation"
+        },
+        {
+          "command": "construct.chat.switchSession",
+          "when": "view == construct.chat && construct.chat.hasMultipleSessions",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Construct",
+      "properties": {
+        "construct.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Deprecated: Use 'Construct: Set Hub Key' command. Stored in secret storage."
+        },
+        "construct.recommendedChatOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "When enabled, Construct recommends disabling other AI chat features (chat.disableAIFeatures) for a focused experience."
+        },
+        "construct.authMode": {
+          "type": "string",
+          "enum": [
+            "keycloak",
+            "apiKey"
+          ],
+          "default": "keycloak",
+          "description": "Authentication mode. Use 'keycloak' for Keycloak SSO (default) or 'apiKey' for a static API key (local dev)."
+        },
+        "construct.askMode.useMock": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use scripted mock responses for Ask Mode during frontend development. Defaults to false so Ask Mode uses the Integration Hub backend."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "npm run check-types && node esbuild.js",
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "vscode:prepublish": "npm run package",
+    "package": "npm run check-types && node esbuild.js --production",
+    "compile-tests": "node -e \"require('fs').rmSync('out',{recursive:true,force:true});\" && tsc -p . --outDir out",
+    "pretest": "npm run compile-tests",
+    "test": "vscode-test",
+    "lint": "eslint src",
+    "create-extension": "vsce package --no-dependencies --allow-missing-repository",
+    "package:vsix": "pnpm run create-extension"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@dagrejs/dagre": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "@vscode/codicons": "^0.0.44",
+    "@xyflow/react": "^12.10.1",
+    "fuse.js": "^7.1.0",
+    "marked": "^17.0.3",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/dagre": "^0.7.54",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/vscode": "^1.100.0",
+    "@typescript-eslint/eslint-plugin": "^8.25.0",
+    "@typescript-eslint/parser": "^8.25.0",
+    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.7.1",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.21.0",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.7.0"
+  }
+}

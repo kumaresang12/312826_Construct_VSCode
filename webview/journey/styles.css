@@ -1,0 +1,1145 @@
+html,
+body,
+#root,
+#journey-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground);
+}
+
+/* When standalone, body/html need full viewport height */
+body:not(.view-board):not(.view-journey) {
+  height: 100vh;
+}
+
+.journey-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-construct-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.journey-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* React Flow overrides for VSCode theming */
+.react-flow {
+  --xy-background-color: var(--vscode-editor-background);
+  --xy-node-background-color: var(--vscode-editorWidget-background);
+  --xy-node-border-color: var(--vscode-editorWidget-border);
+  --xy-edge-stroke: var(--vscode-descriptionForeground);
+  --xy-controls-button-background-color: var(--vscode-button-secondaryBackground);
+  --xy-controls-button-color: var(--vscode-button-secondaryForeground);
+  --xy-controls-button-border-color: var(--vscode-editorWidget-border);
+
+  /* Journey-specific palette matching the design */
+  --journey-phase-border: #4db6ac;
+  --journey-phase-icon: #4db6ac;
+  --journey-step-border: #e6a817;
+  --journey-step-icon: #e6a817;
+  --journey-agent-border: #9575cd;
+  --journey-tool-border: #4fc3f7;
+  --journey-status-pending: #9e9e9e;
+  --journey-status-ready: #42a5f5;
+  --journey-status-progress: #ffa726;
+  --journey-status-completed: #66bb6a;
+  --journey-status-error: #e57373;
+  --journey-status-approved: #26a69a;
+  --journey-status-review: #5c6bc0;
+}
+
+/* Handles — small diamonds at connection points */
+.react-flow__handle {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--vscode-editorWidget-border);
+  border: 1px solid var(--vscode-editorWidget-border);
+}
+
+.react-flow__handle-left {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.react-flow__handle-right {
+  transform: translate(50%, -50%) rotate(45deg);
+}
+
+.react-flow__handle-top {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.react-flow__handle-bottom {
+  transform: translate(-50%, 50%) rotate(45deg);
+}
+
+.react-flow__edge-path {
+  stroke: var(--vscode-descriptionForeground);
+  stroke-width: 1.5;
+}
+
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke: var(--vscode-focusBorder);
+}
+
+.react-flow__edge-text {
+  font-size: 11px;
+  fill: var(--vscode-editor-foreground);
+}
+
+.react-flow__edge-textbg {
+  fill: var(--vscode-editor-background);
+  stroke: var(--vscode-editorWidget-border);
+  stroke-width: 0.5;
+  rx: 4;
+  ry: 4;
+}
+
+/* Vertical (top/bottom) handles — invisible routing points */
+.journey-handle-vertical {
+  opacity: 0;
+}
+
+/* ============================================
+   PHASE NODE — accent border, top-level stage
+   ============================================ */
+.journey-phase-node {
+  background:
+    linear-gradient(135deg, rgba(77, 182, 172, 0.08) 0%, transparent 60%),
+    var(--vscode-editorWidget-background);
+  border: 2px solid var(--journey-phase-border);
+  border-radius: 6px;
+  padding: 10px 16px;
+  width: 196px;
+  /* height: 100% lets the node fill the dynamic height set by the 3-level layout
+     (the ReactFlow wrapper receives style.height; min-height keeps the 2-level
+     compact look when no explicit height is applied). */
+  min-height: 56px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-editor-foreground);
+  position: relative;
+}
+
+.journey-phase-node__content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.journey-phase-node__icon {
+  font-size: 18px;
+  color: var(--journey-phase-icon);
+  flex-shrink: 0;
+}
+
+.journey-phase-node__label {
+  font-weight: 600;
+  font-size: 0.85em;
+  line-height: 1.25;
+}
+
+.journey-phase-node__meta {
+  margin-top: 6px;
+  font-size: 0.7em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Sub-phase nodes use a quieter style so phase boundaries are immediately visible. */
+.journey-phase-node--subphase {
+  background:
+    linear-gradient(135deg, rgba(158, 158, 158, 0.08) 0%, transparent 60%),
+    var(--vscode-editorWidget-background);
+  border: 1.5px dashed var(--vscode-descriptionForeground);
+  border-radius: 5px;
+  width: 188px;
+  padding: 8px 12px;
+}
+
+.journey-phase-node--subphase .journey-phase-node__icon {
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+}
+
+.journey-phase-node--subphase .journey-phase-node__label {
+  font-weight: 500;
+  font-size: 0.78em;
+}
+
+.journey-phase-node__add-btn,
+.journey-phase-node__remove-btn {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+  z-index: 10;
+}
+
+.journey-phase-node__add-btn {
+  top: -6px;
+  right: -6px;
+}
+
+.journey-phase-node__remove-btn {
+  top: -6px;
+  left: -6px;
+}
+
+.journey-phase-node:hover .journey-phase-node__add-btn,
+.journey-phase-node:hover .journey-phase-node__remove-btn {
+  opacity: 1;
+}
+
+.journey-phase-node__add-btn:hover {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+
+.journey-phase-node__remove-btn:hover {
+  border-color: var(--vscode-errorForeground);
+  color: var(--vscode-errorForeground);
+}
+
+/* ============================================
+   STEP NODE — warning-accent border, activity
+   ============================================ */
+.journey-step-node {
+  background:
+    linear-gradient(135deg, rgba(230, 168, 23, 0.08) 0%, transparent 60%),
+    var(--vscode-editorWidget-background);
+  border: 1.5px solid var(--journey-step-border);
+  border-radius: 5px;
+  padding: 8px 12px;
+  width: 176px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-editor-foreground);
+  position: relative;
+}
+
+.journey-step-node__content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.journey-step-node__icon {
+  font-size: 14px;
+  color: var(--journey-step-icon);
+  flex-shrink: 0;
+}
+
+.journey-step-node__label {
+  font-weight: 600;
+  font-size: 0.8em;
+  line-height: 1.25;
+}
+
+.journey-step-node__add-btn,
+.journey-step-node__remove-btn {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+  z-index: 10;
+}
+
+.journey-step-node__add-btn {
+  top: -6px;
+  right: -6px;
+}
+
+.journey-step-node__remove-btn {
+  top: -6px;
+  left: -6px;
+}
+
+.journey-step-node:hover .journey-step-node__add-btn,
+.journey-step-node:hover .journey-step-node__remove-btn {
+  opacity: 1;
+}
+
+.journey-step-node__add-btn:hover {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+
+.journey-step-node__remove-btn:hover {
+  border-color: var(--vscode-errorForeground);
+  color: var(--vscode-errorForeground);
+}
+
+/* ============================================
+   CIRCULAR NODE (agent-logical)
+   ============================================ */
+.journey-circle-node {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-editor-foreground);
+  position: relative;
+}
+
+.journey-circle-node__circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(149, 117, 205, 0.12) 0%, transparent 70%),
+    var(--vscode-editorWidget-background);
+  border: 1px solid var(--journey-agent-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  position: relative;
+}
+
+/* Tool node — distinct light-blue colour to differentiate from agent (purple). */
+.journey-circle-node--tool .journey-circle-node__circle {
+  background:
+    radial-gradient(circle at 30% 30%, rgba(79, 195, 247, 0.12) 0%, transparent 70%),
+    var(--vscode-editorWidget-background);
+  border-color: var(--journey-tool-border);
+}
+
+.journey-circle-node--tool .journey-circle-node__circle .codicon {
+  color: var(--journey-tool-border);
+}
+
+.journey-circle-node__label {
+  font-weight: 600;
+  font-size: 0.78em;
+  text-align: left;
+  max-width: 160px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.journey-circle-node__subtitle {
+  font-size: 0.66em;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+  max-width: 160px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.journey-circle-node__add-btn {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s;
+  z-index: 10;
+}
+
+.journey-circle-node:hover .journey-circle-node__add-btn {
+  opacity: 1;
+}
+
+.journey-circle-node__add-btn:hover {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+
+.journey-circle-node__remove-btn {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+  z-index: 10;
+}
+
+.journey-circle-node:hover .journey-circle-node__remove-btn {
+  opacity: 1;
+}
+
+.journey-circle-node__remove-btn:hover {
+  border-color: var(--vscode-errorForeground);
+  color: var(--vscode-errorForeground);
+}
+
+/* ============================================
+   JOIN DIAMOND — synthetic fork/join point
+   Uses pseudo-element for diamond shape so
+   handles stay in un-rotated coordinate space.
+   ============================================ */
+.journey-join-diamond {
+  width: 16px;
+  height: 16px;
+  position: relative;
+}
+
+.journey-join-diamond::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--vscode-descriptionForeground);
+  transform: rotate(45deg);
+  transform-origin: center;
+  border-radius: 2px;
+}
+
+.journey-join-diamond .react-flow__handle {
+  background: transparent;
+  border-color: transparent;
+  width: 6px;
+  height: 6px;
+}
+
+/* ============================================
+   STATUS BADGE — positioned to the right of
+   the parent node, vertically centered.
+   ============================================ */
+.journey-status-badge {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--vscode-editorWidget-background);
+  border: 1.5px solid var(--vscode-editorWidget-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  z-index: 5;
+}
+
+.journey-phase-node .journey-status-badge,
+.journey-step-node .journey-status-badge {
+  top: 50%;
+  right: -14px;
+  transform: translateY(-50%);
+}
+
+.journey-circle-node__circle .journey-status-badge {
+  top: 50%;
+  right: -14px;
+  bottom: auto;
+  left: auto;
+  transform: translateY(-50%);
+}
+
+.status-badge--approved {
+  color: var(--journey-status-approved);
+  border-color: var(--journey-status-approved);
+}
+
+.status-badge--pending {
+  color: var(--journey-status-pending);
+  border-color: var(--journey-status-pending);
+}
+
+.status-badge--ready {
+  color: var(--journey-status-ready);
+  border-color: var(--journey-status-ready);
+}
+
+.status-badge--progress {
+  color: var(--journey-status-progress);
+  border-color: var(--journey-status-progress);
+}
+
+.status-badge--completed {
+  color: var(--journey-status-completed);
+  border-color: var(--journey-status-completed);
+}
+
+.status-badge--error {
+  color: var(--journey-status-error);
+  border-color: var(--journey-status-error);
+}
+
+.status-badge--review {
+  color: var(--journey-status-review);
+  border-color: var(--journey-status-review);
+}
+
+/* ============================================
+   CONFIGURATION PANEL — bottom split panel
+   ============================================ */
+.configuration-panel {
+  height: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--vscode-sideBar-background);
+  border-top: 1px solid var(--vscode-panel-border);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  animation: configSlideUp 0.15s ease-out;
+}
+
+@keyframes configSlideUp {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.configuration-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+}
+
+.configuration-panel__header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.configuration-panel__icon {
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+.configuration-panel__titles {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.configuration-panel__title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.configuration-panel__subtitle {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.configuration-panel__header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.configuration-panel__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Sidebar navigation */
+.configuration-panel__sidebar {
+  width: 140px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--vscode-panel-border);
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.config-sidebar-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+  transition: background 0.1s;
+}
+
+.config-sidebar-tab:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.config-sidebar-tab--active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+  font-weight: 600;
+}
+
+.config-sidebar-tab__icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.config-sidebar-tab__label {
+  flex: 1;
+}
+
+.config-sidebar-tab__arrow {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+/* Content area */
+.configuration-panel__content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+
+.config-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Form fields */
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.config-field__label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.config-field__input {
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  outline: none;
+}
+
+.config-field__input:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+.config-field__textarea {
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  outline: none;
+  resize: vertical;
+  min-height: 40px;
+}
+
+.config-field__textarea:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+.config-field__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* Buttons */
+.config-btn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.config-btn--primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-weight: 600;
+}
+
+.config-btn--primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.config-btn--secondary {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: 1px solid var(--vscode-panel-border);
+}
+
+.config-btn--secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.config-btn--danger {
+  background: transparent;
+  color: var(--vscode-errorForeground);
+  border: 1px solid var(--vscode-errorForeground);
+}
+
+.config-btn--danger:hover {
+  background: var(--vscode-inputValidation-errorBackground);
+}
+
+.config-btn--ghost {
+  background: transparent;
+  color: var(--vscode-foreground);
+  opacity: 0.7;
+  padding: 4px 6px;
+}
+
+.config-btn--ghost:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* Sub-tabs (agent profile/model) */
+.config-subtabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  margin-bottom: 8px;
+}
+
+.config-subtab {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition:
+    color 0.1s,
+    border-color 0.1s;
+}
+
+.config-subtab:hover {
+  color: var(--vscode-foreground);
+}
+
+.config-subtab--active {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--vscode-focusBorder);
+  font-weight: 600;
+}
+
+/* ============================================
+   AGENT TAB
+   ============================================ */
+.agent-card {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+  padding: 12px;
+  background: var(--vscode-editor-background);
+}
+
+.agent-card--mapped {
+  border-color: var(--vscode-textLink-foreground);
+}
+
+.agent-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.agent-card__icon {
+  font-size: 20px;
+  color: var(--vscode-textLink-foreground);
+}
+
+.agent-card__info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agent-card__name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.agent-card__badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+.agent-card__rating {
+  font-size: 11px;
+  color: var(--vscode-notificationsWarningIcon-foreground);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.agent-card__meta {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.agent-card__provider {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 10px;
+}
+
+.agent-card__cost {
+  font-weight: 600;
+}
+
+.agent-card__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.agent-empty,
+.users-empty,
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  gap: 8px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.agent-empty__icon,
+.users-empty__icon,
+.history-empty__icon {
+  font-size: 28px;
+  opacity: 0.4;
+}
+
+.agent-empty__text,
+.users-empty__text,
+.history-empty__text {
+  font-size: 12px;
+  opacity: 0.6;
+  margin: 0;
+}
+
+/* Agent section labels (Primary Match / Other Matching Agents) */
+.agent-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 6px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agent-section-label--secondary {
+  margin-top: 14px;
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.8;
+}
+
+.agent-section-label__count {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-weight: 600;
+}
+
+/* Alternate agent card */
+.agent-card--alternate {
+  border-color: var(--vscode-panel-border);
+  opacity: 0.9;
+}
+
+.agent-card__icon--secondary {
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.7;
+}
+
+.agent-card__score {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-weight: 600;
+}
+
+.agent-card__justification {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.4;
+  margin-bottom: 6px;
+  font-style: italic;
+}
+
+.agent-card__skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.agent-card__skill-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+.agent-card__skill-tag--more {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.agent-card__use-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Agent detail */
+.agent-detail__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.agent-detail__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agent-detail__meta {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 11px;
+}
+
+.agent-profile__about {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vscode-foreground);
+  opacity: 0.85;
+  margin: 0;
+}
+
+/* ============================================
+   USERS TAB
+   ============================================ */
+.users-add {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.users-add .config-field {
+  flex: 1;
+}
+
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  transition: background 0.1s;
+}
+
+.user-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.user-role {
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.user-remove {
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.user-row:hover .user-remove {
+  opacity: 1;
+}
+
+/* ============================================
+   HISTORY TAB
+   ============================================ */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-row {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  font-size: 12px;
+}
+
+.history-row:last-child {
+  border-bottom: none;
+}
+
+.history-timestamp {
+  color: var(--vscode-descriptionForeground);
+  flex-shrink: 0;
+  font-size: 11px;
+  min-width: 140px;
+}
+
+.history-event {
+  color: var(--vscode-foreground);
+  opacity: 0.85;
+}

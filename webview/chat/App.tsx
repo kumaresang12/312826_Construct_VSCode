@@ -1,0 +1,4716 @@
+/**
+ * Chat webview UI application.
+ * Renders streamed assistant output, tool activity, elicitation forms, and prompt composer.
+ *
+ * @module webview/chat/App
+ */
+
+import { marked } from 'marked';
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { vscode } from '../shared/vscode';
+
+// ── Error Boundary ─────────────────────────────────────────────────────────────
+// Catches render errors in the message list so a single bad entry can't blank
+// the entire chat panel.
+class MessageListErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { hasError: true, message };
+  }
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: '16px', opacity: 0.7, fontSize: 12 }}>
+          <span className="codicon codicon-warning" style={{ marginRight: 6 }} />
+          Chat render error — scroll up to see previous messages.
+          <div style={{ marginTop: 4, opacity: 0.5, fontFamily: 'monospace' }}>
+            {this.state.message}
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+// ──────────────────────────────────────────────────────────────────────────────
+import type {
+  ChatEntry,
+  ChatEntryWithoutId,
+  ElicitationFieldValue,
+  ElicitationSchema,
+  FieldSchema,
+  IncomingMessage,
+  JourneyActionBase,
+  JourneyActionCardProps,
+  JourneyActionMsg,
+  PersistedState,
+  SelectOption,
+  SessionTab,
+  ToolEntry,
+} from './types';
+import { isRecord, summarizeToolInput } from './utils';
+
+type ResumeTurnMessage = Extract<IncomingMessage, { type: 'resumeTurn' }>;
+
+/** Maximum height (px) for the prompt textarea before scrolling. */
+const MAX_TEXTAREA_HEIGHT = 200;
+
+/**
+ * How long the user must be inactive before the session-expiry warning modal appears.
+ * Set to match your Keycloak realm's SSO Session Idle minus 5 minutes (default assumes 30 min).
+ * Temporarily lower this (e.g. 15_000) to test without waiting.
+ */
+const IDLE_WARNING_MS = 25 * 60 * 1000;
+
+/** Seconds shown in the countdown before auto sign-out when the user ignores the modal. */
+const IDLE_COUNTDOWN_SECONDS = 60;
+
+// --- Markdown setup ---
+
+marked.setOptions({ breaks: true, gfm: true });
+
+/** Converts markdown into HTML for rendering in assistant message bubbles. */
+function renderMarkdown(source: string): string {
+  return marked.parse(source) as string;
+}
+
+/**
+ * Improves readability for journey-plan prose streamed by backend by:
+ * - preserving markdown list markers so wrapped text stays properly aligned
+ * - moving step description text to a continuation line under the same list item
+ */
+function prettifyJourneyPlanText(source: string): string {
+  if (!/Phase\s+\d+:/i.test(source) || !/-\s*Step\s+/i.test(source)) {
+    return source;
+  }
+
+  const lines = source.split('\n');
+  const out: string[] = [];
+  let activeStepDescIndex: number | null = null;
+
+  const isStepBoundaryLine = (line: string): boolean => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      return true;
+    }
+    if (/^[-*+]\s+/.test(trimmed)) {
+      return true;
+    }
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      return true;
+    }
+    if (/^(Phase|SubPhase)\s+\d+/i.test(trimmed)) {
+      return true;
+    }
+    if (/^#+\s+/.test(trimmed)) {
+      return true;
+    }
+    return false;
+  };
+
+  for (const line of lines) {
+    if (activeStepDescIndex !== null && !isStepBoundaryLine(line)) {
+      const continuation = line.trim();
+      if (continuation) {
+        out[activeStepDescIndex] = `${out[activeStepDescIndex]} ${continuation}`;
+      }
+      continue;
+    }
+    activeStepDescIndex = null;
+
+    // Match bolded step line: - **Step N: Title** — Description
+    const boldWithDesc = line.match(/^([ \t]*)-\s*\*\*(Step\s*[^:]*:\s*.+?)\*\*\s*—\s*(.+)$/i);
+    if (boldWithDesc) {
+      // Normalize list depth so malformed upstream spacing does not create nested lists.
+      const indent = '';
+      const stepTitle = boldWithDesc[2]?.trim() ?? '';
+      const stepDescription = boldWithDesc[3]?.trim() ?? '';
+      out.push(`${indent}- **${stepTitle}**`);
+      if (stepDescription) {
+        out.push(`${indent}  ${stepDescription}`);
+        activeStepDescIndex = out.length - 1;
+      }
+      continue;
+    }
+
+    // Match plain step line: - Step N: Title — Description
+    const plainWithDesc = line.match(/^([ \t]*)-\s*(Step\s*[^:]*:\s*.+?)\s*—\s*(.+)$/i);
+    if (plainWithDesc) {
+      const indent = '';
+      const stepTitle = plainWithDesc[2]?.trim() ?? '';
+      const stepDescription = plainWithDesc[3]?.trim() ?? '';
+      out.push(`${indent}- ${stepTitle}`);
+      if (stepDescription) {
+        out.push(`${indent}  ${stepDescription}`);
+        activeStepDescIndex = out.length - 1;
+      }
+      continue;
+    }
+
+    // Match step-only lines (bold/plain) so at least bullet marker is normalized.
+    const boldStepOnly = line.match(/^([ \t]*)-\s*\*\*(Step\s*[^:]*:\s*.+?)\*\*$/i);
+    if (boldStepOnly) {
+      const indent = '';
+      const stepTitle = boldStepOnly[2]?.trim() ?? '';
+      out.push(`${indent}- **${stepTitle}**`);
+      continue;
+    }
+
+    const plainStepOnly = line.match(/^([ \t]*)-\s*(Step\s*[^:]*:\s*.+)$/i);
+    if (plainStepOnly) {
+      const indent = '';
+      const stepTitle = plainStepOnly[2]?.trim() ?? '';
+      out.push(`${indent}- ${stepTitle}`);
+      continue;
+    }
+
+    out.push(line);
+  }
+
+  return out.join('\n');
+}
+
+interface TrustedTypesPolicy {
+  createHTML: (s: string) => TrustedHTML;
+}
+
+interface TrustedTypesHost {
+  trustedTypes?: {
+    createPolicy: (
+      name: string,
+      config: { createHTML: (s: string) => string }
+    ) => TrustedTypesPolicy;
+  };
+}
+
+let markdownPolicy: TrustedTypesPolicy | null = null;
+
+/**
+ * Wraps raw HTML in a Trusted Types policy when the browser enforces it
+ * (e.g. Cursor webview CSP). Falls back to plain string in environments
+ * without Trusted Types support.
+ */
+function asTrustedHtml(html: string): string | TrustedHTML {
+  if (typeof window === 'undefined') {
+    return html;
+  }
+  const tt = (window as unknown as TrustedTypesHost).trustedTypes;
+  if (!tt) {
+    return html;
+  }
+  if (!markdownPolicy) {
+    try {
+      markdownPolicy = tt.createPolicy('construct-markdown', {
+        createHTML: (s) => s,
+      });
+    } catch {
+      return html;
+    }
+  }
+  return markdownPolicy.createHTML(html);
+}
+
+// --- Components ---
+
+/** Renders a user-authored message bubble with role label. */
+function UserMessage({
+  content,
+  attachmentFilename,
+}: {
+  content: string;
+  attachmentFilename?: string;
+}) {
+  return (
+    <div style={styles.userBubble}>
+      <div style={styles.roleLabel}>You</div>
+      <div style={styles.userBubbleInner}>
+        {attachmentFilename && (
+          <div style={styles.userAttachmentBadge}>
+            <span
+              className="codicon codicon-file"
+              style={{ fontSize: 10, marginRight: 4, flexShrink: 0 }}
+            />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {attachmentFilename}
+            </span>
+          </div>
+        )}
+        <div style={styles.userContent}>{content}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Renders an assistant response bubble with markdown-rendered content. */
+function AssistantMessage({ content }: { content: string }) {
+  const formattedContent = prettifyJourneyPlanText(content);
+  return (
+    <div style={styles.assistantBubble}>
+      <div style={styles.roleLabel}>Assistant</div>
+      <div
+        className="markdown-body"
+        style={styles.markdown}
+        dangerouslySetInnerHTML={{ __html: asTrustedHtml(renderMarkdown(formattedContent)) }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Formats a millisecond duration with precision:
+ * under 1s → "XXXms", under 10s → "1.23s", 10s+ → "12s".
+ */
+function formatDuration(ms: number): string {
+  if (ms < 1000) {
+    return `${Math.round(ms)}ms`;
+  }
+  const s = ms / 1000;
+  return s < 10 ? `${s.toFixed(2)}s` : `${Math.round(s)}s`;
+}
+
+/** Strips MCP server prefix and converts snake_case tool names to Title Case. */
+function formatToolName(name: string): string {
+  const raw = name.startsWith('mcp__') ? name.split('__').slice(2).join('__') : name;
+  return raw
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+/**
+ * Patches the oldest tool entry matching the given name and status.
+ * FIFO ordering ensures correct matching when the same tool runs in parallel.
+ *
+ * @returns A new entries array with the patch applied, or the original if no match.
+ */
+function patchOldestToolEntry(
+  entries: ChatEntry[],
+  toolName: string,
+  fromStatus: ToolEntry['status'],
+  patch: Partial<ToolEntry>
+): ChatEntry[] {
+  const idx = entries.findIndex(
+    (entry) => entry.type === 'tool' && entry.name === toolName && entry.status === fromStatus
+  );
+  if (idx === -1) {
+    return entries;
+  }
+
+  const updated = [...entries];
+  const current = updated[idx];
+  if (current.type !== 'tool') {
+    return entries;
+  }
+
+  updated[idx] = {
+    ...current,
+    ...patch,
+  };
+  return updated;
+}
+
+function applyResumedTurnEntries(
+  entries: ChatEntry[],
+  snapshot: ResumeTurnMessage['snapshot'],
+  nextEntryId: () => string
+) {
+  const lastUserIdx = entries.reduceRight((found, entry, idx) => {
+    if (found !== -1) {
+      return found;
+    }
+    return entry.type === 'user' ? idx : -1;
+  }, -1);
+
+  const retained = lastUserIdx === -1 ? entries : entries.slice(0, lastUserIdx + 1);
+  const resumed: ChatEntryWithoutId[] = [];
+
+  if (snapshot.thinkingText.trim().length > 0) {
+    resumed.push({
+      type: 'thinking',
+      content: snapshot.thinkingText,
+      status: 'streaming',
+      startedAt: snapshot.startedAt,
+    });
+  }
+
+  for (const tool of snapshot.tools) {
+    resumed.push({
+      type: 'tool',
+      name: tool.name,
+      status: tool.status,
+      ...(tool.input ? { input: tool.input } : {}),
+      ...(tool.result !== undefined ? { result: tool.result } : {}),
+      ...(tool.progress !== undefined ? { progress: tool.progress } : {}),
+      ...(tool.total !== undefined ? { total: tool.total } : {}),
+      ...(tool.startedAt !== undefined ? { startedAt: tool.startedAt } : {}),
+      ...(tool.endedAt !== undefined ? { endedAt: tool.endedAt } : {}),
+    });
+  }
+
+  if (snapshot.assistantText.length > 0) {
+    resumed.push({
+      type: 'assistant',
+      content: snapshot.assistantText,
+    });
+  }
+
+  return [...retained, ...resumed.map((entry) => ({ ...entry, id: nextEntryId() }))];
+}
+
+/**
+ * Strips ALL top-level JSON blocks (both `{...}` and `[...]`) from a text
+ * string, keeping only the surrounding prose.
+ * Handles nested structures and quoted strings with escape sequences.
+ * Used to remove steps-plan arrays, form JSON, and any other raw JSON that the
+ * backend embeds in the text stream alongside a dedicated SSE event.
+ */
+function stripJsonBlocks(text: string): string {
+  const parts: string[] = [];
+  let i = 0;
+  let segStart = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '{' || ch === '[') {
+      // Flush prose before this block
+      parts.push(text.slice(segStart, i));
+      // Walk over the entire JSON block with a bracket stack
+      const stack: string[] = [ch];
+      let j = i + 1;
+      let inStr = false;
+      let esc = false;
+      while (j < text.length && stack.length > 0) {
+        const c = text[j];
+        if (esc) {
+          esc = false;
+          j++;
+          continue;
+        }
+        if (c === '\\' && inStr) {
+          esc = true;
+          j++;
+          continue;
+        }
+        if (c === '"') {
+          inStr = !inStr;
+          j++;
+          continue;
+        }
+        if (!inStr) {
+          if (c === '{' || c === '[') {
+            stack.push(c);
+          } else if (c === '}' || c === ']') {
+            stack.pop();
+          }
+        }
+        j++;
+      }
+      i = j;
+      segStart = i;
+    } else {
+      i++;
+    }
+  }
+  parts.push(text.slice(segStart));
+  // Collapse triple+ newlines left behind by removed blocks and trim
+  return parts
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Removes machine payload artifacts that are appended after readable prose.
+ * Keeps normal markdown/code examples unless they match known internal signatures.
+ */
+function stripTrailingMachinePayload(text: string): string {
+  let out = text;
+
+  // Backend may append payload inside trailing HTML comments.
+  out = out.replace(/\s*<!--[\s\S]*?-->\s*$/g, '');
+
+  // If machine payload signatures appear, cut everything from first signature onward.
+  // This handles both complete and partial streamed JSON payloads.
+  const signatures = [
+    /\[\s*\{\s*"Step (?:No\.|N)"\s*:/g,
+    /"workflow_id"\s*:\s*"/g,
+    /"execution_payload"\s*:/g,
+    /"indicative_journey"\s*:/g,
+    /"__raw_dict_str"\s*:/g,
+  ];
+
+  let cutAt = -1;
+  for (const re of signatures) {
+    const m = re.exec(out);
+    if (m && (cutAt === -1 || m.index < cutAt)) {
+      cutAt = m.index;
+    }
+  }
+
+  if (cutAt !== -1) {
+    // Keep all human-readable prose before the leaked machine payload starts.
+    out = out.slice(0, cutAt);
+  }
+
+  // Remove trailing incomplete markdown/json fragments left after truncation,
+  // e.g. "```json\n[\n{" which renders as an empty gray code block.
+  const fenceCount = (out.match(/```/g) ?? []).length;
+  if (fenceCount % 2 === 1) {
+    const lastFence = out.lastIndexOf('```');
+    if (lastFence !== -1) {
+      out = out.slice(0, lastFence);
+    }
+  }
+
+  // Drop dangling trailing opener-only lines from leaked payload fragments.
+  out = out.replace(/(?:\n[ \t]*[\[\{][ \t]*)+$/g, '');
+  out = out.replace(/\n[ \t]*```(?:json)?[ \t]*$/g, '');
+
+  return out.trimEnd();
+}
+
+function scrubLatestAssistantEntry(entries: ChatEntry[]): ChatEntry[] {
+  const idx = entries.reduceRight(
+    (found, e, i) => (found === -1 && e.type === 'assistant' ? i : found),
+    -1
+  );
+  if (idx === -1) {
+    return entries;
+  }
+
+  const entry = entries[idx];
+  if (entry.type !== 'assistant') {
+    return entries;
+  }
+
+  const cleaned = stripTrailingMachinePayload(entry.content);
+  if (cleaned === entry.content) {
+    return entries;
+  }
+
+  const updated = [...entries];
+  if (cleaned.length === 0) {
+    updated.splice(idx, 1);
+  } else {
+    updated[idx] = { ...entry, content: cleaned };
+  }
+  return updated;
+}
+
+/** Marks any in-progress thinking entries as done when streaming ends. */
+function finalizeThinkingEntries(entries: ChatEntry[]): ChatEntry[] {
+  const hasStreaming = entries.some((e) => e.type === 'thinking' && e.status === 'streaming');
+  if (!hasStreaming) {
+    return entries;
+  }
+  const now = Date.now();
+  return entries.map((e) =>
+    e.type === 'thinking' && e.status === 'streaming'
+      ? { ...e, status: 'done' as const, endedAt: now }
+      : e
+  );
+}
+
+/** Marks any in-progress thinking or tool entries as done when the turn completes. */
+function finalizeAllEntries(entries: ChatEntry[]): ChatEntry[] {
+  const needsUpdate = entries.some(
+    (e) =>
+      (e.type === 'thinking' && e.status === 'streaming') ||
+      (e.type === 'tool' && (e.status === 'pending' || e.status === 'running'))
+  );
+  if (!needsUpdate) {
+    return entries;
+  }
+  const now = Date.now();
+  return entries.map((e) => {
+    if (e.type === 'thinking' && e.status === 'streaming') {
+      return { ...e, status: 'done' as const, endedAt: now };
+    }
+    if (e.type === 'tool' && (e.status === 'pending' || e.status === 'running')) {
+      return { ...e, status: 'done' as const };
+    }
+    return e;
+  });
+}
+
+/**
+ * Shows a live-ticking elapsed time while a tool is running, then freezes
+ * once endedAt is set. Updates every second.
+ */
+function LiveDuration({ startedAt, endedAt }: { startedAt: number; endedAt?: number }) {
+  const [now, setNow] = useState(() => endedAt ?? Date.now());
+
+  useEffect(() => {
+    if (endedAt != null) {
+      setNow(endedAt);
+      return;
+    }
+    const id = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, [endedAt]);
+
+  return <>{formatDuration(now - startedAt)}</>;
+}
+
+const TOOL_STATUS_ICON: Record<ToolEntry['status'], string> = {
+  pending: 'codicon-loading codicon-modifier-spin',
+  running: 'codicon-loading codicon-modifier-spin',
+  done: 'codicon-check',
+  failed: 'codicon-error',
+};
+
+/** Collapsible block showing a tool invocation with status, input, result, and progress. */
+function ToolBlock({
+  name,
+  status,
+  input,
+  result,
+  progress,
+  total,
+  nested,
+  startedAt,
+  endedAt,
+}: {
+  name: string;
+  status: 'pending' | 'running' | 'done' | 'failed';
+  input?: Record<string, unknown>;
+  result?: string;
+  progress?: number;
+  total?: number;
+  nested?: boolean;
+  startedAt?: number;
+  endedAt?: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDetails = !!(input || result);
+  const summary = summarizeToolInput(name, input);
+
+  return (
+    <div style={nested ? styles.toolBlockNested : styles.toolBlock}>
+      <div style={styles.toolHeader} onClick={() => hasDetails && setExpanded((e) => !e)}>
+        <span className={`codicon ${TOOL_STATUS_ICON[status]}`} style={{ marginRight: 6 }} />
+        <span style={styles.toolName}>{formatToolName(name)}</span>
+        {summary && <span style={styles.toolSummary}>{summary}</span>}
+        {(status === 'pending' || status === 'running') && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              vscode.postMessage({ type: 'cancelTurn' });
+            }}
+            style={styles.toolCancel}
+            title="Cancel"
+          >
+            <span className="codicon codicon-close" />
+          </button>
+        )}
+        {startedAt != null && (
+          <span style={styles.toolDuration}>
+            <LiveDuration startedAt={startedAt} endedAt={endedAt} />
+          </span>
+        )}
+        {hasDetails && (
+          <span
+            className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`}
+            style={{
+              marginLeft:
+                startedAt != null && endedAt != null
+                  ? undefined
+                  : status === 'done' || status === 'failed'
+                    ? 'auto'
+                    : undefined,
+              opacity: 0.6,
+              flexShrink: 0,
+            }}
+          />
+        )}
+      </div>
+      {expanded && (
+        <div style={styles.toolDetails}>
+          {status === 'running' && typeof progress === 'number' && (
+            <div style={styles.toolSection}>
+              <div style={styles.toolSectionLabel}>Progress</div>
+              <div style={styles.toolProgress}>
+                {total && total > 0
+                  ? `${Math.round((progress / total) * 100)}% (${progress}/${total})`
+                  : `${progress}`}
+              </div>
+            </div>
+          )}
+          {input && Object.keys(input).length > 0 && (
+            <div style={styles.toolSection}>
+              <div style={styles.toolSectionLabel}>Input</div>
+              <pre style={styles.toolResult}>{JSON.stringify(input, null, 2)}</pre>
+            </div>
+          )}
+          {result && (
+            <div style={styles.toolSection}>
+              <div style={styles.toolSectionLabel}>Result</div>
+              <pre style={styles.toolResult}>{result}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Groups all consecutive tool entries (any name) into a single group render item.
+ * A lone tool entry with no adjacent tools is still rendered as a group (single-item group)
+ * so the UI is consistent. Non-tool entries are always single items.
+ */
+type RenderItem = { kind: 'single'; entry: ChatEntry } | { kind: 'group'; tools: ToolEntry[] };
+
+function groupConsecutiveTools(entries: ChatEntry[]): RenderItem[] {
+  const result: RenderItem[] = [];
+  let i = 0;
+  while (i < entries.length) {
+    const entry = entries[i];
+    if (entry.type === 'tool') {
+      const group: ToolEntry[] = [entry as ToolEntry];
+      let j = i + 1;
+      while (j < entries.length && entries[j].type === 'tool') {
+        group.push(entries[j] as ToolEntry);
+        j++;
+      }
+      result.push({ kind: 'group', tools: group });
+      i = j;
+    } else {
+      result.push({ kind: 'single', entry });
+      i++;
+    }
+  }
+  return result;
+}
+
+/** Collapsible group of consecutive tool invocations (mixed names). */
+function ToolGroup({ tools }: { tools: ToolEntry[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const count = tools.length;
+
+  const overallStatus: ToolEntry['status'] = tools.some((t) => t.status === 'failed')
+    ? 'failed'
+    : tools.some((t) => t.status === 'running' || t.status === 'pending')
+      ? 'running'
+      : 'done';
+
+  // While running show the currently-active tool name; otherwise show a done summary.
+  const activeToolName =
+    overallStatus === 'running'
+      ? formatToolName(
+          (
+            tools.find((t) => t.status === 'running' || t.status === 'pending') ??
+            tools[tools.length - 1]
+          ).name
+        )
+      : undefined;
+
+  const headerLabel = activeToolName
+    ? activeToolName
+    : `${count} tool${count !== 1 ? 's' : ''} used`;
+
+  // A single-tool group can still be expanded if it has details.
+  const canExpand = count > 1 || !!(tools[0]?.input || tools[0]?.result);
+
+  // Compute total wall-clock time across all tools: min(startedAt) → max(endedAt).
+  const starts = tools.map((t) => t.startedAt).filter((v): v is number => v != null);
+  const ends = tools.map((t) => t.endedAt).filter((v): v is number => v != null);
+  const groupStartedAt = starts.length > 0 ? Math.min(...starts) : undefined;
+  const groupEndedAt =
+    ends.length === tools.length && tools.length > 0 ? Math.max(...ends) : undefined;
+
+  return (
+    <div style={styles.toolGroupBlock}>
+      <div style={styles.toolGroupHeader} onClick={() => canExpand && setExpanded((e) => !e)}>
+        <span className={`codicon ${TOOL_STATUS_ICON[overallStatus]}`} style={{ marginRight: 8 }} />
+        <span style={styles.toolGroupName}>{headerLabel}</span>
+        {groupStartedAt != null && (
+          <span
+            style={{
+              marginLeft: 'auto',
+              marginRight: canExpand ? 8 : 0,
+              fontSize: 11,
+              opacity: 0.5,
+              fontFamily: 'var(--vscode-editor-font-family)',
+              flexShrink: 0,
+            }}
+          >
+            <LiveDuration startedAt={groupStartedAt} endedAt={groupEndedAt} />
+          </span>
+        )}
+        {canExpand && (
+          <span
+            className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`}
+            style={{ marginLeft: groupStartedAt == null ? 'auto' : undefined, flexShrink: 0 }}
+          />
+        )}
+      </div>
+      {expanded && (
+        <div style={styles.toolDetails}>
+          {tools.map((tool) => (
+            <ToolBlock
+              key={tool.id}
+              name={tool.name}
+              status={tool.status}
+              input={tool.input}
+              result={tool.result}
+              progress={tool.progress}
+              total={tool.total}
+              startedAt={tool.startedAt}
+              endedAt={tool.endedAt}
+              nested
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Renders an error banner with icon and message text. */
+function ErrorMessage({ message }: { message: string }) {
+  return (
+    <div style={styles.errorBlock}>
+      <span
+        className="codicon codicon-error"
+        style={{ marginRight: 6, flexShrink: 0, marginTop: 1 }}
+      />
+      <span style={{ minWidth: 0 }}>{message}</span>
+    </div>
+  );
+}
+
+const JOURNEY_STATUS_ICONS: Record<string, string> = {
+  Thinking: 'codicon-sync~spin',
+  Planning: 'codicon-list-tree',
+  'Matching Agents': 'codicon-organization',
+  'Awaiting Review': 'codicon-eye',
+  'Plan Approved': 'codicon-check',
+  Executing: 'codicon-run-all',
+  Complete: 'codicon-pass-filled',
+};
+
+const JOURNEY_STATUS_COLORS: Record<string, string> = {
+  Thinking: 'var(--vscode-charts-blue)',
+  Planning: 'var(--vscode-charts-purple)',
+  'Matching Agents': 'var(--vscode-charts-blue)',
+  'Awaiting Review': 'var(--vscode-charts-yellow)',
+  'Plan Approved': 'var(--vscode-charts-green)',
+  Executing: 'var(--vscode-charts-orange)',
+  Complete: 'var(--vscode-charts-green)',
+};
+
+/**
+ * Maps a lifecycle eventStatus to a clearer sub-label when the backend sends
+ * a vague or technical eventMessage (e.g. "Context Gathering").
+ * Falls back to the original message for real dynamic messages from the backend.
+ */
+const JOURNEY_STATUS_FALLBACK_MESSAGES: Record<string, string> = {
+  // 'Analyzing...' intentionally omitted — Thinking card in the static (post-stream)
+  // view uses VAGUE_BACKEND_MESSAGES mapping below instead.
+  Thinking: 'Done',
+  Planning: 'Generating plan...',
+  'Matching Agents': 'Agents Matched',
+  'Awaiting Review': 'Reviewing...',
+  'Plan Approved': 'Plan approved',
+  Executing: 'Processing...',
+  Complete: 'Done',
+};
+
+/** Known vague backend messages that should be replaced with clearer labels. */
+const VAGUE_BACKEND_MESSAGES = new Set([
+  'Context Gathering',
+  'context gathering',
+  'context_gathering',
+  // Context Gathered signals the Thinking phase completed — show "Done" in history.
+  'Context Gathered',
+  'context gathered',
+  'context_gathered',
+  // Matching specialist agents is the live label, replace with completion label in history.
+  'Matching specialist agents...',
+]);
+
+function getLifecycleDisplayMessage(eventStatus: string, eventMessage: string): string {
+  if (VAGUE_BACKEND_MESSAGES.has(eventMessage.trim())) {
+    return JOURNEY_STATUS_FALLBACK_MESSAGES[eventStatus] ?? 'Processing...';
+  }
+  return eventMessage;
+}
+
+function JourneyLifecycleCard({
+  entry,
+}: {
+  entry: Extract<import('./types').ChatEntry, { type: 'journeyLifecycle' }>;
+}) {
+  const icon = JOURNEY_STATUS_ICONS[entry.eventStatus] ?? 'codicon-circle-outline';
+  const color = JOURNEY_STATUS_COLORS[entry.eventStatus] ?? 'var(--vscode-foreground)';
+  const stepName = typeof entry.data.step_name === 'string' ? entry.data.step_name : undefined;
+  const stepNum = typeof entry.data.step_number === 'number' ? entry.data.step_number : undefined;
+  const totalSteps =
+    typeof entry.data.total_steps === 'number' ? entry.data.total_steps : undefined;
+  const displayMessage = getLifecycleDisplayMessage(entry.eventStatus, entry.eventMessage);
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', opacity: 0.85 }}>
+      <span className={`codicon ${icon}`} style={{ color, flexShrink: 0, fontSize: 14 }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+          }}
+        >
+          {entry.eventStatus}
+        </span>
+        <span style={{ fontSize: 12, color: 'var(--vscode-foreground)', opacity: 0.8 }}>
+          {displayMessage}
+          {stepName && ` — ${stepName}`}
+          {stepNum !== undefined && totalSteps !== undefined && ` (${stepNum}/${totalSteps})`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ContextGatheringCard({
+  entry,
+  selectedModel,
+  activeChatId,
+  pptGenerating,
+  chatMode,
+  onSend,
+}: {
+  entry: Extract<import('./types').ChatEntry, { type: 'contextGathering' }>;
+  selectedModel: string;
+  activeChatId?: string;
+  pptGenerating?: boolean;
+  chatMode: 'ask' | 'agent';
+  onSend?: (text: string) => void;
+}) {
+  const questionField = entry.fields.find(
+    (f) => f.fieldType === 'MULTI_SELECT' || f.options.length > 0
+  );
+  const freeTextField = entry.fields.find((f) => f.fieldType === 'TEXT');
+  const [freeText, setFreeText] = useState('');
+  const [clickedPpt, setClickedPpt] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+
+  const send = (text: string) => {
+    if (onSend) {
+      onSend(text);
+    } else {
+      vscode.postMessage({ type: 'sendPrompt', text, model: selectedModel, mode: chatMode });
+    }
+  };
+
+  // When the user clicks "Yes, Generate PPT" (or any label containing "generate ppt"),
+  // send a generatePpt message to the host instead of a text prompt so the host can
+  // call the BFF generate-ppt endpoint directly and return a presigned URL.
+  const handleOptionClick = (optLabel: string) => {
+    setSelectedLabel(optLabel);
+    const isPptOption = /yes.*generate.*ppt|generate.*ppt/i.test(optLabel);
+    if (isPptOption && activeChatId) {
+      setClickedPpt(true);
+      vscode.postMessage({ type: 'generatePpt', chatId: activeChatId });
+    } else {
+      const reply = freeText.trim() ? `${optLabel} — ${freeText.trim()}` : optLabel;
+      send(reply);
+    }
+  };
+
+  const isGenerating = clickedPpt && pptGenerating;
+
+  return (
+    <div
+      style={{
+        border: '1px solid var(--vscode-panel-border)',
+        borderRadius: 6,
+        padding: '10px 12px',
+        marginTop: 4,
+        opacity: entry.answered ? 0.6 : 1,
+      }}
+    >
+      {questionField && (
+        <>
+          <div
+            style={{
+              fontSize: 12,
+              color: 'var(--vscode-foreground)',
+              marginBottom: 8,
+              fontWeight: 500,
+            }}
+          >
+            {questionField.label}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {questionField.options.map((opt) => {
+              const isPptOpt = /yes.*generate.*ppt|generate.*ppt/i.test(opt.label);
+              const showSpinner = isPptOpt && isGenerating;
+              const isDisabled = entry.answered || (isGenerating && !isPptOpt);
+              return (
+                <button
+                  key={opt.value}
+                  disabled={isDisabled || showSpinner}
+                  onClick={() => handleOptionClick(opt.label)}
+                  style={{
+                    textAlign: 'left',
+                    background: 'var(--vscode-button-secondaryBackground)',
+                    color: 'var(--vscode-button-secondaryForeground)',
+                    border:
+                      opt.label === selectedLabel
+                        ? '1px solid var(--vscode-focusBorder)'
+                        : '1px solid var(--vscode-button-border, transparent)',
+                    borderRadius: 4,
+                    padding: '5px 10px',
+                    fontSize: 12,
+                    cursor: isDisabled || showSpinner ? 'default' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    opacity: isDisabled && !showSpinner ? 0.5 : 1,
+                  }}
+                >
+                  {showSpinner && (
+                    <span
+                      className="codicon codicon-loading codicon-modifier-spin"
+                      style={{ fontSize: 12, flexShrink: 0 }}
+                    />
+                  )}
+                  {opt.label}
+                  {showSpinner && <span style={{ fontSize: 11, opacity: 0.7 }}>Generating…</span>}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {freeTextField && !entry.answered && (
+        <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            placeholder={freeTextField.label}
+            value={freeText}
+            onChange={(e) => setFreeText(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && freeText.trim()) {
+                send(freeText.trim());
+              }
+            }}
+            style={{
+              flex: 1,
+              background: 'var(--vscode-input-background)',
+              color: 'var(--vscode-input-foreground)',
+              border: '1px solid var(--vscode-input-border)',
+              borderRadius: 4,
+              padding: '4px 8px',
+              fontSize: 12,
+            }}
+          />
+          <button
+            onClick={() => {
+              if (freeText.trim()) {
+                send(freeText.trim());
+              }
+            }}
+            style={{
+              background: 'var(--vscode-button-background)',
+              color: 'var(--vscode-button-foreground)',
+              border: 'none',
+              borderRadius: 4,
+              padding: '4px 10px',
+              fontSize: 12,
+              cursor: 'pointer',
+            }}
+          >
+            Send
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => ReactNode>> = {
+  user: (e) => {
+    if (e.type !== 'user') {
+      return null;
+    }
+    return <UserMessage key={e.id} content={e.content} attachmentFilename={e.attachmentFilename} />;
+  },
+  assistant: (e) => {
+    if (e.type !== 'assistant') {
+      return null;
+    }
+    return <AssistantMessage key={e.id} content={e.content} />;
+  },
+  tool: (e) => {
+    if (e.type !== 'tool') {
+      return null;
+    }
+    return (
+      <ToolBlock
+        key={e.id}
+        name={e.name}
+        status={e.status}
+        input={e.input}
+        result={e.result}
+        progress={e.progress}
+        total={e.total}
+        startedAt={e.startedAt}
+        endedAt={e.endedAt}
+      />
+    );
+  },
+  thinking: (e) => {
+    if (e.type !== 'thinking') {
+      return null;
+    }
+    return (
+      <ThinkingBlockEntry
+        key={e.id}
+        content={e.content}
+        status={e.status}
+        startedAt={e.startedAt}
+        endedAt={e.endedAt}
+      />
+    );
+  },
+  error: (e) => {
+    if (e.type !== 'error') {
+      return null;
+    }
+    return <ErrorMessage key={e.id} message={e.message} />;
+  },
+  journeyLifecycle: (e) => {
+    if (e.type !== 'journeyLifecycle') {
+      return null;
+    }
+    return <JourneyLifecycleCard key={e.id} entry={e} />;
+  },
+  executionPayloadReady: () => null,
+  contextGathering: undefined,
+  pptReady: (e) => {
+    if (e.type !== 'pptReady') {
+      return null;
+    }
+    return (
+      <div
+        key={e.id}
+        style={{
+          border: '1px solid var(--vscode-panel-border)',
+          borderRadius: 6,
+          padding: '10px 14px',
+          marginTop: 4,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <span
+          className="codicon codicon-file-pdf"
+          style={{ fontSize: 20, flexShrink: 0, color: 'var(--vscode-charts-green)' }}
+        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Presentation Ready</div>
+          <button
+            onClick={() =>
+              vscode.postMessage({
+                type: 'downloadPpt',
+                presignedUrl: e.presignedUrl,
+                chatId: e.chatId,
+              })
+            }
+            style={{
+              fontSize: 12,
+              color: 'var(--vscode-textLink-foreground)',
+              textDecoration: 'underline',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+            }}
+          >
+            Download PPT
+          </button>
+        </div>
+      </div>
+    );
+  },
+  pptError: (e) => {
+    if (e.type !== 'pptError') {
+      return null;
+    }
+    return <ErrorMessage key={e.id} message={e.message} />;
+  },
+};
+
+const JOURNEY_ACTION_BUILDERS: Record<
+  string,
+  (base: JourneyActionBase, msg: JourneyActionMsg) => ChatEntry
+> = {
+  remove: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'remove' }>;
+    return { ...base, action: 'remove', nodeId: m.nodeId, nodeType: m.nodeType, label: m.label };
+  },
+  update: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'update' }>;
+    return {
+      ...base,
+      action: 'update',
+      nodeId: m.nodeId,
+      nodeType: m.nodeType,
+      label: m.label,
+      data: m.data,
+    };
+  },
+  mapAgent: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'mapAgent' }>;
+    return {
+      ...base,
+      action: 'mapAgent',
+      nodeId: m.nodeId,
+      label: m.label,
+      agentId: m.agentId,
+      agentName: m.agentName,
+      provider: m.provider,
+      model: m.model,
+    };
+  },
+  removeAgentMapping: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'removeAgentMapping' }>;
+    return { ...base, action: 'removeAgentMapping', nodeId: m.nodeId, label: m.label };
+  },
+  addUser: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'addUser' }>;
+    return {
+      ...base,
+      action: 'addUser',
+      nodeId: m.nodeId,
+      label: m.label,
+      userName: m.userName,
+      role: m.role,
+    };
+  },
+  removeUser: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'removeUser' }>;
+    return {
+      ...base,
+      action: 'removeUser',
+      nodeId: m.nodeId,
+      label: m.label,
+      userName: m.userName,
+    };
+  },
+  add: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'add' }>;
+    return {
+      ...base,
+      action: 'add',
+      nodeType: m.nodeType,
+      label: m.label,
+      sourceNodeId: m.sourceNodeId,
+      description: m.description,
+    };
+  },
+  addPhase: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'addPhase' }>;
+    return {
+      ...base,
+      action: 'addPhase',
+      label: m.label,
+      description: m.description,
+      insertAfterPhaseName: m.insertAfterPhaseName,
+    };
+  },
+  removePhase: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'removePhase' }>;
+    return { ...base, action: 'removePhase', label: m.label };
+  },
+  modifyStep: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'modifyStep' }>;
+    return {
+      ...base,
+      action: 'modifyStep',
+      nodeId: m.nodeId,
+      label: m.label,
+      phaseName: m.phaseName,
+      subPhaseName: m.subPhaseName,
+    };
+  },
+  executeWorkflow: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'executeWorkflow' }>;
+    return { ...base, action: 'executeWorkflow', nodeId: m.nodeId, label: m.label };
+  },
+};
+
+const NODE_TYPE_ICONS: Record<string, string> = {
+  trigger: 'codicon-zap',
+  agent: 'codicon-hubot',
+  resource: 'codicon-package',
+  decision: 'codicon-git-compare',
+  action: 'codicon-play',
+};
+
+/** Renders a journey action card (add/remove/update node, agent mapping, etc.). */
+function JourneyActionCard(props: JourneyActionCardProps) {
+  if (props.action === 'remove') {
+    const icon = (props.nodeType && NODE_TYPE_ICONS[props.nodeType]) ?? 'codicon-trash';
+    const title = props.nodeType ? `Remove ${props.nodeType} node` : 'Remove node';
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className={`codicon ${icon}`} style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>{title}</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-close" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'update') {
+    const icon = (props.nodeType && NODE_TYPE_ICONS[props.nodeType]) ?? 'codicon-edit';
+    const title = props.nodeType ? `Update ${props.nodeType} node` : 'Update node';
+    const fields = Object.entries(props.data)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(', ');
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className={`codicon ${icon}`} style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>{title}</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        {fields && <div style={styles.journeyCardDesc}>{fields}</div>}
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-edit" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'mapAgent') {
+    const agentDisplay = props.agentName ?? props.agentId;
+    const detail = [props.provider, props.model].filter(Boolean).join(' / ');
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-hubot" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Map agent</div>
+            <div style={styles.journeyCardLabel}>{agentDisplay}</div>
+          </div>
+        </div>
+        {detail && <div style={styles.journeyCardDesc}>{detail}</div>}
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.label ?? props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'removeAgentMapping') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-close" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Remove agent mapping</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-hubot" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'addUser') {
+    const roleStr = props.role ? ` (${props.role})` : '';
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-person-add" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Add user</div>
+            <div style={styles.journeyCardLabel}>
+              {props.userName}
+              {roleStr}
+            </div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.label ?? props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'removeUser') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-person" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Remove user</div>
+            <div style={styles.journeyCardLabel}>{props.userName}</div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-close" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.label ?? props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'mapTool') {
+    const toolDisplay = props.toolName ?? props.toolId;
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-tools" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Map tool</div>
+            <div style={styles.journeyCardLabel}>{toolDisplay}</div>
+          </div>
+        </div>
+        {props.serverName && <div style={styles.journeyCardDesc}>{props.serverName}</div>}
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.label ?? props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'removeToolMapping') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-close" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Remove tool mapping</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-tools" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>{props.nodeId}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'useAlternateAgent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-arrow-swap" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Override step agent</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'clearStepAgent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-circle-slash" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Remove agent mapping</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'executeWorkflow') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-run" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Execute workflow</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'addPhase') {
+    const posLabel =
+      props.insertAfterPhaseName === null
+        ? 'at the beginning'
+        : typeof props.insertAfterPhaseName === 'string'
+          ? `after "${props.insertAfterPhaseName}"`
+          : 'at the end';
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-add" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Add phase</div>
+            <div style={styles.journeyCardLabel}>{props.label}</div>
+          </div>
+        </div>
+        {props.description && <div style={styles.journeyCardDesc}>{props.description}</div>}
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>Insert {posLabel}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'removePhase') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-trash" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Remove phase</div>
+            <div style={styles.journeyCardLabel}>{props.label}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'modifyStep') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-edit" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Modify step</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+        {(props.phaseName || props.subPhaseName) && (
+          <div style={styles.journeyCardMeta}>
+            <span className="codicon codicon-layers" style={{ fontSize: 10, opacity: 0.5 }} />
+            <span>{[props.phaseName, props.subPhaseName].filter(Boolean).join(' · ')}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const icon = NODE_TYPE_ICONS[props.nodeType] ?? 'codicon-add';
+  return (
+    <div style={styles.journeyCard}>
+      <div style={styles.journeyCardHeader}>
+        <span className={`codicon ${icon}`} style={{ fontSize: 16, flexShrink: 0 }} />
+        <div>
+          <div style={styles.journeyCardTitle}>Add {props.nodeType} node</div>
+          <div style={styles.journeyCardLabel}>{props.label}</div>
+        </div>
+      </div>
+      {props.description && <div style={styles.journeyCardDesc}>{props.description}</div>}
+      <div style={styles.journeyCardMeta}>
+        <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
+        <span>from {props.sourceNodeId}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Maps JSON Schema type to elicitation field type (boolean, number, select, etc.). */
+function getFieldType(schema: FieldSchema): string {
+  if (schema.type === 'array') {
+    return 'multiselect';
+  }
+  if (schema.type === 'boolean') {
+    return 'boolean';
+  }
+  if (schema.type === 'number' || schema.type === 'integer') {
+    return 'number';
+  }
+  if (schema.type === 'string') {
+    if (Array.isArray(schema.enum)) {
+      return 'select';
+    }
+    if (Array.isArray(schema.oneOf)) {
+      return 'select';
+    }
+    return 'string';
+  }
+  return 'string';
+}
+
+/** Extracts select options from schema enum or oneOf. */
+function getSelectOptions(schema: FieldSchema): SelectOption[] {
+  if (Array.isArray(schema.enum)) {
+    const names = Array.isArray(schema.enumNames) ? schema.enumNames : [];
+    return (schema.enum as string[]).map((v, i) => ({
+      value: v,
+      label: (names[i] as string) ?? v,
+    }));
+  }
+  if (Array.isArray(schema.oneOf)) {
+    return (schema.oneOf as { const: string; title?: string }[]).map((o) => ({
+      value: o.const,
+      label: o.title ?? o.const,
+    }));
+  }
+  return [];
+}
+
+/** Extracts multiselect options from schema items enum or anyOf. */
+function getMultiSelectOptions(schema: FieldSchema): SelectOption[] {
+  const items = schema.items as FieldSchema | undefined;
+  if (!items) {
+    return [];
+  }
+  if (Array.isArray(items.enum)) {
+    return (items.enum as string[]).map((v) => ({ value: v, label: v }));
+  }
+  if (Array.isArray(items.anyOf)) {
+    return (items.anyOf as { const: string; title?: string }[]).map((o) => ({
+      value: o.const,
+      label: o.title ?? o.const,
+    }));
+  }
+  return [];
+}
+
+/** Returns the default value for an elicitation field based on its schema type. */
+function getDefaultValue(schema: FieldSchema): ElicitationFieldValue {
+  const ft = getFieldType(schema);
+  if (schema.default !== undefined) {
+    return schema.default as ElicitationFieldValue;
+  }
+  switch (ft) {
+    case 'boolean':
+      return false;
+    case 'number':
+      return '';
+    case 'multiselect':
+      return [] as string[];
+    default:
+      return '';
+  }
+}
+
+/** Renders a single form field within an elicitation card (text, select, checkbox, etc.). */
+function ElicitationField({
+  name,
+  schema,
+  value,
+  onChange,
+  required,
+  disabled,
+  onInferContext,
+  inferring,
+}: {
+  name: string;
+  schema: FieldSchema;
+  value: ElicitationFieldValue;
+  onChange: (name: string, value: ElicitationFieldValue) => void;
+  required: boolean;
+  disabled: boolean;
+  onInferContext?: (fieldName: string) => void;
+  inferring?: boolean;
+}) {
+  const fieldType = getFieldType(schema);
+  const title = (schema.title as string) ?? name;
+  const description = schema.description as string | undefined;
+
+  const labelEl = (
+    <label style={styles.elicitLabel}>
+      {title}
+      {required && <span style={styles.elicitRequired}>*</span>}
+    </label>
+  );
+
+  const descEl = description ? <div style={styles.elicitFieldDesc}>{description}</div> : null;
+
+  switch (fieldType) {
+    case 'boolean':
+      return (
+        <div style={styles.elicitField}>
+          <label style={styles.elicitCheckboxLabel}>
+            <input
+              type="checkbox"
+              className="elicit-checkbox"
+              checked={value === true}
+              onChange={(e) => onChange(name, e.target.checked)}
+              disabled={disabled}
+            />
+            <span>{title}</span>
+            {required && <span style={styles.elicitRequired}>*</span>}
+          </label>
+          {descEl}
+        </div>
+      );
+
+    case 'number':
+      return (
+        <div style={styles.elicitField}>
+          {labelEl}
+          {descEl}
+          <input
+            type="number"
+            value={value === '' ? '' : Number(value)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                onChange(name, '');
+              } else {
+                onChange(name, schema.type === 'integer' ? parseInt(raw, 10) : parseFloat(raw));
+              }
+            }}
+            min={schema.minimum as number | undefined}
+            max={schema.maximum as number | undefined}
+            step={schema.type === 'integer' ? 1 : undefined}
+            disabled={disabled}
+            style={styles.elicitInput}
+          />
+        </div>
+      );
+
+    case 'select': {
+      const options = getSelectOptions(schema);
+      return (
+        <div style={styles.elicitField}>
+          {labelEl}
+          {descEl}
+          <select
+            value={value as string}
+            onChange={(e) => onChange(name, e.target.value)}
+            disabled={disabled}
+            style={styles.elicitSelect}
+          >
+            <option value="">Select...</option>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    case 'multiselect': {
+      const options = getMultiSelectOptions(schema);
+      const selected = Array.isArray(value) ? value : [];
+      return (
+        <div style={styles.elicitField}>
+          {labelEl}
+          {descEl}
+          <div style={styles.elicitCheckboxGroup}>
+            {options.map((o) => (
+              <label key={o.value} style={styles.elicitCheckboxLabel}>
+                <input
+                  type="checkbox"
+                  className="elicit-checkbox"
+                  checked={selected.includes(o.value)}
+                  onChange={(e) => {
+                    const next = e.target.checked
+                      ? [...selected, o.value]
+                      : selected.filter((v) => v !== o.value);
+                    onChange(name, next);
+                  }}
+                  disabled={disabled}
+                />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    default:
+      return (
+        <div style={styles.elicitField}>
+          <div style={styles.elicitFieldHeader}>
+            {labelEl}
+            {onInferContext && !disabled && (
+              <button
+                onClick={() => onInferContext(name)}
+                disabled={inferring}
+                style={styles.inferButton}
+                title="Populate from journey and plan data"
+              >
+                {inferring ? (
+                  <span
+                    className="codicon codicon-loading codicon-modifier-spin"
+                    style={{ fontSize: 12 }}
+                  />
+                ) : (
+                  <span className="codicon codicon-sparkle" style={{ fontSize: 12 }} />
+                )}
+                <span>{inferring ? 'Loading...' : 'Infer from Context'}</span>
+              </button>
+            )}
+          </div>
+          {descEl}
+          <textarea
+            value={value as string}
+            onChange={(e) => onChange(name, e.target.value)}
+            disabled={disabled}
+            placeholder={title}
+            rows={3}
+            style={styles.elicitTextarea}
+          />
+        </div>
+      );
+  }
+}
+
+/** Full elicitation form card with dynamic fields, submit/decline/cancel actions. */
+function ElicitationForm({
+  requestId,
+  message,
+  schema,
+  status,
+  submittedAction,
+  submittedContent,
+  onRespond,
+}: {
+  requestId: string;
+  message: string;
+  schema: ElicitationSchema;
+  status: 'pending' | 'submitted';
+  submittedAction?: 'accept' | 'decline' | 'cancel';
+  submittedContent?: Record<string, unknown>;
+  onRespond: (
+    requestId: string,
+    action: 'accept' | 'decline' | 'cancel',
+    content?: Record<string, ElicitationFieldValue>
+  ) => void;
+}) {
+  const properties = schema.properties ?? {};
+  const requiredFields = new Set(schema.required ?? []);
+  const fieldNames = Object.keys(properties);
+  const disabled = status === 'submitted';
+
+  const [values, setValues] = useState<Record<string, ElicitationFieldValue>>(() => {
+    const initial: Record<string, ElicitationFieldValue> = {};
+    for (const [key, fieldSchema] of Object.entries(properties)) {
+      // Restore persisted submitted values when re-mounting a submitted form.
+      initial[key] =
+        (submittedContent?.[key] as ElicitationFieldValue) ?? getDefaultValue(fieldSchema);
+    }
+    return initial;
+  });
+
+  const [inferringField, setInferringField] = useState<string | null>(null);
+
+  const handleInferContext = useCallback(
+    (fieldName: string) => {
+      if (disabled || inferringField) {
+        return;
+      }
+      setInferringField(fieldName);
+      vscode.postMessage({ type: 'gatherAgentContext' });
+    },
+    [disabled, inferringField]
+  );
+
+  useEffect(() => {
+    if (!inferringField) {
+      return;
+    }
+    const handler = (event: MessageEvent) => {
+      if (!isRecord(event.data) || event.data.type !== 'agentContextResult') {
+        return;
+      }
+      const context = typeof event.data.context === 'string' ? event.data.context : '';
+      setValues((prev) => ({ ...prev, [inferringField]: context }));
+      setInferringField(null);
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [inferringField]);
+
+  const handleChange = useCallback(
+    (name: string, value: ElicitationFieldValue) => {
+      if (disabled) {
+        return;
+      }
+      setValues((prev) => ({ ...prev, [name]: value }));
+    },
+    [disabled]
+  );
+
+  const handleSubmit = useCallback(() => {
+    const content: Record<string, ElicitationFieldValue> = {};
+    for (const [key, val] of Object.entries(values)) {
+      if (val !== '' && val !== undefined) {
+        content[key] = val;
+      }
+    }
+    vscode.postMessage({
+      type: 'elicitationResponse',
+      requestId,
+      action: 'accept',
+      content,
+    });
+    onRespond(requestId, 'accept', content);
+  }, [requestId, values, onRespond]);
+
+  const handleDecline = useCallback(() => {
+    vscode.postMessage({
+      type: 'elicitationResponse',
+      requestId,
+      action: 'decline',
+    });
+    onRespond(requestId, 'decline');
+  }, [requestId, onRespond]);
+
+  const handleCancel = useCallback(() => {
+    vscode.postMessage({
+      type: 'elicitationResponse',
+      requestId,
+      action: 'cancel',
+    });
+    onRespond(requestId, 'cancel');
+  }, [requestId, onRespond]);
+
+  const isApproval = fieldNames.length === 0;
+
+  const actionLabel =
+    submittedAction === 'accept'
+      ? isApproval
+        ? 'Approved'
+        : 'Submitted'
+      : submittedAction === 'decline'
+        ? 'Declined'
+        : submittedAction === 'cancel'
+          ? 'Dismissed'
+          : undefined;
+
+  return (
+    <div style={styles.elicitCard}>
+      <div style={styles.elicitHeader}>
+        <span
+          className={`codicon ${disabled ? 'codicon-check' : 'codicon-question'}`}
+          style={{ fontSize: 14, flexShrink: 0 }}
+        />
+        <span style={styles.elicitTitle}>
+          {isApproval ? 'Approval requested' : 'Input requested'}
+        </span>
+        {!disabled && (
+          <button onClick={handleCancel} style={styles.elicitDismiss} title="Dismiss">
+            <span className="codicon codicon-close" />
+          </button>
+        )}
+      </div>
+
+      <div style={styles.elicitMessage}>{message}</div>
+
+      {fieldNames.length > 0 && (
+        <div style={styles.elicitFields}>
+          {fieldNames.map((key) => {
+            const fieldSchema = properties[key];
+            const isStringField = getFieldType(fieldSchema) === 'string';
+            return (
+              <ElicitationField
+                key={key}
+                name={key}
+                schema={fieldSchema}
+                value={values[key]}
+                onChange={handleChange}
+                required={requiredFields.has(key)}
+                disabled={disabled}
+                onInferContext={isStringField ? handleInferContext : undefined}
+                inferring={inferringField === key}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      <div style={styles.elicitActions}>
+        {disabled ? (
+          <span style={styles.elicitStatusLabel}>{actionLabel}</span>
+        ) : (
+          <>
+            <button onClick={handleSubmit} style={styles.elicitSubmit}>
+              {isApproval ? 'Approve' : 'Submit'}
+            </button>
+            <button onClick={handleDecline} style={styles.elicitDecline}>
+              Decline
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Option displayed in a tool-selection elicitation card. */
+interface ToolSelectionOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/** Extracts tool-selection options from the elicitation schema's `selection` field. */
+function getToolSelectionOptions(schema: ElicitationSchema): ToolSelectionOption[] {
+  const selectionField = schema.properties?.selection;
+  if (!selectionField) {
+    return [];
+  }
+  const options = (selectionField.oneOf ?? selectionField.anyOf) as
+    | { const: string; title?: string; description?: string }[]
+    | undefined;
+  if (!Array.isArray(options)) {
+    return [];
+  }
+  return options.map((o) => ({
+    value: o.const,
+    label: o.title ?? o.const,
+    description: o.description,
+  }));
+}
+
+/** Button-style elicitation card for selecting one option from a list. */
+function ToolSelectionCard({
+  requestId,
+  message,
+  schema,
+  status,
+  selectedLabel,
+  onRespond,
+}: {
+  requestId: string;
+  message: string;
+  schema: ElicitationSchema;
+  status: 'pending' | 'submitted';
+  selectedLabel?: string;
+  onRespond: (requestId: string, action: 'accept' | 'decline' | 'cancel', label?: string) => void;
+}) {
+  const options = getToolSelectionOptions(schema);
+  const disabled = status === 'submitted';
+
+  const handleSelect = useCallback(
+    (option: ToolSelectionOption) => {
+      if (disabled) {
+        return;
+      }
+      vscode.postMessage({
+        type: 'elicitationResponse',
+        requestId,
+        action: 'accept',
+        content: { selection: option.value },
+      });
+      onRespond(requestId, 'accept', option.label);
+    },
+    [requestId, disabled, onRespond]
+  );
+
+  const handleDismiss = useCallback(() => {
+    vscode.postMessage({
+      type: 'elicitationResponse',
+      requestId,
+      action: 'cancel',
+    });
+    onRespond(requestId, 'cancel');
+  }, [requestId, onRespond]);
+
+  return (
+    <div style={styles.elicitCard}>
+      <div style={styles.elicitHeader}>
+        <span
+          className={`codicon ${disabled ? 'codicon-check' : 'codicon-split-horizontal'}`}
+          style={{ fontSize: 14, flexShrink: 0 }}
+        />
+        <span style={styles.elicitTitle}>Tool selection</span>
+        {!disabled && (
+          <button onClick={handleDismiss} style={styles.elicitDismiss} title="Dismiss">
+            <span className="codicon codicon-close" />
+          </button>
+        )}
+      </div>
+
+      <div style={styles.elicitMessage}>{message}</div>
+
+      <div style={styles.toolSelectionGrid}>
+        {disabled && selectedLabel ? (
+          <div style={styles.toolSelectionSelected}>
+            <span className="codicon codicon-check" style={{ fontSize: 12, flexShrink: 0 }} />
+            <span>{selectedLabel}</span>
+          </div>
+        ) : (
+          options.map((option) => (
+            <button
+              key={option.value}
+              onClick={() => handleSelect(option)}
+              disabled={disabled}
+              style={styles.toolSelectionButton}
+            >
+              <span style={styles.toolSelectionLabel}>{option.label}</span>
+              {option.description && (
+                <span style={styles.toolSelectionDesc}>{option.description}</span>
+              )}
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Animated thinking indicator shown while the assistant is processing. */
+const THINKING_LABELS = [
+  // Classic thinking synonyms
+  'Pondering',
+  'Cogitating',
+  'Cerebrating',
+  'Contemplating',
+  'Deliberating',
+  'Musing',
+  'Mulling',
+  'Ruminating',
+  'Philosophising',
+  'Considering',
+  // Cooking / food metaphors
+  'Baking',
+  'Brewing',
+  'Simmering',
+  'Marinating',
+  'Stewing',
+  'Fermenting',
+  'Caramelizing',
+  'Concocting',
+  'Percolating',
+  'Incubating',
+  'Flambéing',
+  'Garnishing',
+  // Build / craft verbs
+  'Crafting',
+  'Forging',
+  'Architecting',
+  'Composing',
+  'Hatching',
+  'Conjuring',
+  'Crystallizing',
+  'Manifesting',
+  // Motion / exploration
+  'Meandering',
+  'Gallivanting',
+  'Spelunking',
+  'Wandering',
+  'Puttering',
+  'Frolicking',
+  'Galloping',
+  // Music & dance
+  "Beboppin'",
+  'Boogieing',
+  'Grooving',
+  'Jiving',
+  'Shimmying',
+  'Harmonizing',
+  'Choreographing',
+  'Vibing',
+  // Pure whimsy
+  'Boondoggling',
+  'Flibbertigibbeting',
+  'Discombobulating',
+  'Dilly-dallying',
+  'Schlepping',
+  'Hullaballooing',
+  'Wibbling',
+  // Self-referential
+  'RAIing',
+  'Gitifying',
+  'Bootstrapping',
+  'Reticulating',
+];
+
+function ThinkingIndicator() {
+  const label = useMemo(
+    () => THINKING_LABELS[Math.floor(Math.random() * THINKING_LABELS.length)],
+    []
+  );
+  return (
+    <div style={styles.thinking}>
+      <span
+        className="codicon codicon-loading codicon-modifier-spin"
+        style={{ fontSize: 14, opacity: 0.5, marginRight: 6 }}
+      />
+      <span style={styles.thinkingLabel}>{label}</span>
+      <span style={styles.thinkingDots}>
+        <span style={styles.thinkingDot} />
+        <span style={{ ...styles.thinkingDot, animationDelay: '0.2s' }} />
+        <span style={{ ...styles.thinkingDot, animationDelay: '0.4s' }} />
+      </span>
+    </div>
+  );
+}
+
+/** Collapsible block showing the assistant's thinking/reasoning process. Auto-collapses on completion. */
+function ThinkingBlockEntry({
+  content,
+  status,
+  startedAt,
+  endedAt,
+}: {
+  content: string;
+  status: 'streaming' | 'done';
+  startedAt?: number;
+  endedAt?: number;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const prevStatusRef = useRef(status);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const streamingLabel = useMemo(
+    () => THINKING_LABELS[Math.floor(Math.random() * THINKING_LABELS.length)],
+    []
+  );
+
+  useEffect(() => {
+    if (prevStatusRef.current === 'streaming' && status === 'done') {
+      setExpanded(false);
+    }
+    prevStatusRef.current = status;
+  }, [status]);
+
+  // Auto-scroll to bottom as new thinking content streams in
+  useEffect(() => {
+    if (status === 'streaming' && contentRef.current) {
+      contentRef.current.scrollTop = contentRef.current.scrollHeight;
+    }
+  }, [content, status]);
+
+  const isStreaming = status === 'streaming';
+
+  // Split accumulated text into per-chunk lines for the timeline.
+  // Non-empty lines become individual bullets; any in-progress partial
+  // line (no trailing \n) is kept as the last item while streaming.
+  const rawLines = content.split('\n');
+  const displayLines: string[] = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const trimmed = rawLines[i].trim();
+    if (trimmed.length > 0) {
+      displayLines.push(trimmed);
+    } else if (i === rawLines.length - 1 && isStreaming && displayLines.length > 0) {
+      // trailing partial empty — cursor goes on the last real line, nothing to add
+    }
+  }
+  if (displayLines.length === 0) {
+    displayLines.push('');
+  }
+
+  return (
+    <div style={styles.thinkingBlock}>
+      <div style={styles.thinkingBlockHeader} onClick={() => setExpanded((e) => !e)}>
+        {isStreaming ? (
+          <span
+            className="codicon codicon-loading codicon-modifier-spin"
+            style={{ marginRight: 6, fontSize: 14, opacity: 0.6 }}
+          />
+        ) : (
+          <span
+            className="codicon codicon-lightbulb"
+            style={{ marginRight: 6, fontSize: 14, opacity: 0.6 }}
+          />
+        )}
+        <span style={styles.thinkingBlockLabel}>
+          {isStreaming ? `${streamingLabel}…` : 'Thought process'}
+        </span>
+        {startedAt != null && (
+          <span style={styles.thinkingBlockDuration}>
+            🕐 <LiveDuration startedAt={startedAt} endedAt={endedAt} />
+          </span>
+        )}
+        <span
+          className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`}
+          style={{
+            marginLeft: startedAt == null ? 'auto' : undefined,
+            opacity: 0.6,
+            flexShrink: 0,
+          }}
+        />
+      </div>
+      {expanded && (
+        <div ref={contentRef} style={styles.thinkingBlockContent}>
+          {displayLines.map((line, idx) => {
+            const isLast = idx === displayLines.length - 1;
+            return (
+              <div key={idx} style={styles.thinkingTimelineItem}>
+                <div style={styles.thinkingTimelineLeft}>
+                  <div
+                    style={{
+                      ...styles.thinkingTimelineDot,
+                      ...(isLast && isStreaming ? styles.thinkingTimelineDotActive : {}),
+                    }}
+                  />
+                  {!isLast && <div style={styles.thinkingTimelineLine} />}
+                </div>
+                <div style={{ ...styles.thinkingTimelineText, paddingBottom: isLast ? 4 : 10 }}>
+                  {line}
+                  {isLast && isStreaming && <span style={styles.thinkingCursor} />}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- Model switcher ---
+
+interface ModelOption {
+  id: string;
+  label: string;
+}
+
+/** Static fallback shown before IH models are fetched, and permanent non-IH options. */
+const IH_PLACEHOLDER: ModelOption = { id: 'integration-hub', label: 'Integration Hub' };
+const STATIC_MODELS: ModelOption[] = [
+  { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
+  { id: 'claude-haiku-3-5-20241022', label: 'Claude Haiku 3.5' },
+];
+
+/** Ask / Agent mode toggle — sits left of the model switcher in the input toolbar. */
+function ModeToggle({
+  mode,
+  onChange,
+}: {
+  mode: 'ask' | 'agent';
+  onChange: (mode: 'ask' | 'agent') => void;
+}) {
+  return (
+    <div style={styles.modeToggle}>
+      <button
+        style={{
+          ...styles.modeToggleBtn,
+          ...(mode === 'ask' ? styles.modeToggleBtnActive : {}),
+        }}
+        onClick={() => onChange('ask')}
+        title="Ask Mode — Q&A only, no tools or workflow"
+      >
+        <span
+          className="codicon codicon-comment-discussion"
+          style={{ fontSize: 11, marginRight: 4 }}
+        />
+        Ask
+      </button>
+      <button
+        style={{
+          ...styles.modeToggleBtn,
+          ...(mode === 'agent' ? styles.modeToggleBtnActive : {}),
+        }}
+        onClick={() => onChange('agent')}
+        title="Agent Mode — full tool loop and workflow orchestration"
+      >
+        <span className="codicon codicon-tools" style={{ fontSize: 11, marginRight: 4 }} />
+        Agent
+      </button>
+    </div>
+  );
+}
+
+function ModelSwitcher({
+  value,
+  ihModels,
+  onChange,
+}: {
+  value: string;
+  ihModels: ModelOption[];
+  onChange: (id: string) => void;
+}) {
+  const options: ModelOption[] =
+    ihModels.length > 0 ? ihModels : [IH_PLACEHOLDER, ...STATIC_MODELS];
+
+  const handleChange = useCallback(
+    (newModel: string) => {
+      onChange(newModel);
+    },
+    [onChange]
+  );
+
+  return (
+    <div className="model-switcher" style={styles.modelSwitcher}>
+      <span className="codicon codicon-hubot" style={styles.modelIcon} />
+      <select
+        value={value}
+        onChange={(e) => handleChange(e.target.value)}
+        style={styles.modelSelect}
+      >
+        {options.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// --- Main App ---
+
+interface LegacyPersistedState {
+  entries?: ChatEntry[];
+  entryCounter?: number;
+}
+
+/** Loads persisted chat state from the webview state API, migrating legacy single-session format. */
+function loadPersistedState(): PersistedState | undefined {
+  const raw = vscode.getState<PersistedState & LegacyPersistedState>();
+  if (!raw) {
+    return undefined;
+  }
+  if (raw.tabs?.length) {
+    return {
+      tabs: raw.tabs,
+      activeSessionId: raw.activeSessionId ?? null,
+      entryCounter: raw.entryCounter ?? 0,
+    };
+  }
+  if (Array.isArray(raw.entries) && raw.entries.length > 0) {
+    return {
+      tabs: [{ id: 'legacy', name: 'Chat', entries: raw.entries }],
+      activeSessionId: 'legacy',
+      entryCounter: raw.entryCounter ?? 0,
+    };
+  }
+  return undefined;
+}
+
+export function App() {
+  const persisted = useRef(loadPersistedState());
+
+  const [tabs, setTabs] = useState<SessionTab[]>(() => persisted.current?.tabs ?? []);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(
+    () => persisted.current?.activeSessionId ?? null
+  );
+  const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [selectedModel, setSelectedModel] = useState(IH_PLACEHOLDER.id);
+  const [ihModels, setIhModels] = useState<ModelOption[]>([]);
+  const [chatMode, setChatMode] = useState<'ask' | 'agent'>('agent');
+  const [activeClientName, setActiveClientName] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  // ── File attachment state ───────────────────────────────────────────────────
+  /** Small text file attached by the user via the "+" button. Cleared after send. */
+  const [attachment, setAttachment] = useState<{
+    filename: string;
+    contentType: string;
+    content: string;
+  } | null>(null);
+  /** True while the extension host is uploading the attachment to S3. */
+  const [attachmentUploading, setAttachmentUploading] = useState(false);
+  /** Validation error shown when an unsupported file type is selected. */
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // ───────────────────────────────────────────────────────────────────────────
+  // ── Idle session state ──────────────────────────────────────────────────────
+  const [idleModalVisible, setIdleModalVisible] = useState(false);
+  const [idleCountdown, setIdleCountdown] = useState(IDLE_COUNTDOWN_SECONDS);
+  // Ref that always mirrors idleModalVisible so event-listener callbacks
+  // (which close over the ref, not state) can read the live value without
+  // needing to be re-registered on every render.
+  const idleModalVisibleRef = useRef(false);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  // ───────────────────────────────────────────────────────────────────────────
+  const [thinking, setThinking] = useState(false);
+  const [thinkingSubLabel, setThinkingSubLabel] = useState('Processing...');
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const [pptGeneratingChatId, setPptGeneratingChatId] = useState<string | null>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const userScrolledUpRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const entryIdRef = useRef(persisted.current?.entryCounter ?? 0);
+  const nextEntryId = useCallback(() => `entry-${entryIdRef.current++}`, []);
+
+  // Always-current refs used by the flush-on-hide effect below.
+  // These mirror their state counterparts so the event listener doesn't need
+  // to be re-registered on every render.
+  const tabsRef = useRef(tabs);
+  const activeSessionIdRef = useRef(activeSessionId);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  });
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  });
+
+  const streamingSessionRef = useRef<string | null>(null);
+  // Set to true during silent/background turns (e.g. sign-in) so the THINKING
+  // header is suppressed — output streams directly as assistant text.
+  const suppressThinkingRef = useRef(false);
+  // ID of the single thinking entry that accumulates all execution-step labels.
+  // Set on first stepStarted, cleared when execution finishes (Complete lifecycle or error).
+  const executionThinkingIdRef = useRef<string | null>(null);
+
+  const activeTab = tabs.find((t) => t.id === activeSessionId);
+  const entries = activeTab?.entries ?? [];
+
+  const updateSessionEntries = useCallback(
+    (sessionId: string, updater: (prev: ChatEntry[]) => ChatEntry[]) => {
+      setTabs((prev) =>
+        prev.map((tab) => (tab.id === sessionId ? { ...tab, entries: updater(tab.entries) } : tab))
+      );
+    },
+    []
+  );
+
+  // ── Idle session helpers ────────────────────────────────────────────────────
+
+  /** Shows the warning modal and keeps the ref in sync. */
+  const showIdleModal = useCallback(() => {
+    idleModalVisibleRef.current = true;
+    setIdleModalVisible(true);
+  }, []);
+
+  /** Hides the warning modal and keeps the ref in sync. */
+  const hideIdleModal = useCallback(() => {
+    idleModalVisibleRef.current = false;
+    setIdleModalVisible(false);
+  }, []);
+
+  /**
+   * Resets (or starts) the idle timer.
+   *
+   * Only stable refs and module-level constants are used here so this
+   * callback never needs to be recreated, and event listeners don't need
+   * to be re-attached after every render.
+   */
+  const resetIdleTimer = useCallback(() => {
+    clearTimeout(idleTimerRef.current);
+    clearInterval(countdownIntervalRef.current);
+    hideIdleModal();
+    setIdleCountdown(IDLE_COUNTDOWN_SECONDS);
+
+    idleTimerRef.current = setTimeout(() => {
+      showIdleModal();
+      let remaining = IDLE_COUNTDOWN_SECONDS;
+      countdownIntervalRef.current = setInterval(() => {
+        remaining -= 1;
+        setIdleCountdown(remaining);
+        if (remaining <= 0) {
+          clearInterval(countdownIntervalRef.current);
+          // Auto sign-out: hide modal then notify host.
+          idleModalVisibleRef.current = false;
+          setIdleModalVisible(false);
+          vscode.postMessage({ type: 'idleSignOut' });
+        }
+      }, 1000);
+    }, IDLE_WARNING_MS);
+  }, [hideIdleModal, showIdleModal]);
+
+  const handleStaySignedIn = useCallback(() => {
+    // Dismiss the modal and restart the timer immediately (optimistic).
+    // The host will confirm with `sessionRefreshed` which calls resetIdleTimer again.
+    resetIdleTimer();
+    vscode.postMessage({ type: 'refreshSession' });
+  }, [resetIdleTimer]);
+
+  const handleIdleSignOut = useCallback(() => {
+    clearTimeout(idleTimerRef.current);
+    clearInterval(countdownIntervalRef.current);
+    hideIdleModal();
+    vscode.postMessage({ type: 'idleSignOut' });
+  }, [hideIdleModal]);
+
+  // Idle session manager — activates once authenticated, torn down on sign-out.
+  useEffect(() => {
+    if (authRequired) {
+      // Signed out: clean up any running timers.
+      clearTimeout(idleTimerRef.current);
+      clearInterval(countdownIntervalRef.current);
+      hideIdleModal();
+      return;
+    }
+
+    // User is authenticated: start the idle clock.
+    resetIdleTimer();
+
+    /**
+     * KEY FIX — modal freeze:
+     * Activity events only reset the timer when the modal is NOT visible.
+     * idleModalVisibleRef.current is always current (it's a ref, not closed-over state),
+     * so this guard works correctly even though the listener is registered once.
+     */
+    const handleActivity = () => {
+      if (!idleModalVisibleRef.current) {
+        resetIdleTimer();
+      }
+    };
+
+    document.addEventListener('mousemove', handleActivity);
+    document.addEventListener('keydown', handleActivity);
+    document.addEventListener('mousedown', handleActivity);
+    document.addEventListener('touchstart', handleActivity);
+
+    return () => {
+      clearTimeout(idleTimerRef.current);
+      clearInterval(countdownIntervalRef.current);
+      document.removeEventListener('mousemove', handleActivity);
+      document.removeEventListener('keydown', handleActivity);
+      document.removeEventListener('mousedown', handleActivity);
+      document.removeEventListener('touchstart', handleActivity);
+    };
+  }, [authRequired, resetIdleTimer, hideIdleModal]);
+
+  // ───────────────────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      vscode.setState<PersistedState>({
+        tabs,
+        activeSessionId,
+        entryCounter: entryIdRef.current,
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [tabs, activeSessionId]);
+
+  // Flush state synchronously whenever the webview is hidden or unloaded so
+  // history is never lost when the panel is destroyed within the debounce window.
+  useEffect(() => {
+    const flush = () => {
+      vscode.setState<PersistedState>({
+        tabs: tabsRef.current,
+        activeSessionId: activeSessionIdRef.current,
+        entryCounter: entryIdRef.current,
+      });
+    };
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
+      // Also flush on component unmount
+      flush();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      if (!isRecord(event.data) || typeof event.data.type !== 'string') {
+        return;
+      }
+      const msg = event.data as IncomingMessage;
+      const target = () => streamingSessionRef.current;
+
+      switch (msg.type) {
+        case 'sessionCreated':
+          // Only add a new tab if this session ID isn't already in state.
+          // handleWebviewReady re-sends sessionCreated for ALL existing sessions
+          // when the view reconnects — without this guard we'd accumulate empty
+          // duplicate tabs and eventually lose the persisted entries.
+          setTabs((prev) =>
+            prev.some((t) => t.id === msg.sessionId)
+              ? prev
+              : [...prev, { id: msg.sessionId, name: msg.name, entries: [] }]
+          );
+          setActiveSessionId(msg.sessionId);
+          break;
+
+        case 'sessionSwitched':
+          setActiveSessionId(msg.sessionId);
+          break;
+
+        case 'sessionClosed': {
+          setTabs((prev) => prev.filter((t) => t.id !== msg.sessionId));
+          if (msg.newActiveSessionId) {
+            setActiveSessionId(msg.newActiveSessionId);
+          }
+          break;
+        }
+
+        case 'init':
+          setActiveSessionId(msg.sessionId);
+          break;
+
+        case 'persistState':
+          if (msg.state !== undefined && msg.state !== null) {
+            const current = vscode.getState() as Record<string, unknown> | undefined;
+            vscode.setState({ ...(current ?? {}), ...(msg.state as Record<string, unknown>) });
+          }
+          break;
+
+        case 'resumeTurn': {
+          const sid = msg.snapshot.sessionId;
+          streamingSessionRef.current = sid;
+          suppressThinkingRef.current = msg.snapshot.suppressThinking ?? false;
+          setStreaming(msg.snapshot.streaming);
+          setThinking(
+            msg.snapshot.streaming &&
+              (msg.snapshot.thinkingText.trim().length > 0 ||
+                msg.snapshot.assistantText.length === 0)
+          );
+
+          updateSessionEntries(sid, (prev) =>
+            applyResumedTurnEntries(prev, msg.snapshot, nextEntryId)
+          );
+          break;
+        }
+
+        case 'thinking':
+          // If streamingSessionRef was cleared by a prior messageDone (e.g. between
+          // execution steps), restore it so isActiveStreaming becomes true and the
+          // ThinkingIndicator / ThinkingBlockEntry are visible for this LLM call.
+          if (!streamingSessionRef.current && activeSessionIdRef.current) {
+            streamingSessionRef.current = activeSessionIdRef.current;
+            setStreaming(true);
+          }
+          setThinking(true);
+          // Do NOT override the sub-label here — journeyLifecycle events already
+          // set context-appropriate labels ("Fetching from memory..." for Context
+          // Gathering, "Analyzing..." for planning).
+          break;
+
+        case 'thinkingDelta': {
+          // Use the streaming session if active; fall back to the active session so
+          // thinking from execution-step LLM calls (which arrive after messageDone
+          // has nulled streamingSessionRef) are still captured and displayed.
+          const sid = target() ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          if (!streamingSessionRef.current) {
+            streamingSessionRef.current = sid;
+            setStreaming(true);
+          }
+          setThinking(false);
+          updateSessionEntries(sid, (prev) => {
+            // Fast path: last entry is still a streaming thinking block — append.
+            const last = prev[prev.length - 1];
+            if (last?.type === 'thinking' && last.status === 'streaming') {
+              return [...prev.slice(0, -1), { ...last, content: last.content + msg.text }];
+            }
+            // Slow path: reasoning_content can arrive interleaved after content chunks.
+            // Search backwards within the current turn only — stop at the user entry so we
+            // never append to a thinking block that belongs to a previous turn.
+            for (let i = prev.length - 1; i >= 0; i--) {
+              const e = prev[i];
+              if (e.type === 'user') {
+                break;
+              } // turn boundary — don't cross into prior turns
+              if (e.type === 'thinking') {
+                return [
+                  ...prev.slice(0, i),
+                  { ...e, content: e.content + msg.text },
+                  ...prev.slice(i + 1),
+                ];
+              }
+            }
+            // No prior thinking block — insert one right after the last user entry so the
+            // thinking block always appears at the top of the current turn's response,
+            // even when reasoning tokens arrive late (after text/lifecycle events).
+            const newThinkingEntry = {
+              id: nextEntryId(),
+              type: 'thinking' as const,
+              content: msg.text,
+              status: 'streaming' as const,
+              startedAt: Date.now(),
+            };
+            const lastUserIdx = prev.reduceRight(
+              (found, e, idx) => (found !== -1 ? found : e.type === 'user' ? idx : -1),
+              -1
+            );
+            const insertAt = lastUserIdx === -1 ? prev.length : lastUserIdx + 1;
+            return [...prev.slice(0, insertAt), newThinkingEntry, ...prev.slice(insertAt)];
+          });
+          break;
+        }
+
+        case 'textDelta': {
+          // Same fallback as thinkingDelta — execution-step responses arrive after
+          // messageDone has cleared streamingSessionRef.
+          const sid = target() ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          if (!streamingSessionRef.current) {
+            streamingSessionRef.current = sid;
+            setStreaming(true);
+          }
+          setThinking(false);
+          updateSessionEntries(sid, (prev) => {
+            // Do NOT finalize thinking here — keep the thinking block visible and streaming
+            // while the assistant response builds below it. finalizeAllEntries() on messageDone
+            // will mark it done and auto-collapse once the full turn is complete.
+            const last = prev[prev.length - 1];
+            if (last?.type === 'assistant') {
+              const appended = [
+                ...prev.slice(0, -1),
+                { ...last, content: last.content + msg.text },
+              ];
+              return scrubLatestAssistantEntry(appended);
+            }
+            return scrubLatestAssistantEntry([
+              ...prev,
+              { id: nextEntryId(), type: 'assistant', content: msg.text },
+            ]);
+          });
+          break;
+        }
+
+        case 'toolStart': {
+          // Same fallback — tool calls from execution-step LLM calls.
+          const sid = target() ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          if (!streamingSessionRef.current) {
+            streamingSessionRef.current = sid;
+            setStreaming(true);
+          }
+          setThinking(false);
+          setThinkingSubLabel('Processing...');
+          updateSessionEntries(sid, (prev) => [
+            ...finalizeThinkingEntries(prev),
+            {
+              id: nextEntryId(),
+              type: 'tool',
+              name: msg.name,
+              status: 'pending',
+            },
+          ]);
+          break;
+        }
+
+        case 'toolUse': {
+          const sid = target();
+          if (!sid) {
+            break;
+          }
+          setThinking(false);
+          updateSessionEntries(sid, (prev) =>
+            patchOldestToolEntry(prev, msg.name, 'pending', {
+              input: msg.input,
+            })
+          );
+          break;
+        }
+
+        case 'toolRunning': {
+          const sid = target();
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            patchOldestToolEntry(prev, msg.name, 'pending', {
+              status: 'running',
+              startedAt: Date.now(),
+            })
+          );
+          break;
+        }
+
+        case 'toolDone':
+        case 'toolResult': {
+          const sid = target();
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            patchOldestToolEntry(prev, msg.name, 'running', {
+              status: 'done',
+              endedAt: Date.now(),
+              ...(msg.type === 'toolResult' ? { result: msg.result } : {}),
+            })
+          );
+          break;
+        }
+
+        case 'toolFailed': {
+          const sid = target();
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            patchOldestToolEntry(prev, msg.name, 'running', {
+              status: 'failed',
+              endedAt: Date.now(),
+              result: msg.error,
+            })
+          );
+          break;
+        }
+
+        case 'toolProgress': {
+          const sid = target();
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            patchOldestToolEntry(prev, msg.name, 'running', {
+              progress: msg.progress,
+              total: msg.total,
+            })
+          );
+          break;
+        }
+
+        case 'messageDone': {
+          const doneSid = target() ?? activeSessionIdRef.current;
+          const execThinkId = executionThinkingIdRef.current;
+          if (doneSid) {
+            updateSessionEntries(doneSid, (prev) => {
+              const finalized = finalizeAllEntries(prev);
+              // If we're mid-execution, revert the execution thinking block back to
+              // streaming so it stays open and accumulates the next step's content.
+              if (execThinkId) {
+                return finalized.map((e) =>
+                  e.id === execThinkId && e.type === 'thinking'
+                    ? { ...e, status: 'streaming' as const }
+                    : e
+                );
+              }
+              return scrubLatestAssistantEntry(finalized);
+            });
+          }
+          setStreaming(false);
+          setThinking(false);
+          setStopping(false);
+          setThinkingSubLabel('Processing...');
+          streamingSessionRef.current = null;
+          suppressThinkingRef.current = false;
+          break;
+        }
+
+        case 'error': {
+          const sid = target() ?? activeSessionIdRef.current;
+          // Execution is over — let the thinking block finalize on next messageDone.
+          executionThinkingIdRef.current = null;
+          setStreaming(false);
+          setThinking(false);
+          setStopping(false);
+          setThinkingSubLabel('Processing...');
+          streamingSessionRef.current = null;
+          suppressThinkingRef.current = false;
+          if (sid) {
+            updateSessionEntries(sid, (prev) => [
+              ...prev,
+              { id: nextEntryId(), type: 'error', message: msg.message },
+            ]);
+          }
+          break;
+        }
+
+        case 'journeyAction': {
+          const sid = target() ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          setStreaming(true);
+          setThinking(true);
+          streamingSessionRef.current = sid;
+          updateSessionEntries(sid, (prev) => {
+            const base = { id: nextEntryId(), type: 'journeyAction' as const };
+            const builder = JOURNEY_ACTION_BUILDERS[msg.action] ?? JOURNEY_ACTION_BUILDERS.add;
+            const entry = builder(base, msg);
+            return [...prev, entry];
+          });
+          break;
+        }
+
+        case 'elicitation': {
+          const sid = target() ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) => [
+            ...prev,
+            {
+              id: nextEntryId(),
+              type: 'elicitation',
+              requestId: msg.requestId,
+              message: msg.message,
+              schema: msg.schema,
+              status: 'pending',
+              ...(msg.variant ? { variant: msg.variant } : {}),
+            },
+          ]);
+          break;
+        }
+
+        case 'model':
+          setSelectedModel(msg.model);
+          break;
+
+        case 'clientName':
+          setActiveClientName(msg.name);
+          break;
+
+        case 'journeyLifecycle': {
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          // Map explicit backend eventStatus to live sub-labels.
+          // 'Matching Agents' uses data.status to distinguish started vs completed.
+          let nextSubLabel: string;
+          if (msg.eventStatus === 'Matching Agents') {
+            const dataStatus = typeof msg.data?.status === 'string' ? msg.data.status : '';
+            if (dataStatus === 'completed') {
+              const stepCount =
+                typeof msg.data?.step_count === 'number' ? msg.data.step_count : null;
+              nextSubLabel =
+                stepCount !== null ? `Agents Matched (${stepCount} steps)` : 'Agents Matched';
+            } else {
+              nextSubLabel = 'Matching Agents...';
+            }
+          } else if (msg.eventStatus === 'Thinking') {
+            const em = (msg.eventMessage ?? '').toLowerCase();
+            nextSubLabel =
+              em.includes('context gathering') || em.includes('context_gathering')
+                ? 'Fetching from memory...'
+                : 'Analyzing...';
+          } else {
+            const subLabelMap: Record<string, string> = {
+              Planning: 'Generating plan...',
+              'Awaiting Review': 'Reviewing...',
+              'Plan Approved': 'Plan approved',
+              Executing: 'Processing...',
+              Complete: 'Done',
+            };
+            nextSubLabel = subLabelMap[msg.eventStatus] ?? 'Processing...';
+          }
+          setThinkingSubLabel(nextSubLabel);
+          // Silent turns (sign-in, post-selection greeting) suppress the
+          // journeyLifecycle THINKING card — it's the live status banner that
+          // reads "THINKING / Fetching from memory..." and we don't want it
+          // during background flows. Extended thinking (thinkingDelta) is
+          // unaffected and will still produce the "Thought process" block.
+          if (suppressThinkingRef.current) {
+            break;
+          }
+          // Execution complete — clear the ref so the next messageDone fully
+          // finalizes the accumulated thinking block and it auto-collapses.
+          if (msg.eventStatus === 'Complete') {
+            executionThinkingIdRef.current = null;
+          }
+          updateSessionEntries(sid, (prev) => {
+            // Collapse consecutive journeyLifecycle entries into the latest one
+            const last = prev[prev.length - 1];
+            if (last?.type === 'journeyLifecycle') {
+              return [
+                ...prev.slice(0, -1),
+                {
+                  ...last,
+                  eventStatus: msg.eventStatus,
+                  eventMessage: msg.eventMessage,
+                  data: msg.data,
+                },
+              ];
+            }
+            return [
+              ...prev,
+              {
+                id: nextEntryId(),
+                type: 'journeyLifecycle',
+                eventStatus: msg.eventStatus,
+                eventMessage: msg.eventMessage,
+                data: msg.data,
+              },
+            ];
+          });
+          break;
+        }
+
+        case 'executionPayloadReady': {
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            scrubLatestAssistantEntry([
+              ...prev,
+              {
+                id: nextEntryId(),
+                type: 'executionPayloadReady',
+                workflowId: msg.workflowId,
+                executionPayload: msg.executionPayload,
+              },
+            ])
+          );
+          break;
+        }
+
+
+        case 'contextGathering': {
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) => {
+            // Strip ALL JSON blocks (steps plan array, form object, etc.) from
+            // the most recent assistant entry. Scan backwards because THINKING /
+            // journeyLifecycle entries may have been appended after it.
+            const entries = [...prev];
+            const assistantIdx = entries.reduceRight(
+              (found, e, i) => (found === -1 && e.type === 'assistant' ? i : found),
+              -1
+            );
+            if (assistantIdx !== -1) {
+              const assistantEntry = entries[assistantIdx];
+              if (assistantEntry.type === 'assistant') {
+                // Strip JSON blocks then remove any empty code-fence shells
+                // (```json\n```) that stripJsonBlocks leaves when the only
+                // content inside a fence was the JSON object it removed.
+                const cleaned = stripJsonBlocks(assistantEntry.content)
+                  .replace(/```(?:json)?\n?```/g, '')
+                  .trim();
+                if (cleaned) {
+                  entries[assistantIdx] = { ...assistantEntry, content: cleaned };
+                } else {
+                  // Nothing left after stripping — remove the entry entirely
+                  entries.splice(assistantIdx, 1);
+                }
+              }
+            }
+            return [
+              ...entries,
+              { id: nextEntryId(), type: 'contextGathering', fields: msg.fields, answered: false },
+            ];
+          });
+          break;
+        }
+
+        case 'stepStarted': {
+          // Update live activity label and restore streaming state.
+          const stepLabel = msg.stepName
+            ? `Executing Step ${msg.stepNumber}: ${msg.stepName}...`
+            : `Executing Step ${msg.stepNumber}...`;
+          setThinkingSubLabel(stepLabel);
+
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (sid) {
+            if (!streamingSessionRef.current) {
+              streamingSessionRef.current = sid;
+              setStreaming(true);
+            }
+
+            const execId = executionThinkingIdRef.current;
+            if (execId) {
+              // Append to the single existing execution thinking block.
+              updateSessionEntries(sid, (prev) =>
+                prev.map((e) =>
+                  e.id === execId && e.type === 'thinking'
+                    ? { ...e, content: e.content + '\n' + stepLabel, status: 'streaming' as const }
+                    : e
+                )
+              );
+            } else {
+              // First step of this execution — create the one persistent block.
+              const newId = nextEntryId();
+              executionThinkingIdRef.current = newId;
+              updateSessionEntries(sid, (prev) => [
+                ...finalizeThinkingEntries(prev),
+                {
+                  id: newId,
+                  type: 'thinking' as const,
+                  content: stepLabel,
+                  status: 'streaming' as const,
+                  startedAt: Date.now(),
+                },
+              ]);
+            }
+          }
+          setThinking(true);
+          break;
+        }
+
+        case 'dismissElicitations': {
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (!sid) {
+            break;
+          }
+          updateSessionEntries(sid, (prev) =>
+            prev.map((e) =>
+              e.type === 'elicitation' && e.status === 'pending'
+                ? { ...e, status: 'submitted' as const, submittedAction: 'cancel' as const }
+                : e
+            )
+          );
+          break;
+        }
+
+        case 'authRequired': {
+          setAuthRequired(true);
+          setIhModels([]);
+          setSelectedModel(IH_PLACEHOLDER.id);
+          break;
+        }
+
+        case 'sessionRefreshed': {
+          // Host confirmed the token refresh — restart the idle clock.
+          resetIdleTimer();
+          break;
+        }
+
+        case 'pptGenerating': {
+          // Host acknowledged the request — mark the contextGathering card as generating.
+          const genChatId = typeof msg.chatId === 'string' ? msg.chatId : '';
+          if (genChatId) {
+            setPptGeneratingChatId(genChatId);
+          }
+          break;
+        }
+
+        case 'pptReady': {
+          // BFF returned a pre-signed URL; clear generating state and add download card.
+          setPptGeneratingChatId(null);
+          const presignedUrl = typeof msg.presignedUrl === 'string' ? msg.presignedUrl : '';
+          const chatId = typeof msg.chatId === 'string' ? msg.chatId : '';
+          const pptSid =
+            typeof chatId === 'string' && chatId ? chatId : (activeSessionIdRef.current ?? '');
+          if (presignedUrl && pptSid) {
+            updateSessionEntries(pptSid, (prev) => [
+              ...prev,
+              { id: nextEntryId(), type: 'pptReady' as const, presignedUrl, chatId },
+            ]);
+          }
+          break;
+        }
+
+        case 'pptError': {
+          const errMsg = typeof msg.message === 'string' ? msg.message : 'PPT generation failed.';
+          const errSid = activeSessionIdRef.current ?? '';
+          setPptGeneratingChatId(null);
+          if (errSid) {
+            updateSessionEntries(errSid, (prev) => [
+              ...prev,
+              { id: nextEntryId(), type: 'pptError' as const, message: errMsg },
+            ]);
+          }
+          break;
+        }
+
+        case 'fileUploading': {
+          setAttachmentUploading(true);
+          break;
+        }
+
+        case 'fileUploadDone': {
+          setAttachmentUploading(false);
+          break;
+        }
+
+        case 'availableModels': {
+          const fetchedModels = Array.isArray(msg.models)
+            ? (msg.models as { id: string; label: string }[]).filter(
+                (m) => m.id && m.id !== IH_PLACEHOLDER.id
+              )
+            : [];
+          if (fetchedModels.length > 0) {
+            setIhModels(fetchedModels);
+            setAuthRequired(false);
+            // Auto-select first IH model; keep current selection if it's still in the list.
+            setSelectedModel((prev) =>
+              fetchedModels.some((m) => m.id === prev) ? prev : fetchedModels[0].id
+            );
+          }
+          break;
+        }
+      }
+    };
+
+    window.addEventListener('message', handler);
+    vscode.postMessage({ type: 'ready' });
+    return () => window.removeEventListener('message', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextEntryId, updateSessionEntries, resetIdleTimer]);
+
+  useEffect(() => {
+    if (!userScrolledUpRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [entries, thinking]);
+
+  // Detect when the user manually scrolls up so we stop hijacking their scroll position.
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el) {
+      return;
+    }
+    const handleScroll = () => {
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      userScrolledUpRef.current = distanceFromBottom > 80;
+    };
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    return () => el.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const autoResize = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) {
+      return;
+    }
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT) + 'px';
+  }, []);
+
+  useEffect(autoResize, [input, autoResize]);
+
+  const isActiveStreaming = streamingSessionRef.current === activeSessionId;
+
+  const handleStop = useCallback(() => {
+    if (stopping) {
+      return;
+    }
+    setStopping(true);
+    vscode.postMessage({ type: 'cancelTurn' });
+  }, [stopping]);
+
+  const handleSend = useCallback(
+    (overrideText?: string) => {
+      const text = overrideText ?? input.trim();
+      const att = overrideText ? undefined : attachment;
+      if ((!text && !att) || streaming || attachmentUploading) {
+        return;
+      }
+      // New prompt — snap back to bottom.
+      userScrolledUpRef.current = false;
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      if (activeSessionId) {
+        streamingSessionRef.current = activeSessionId;
+        updateSessionEntries(activeSessionId, (prev) => [
+          ...prev.map((e) =>
+            e.type === 'contextGathering' && !e.answered ? { ...e, answered: true } : e
+          ),
+          { id: nextEntryId(), type: 'user', content: text, attachmentFilename: att?.filename },
+        ]);
+      }
+      setInput('');
+      setAttachment(null);
+      setStreaming(true);
+      setThinking(true);
+      vscode.postMessage({
+        type: 'sendPrompt',
+        text,
+        model: selectedModel,
+        mode: chatMode,
+        attachment: att ?? undefined,
+      });
+    },
+    [
+      input,
+      attachment,
+      attachmentUploading,
+      streaming,
+      activeSessionId,
+      nextEntryId,
+      updateSessionEntries,
+    ]
+  );
+
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    },
+    [handleSend]
+  );
+
+  const handleElicitationRespond = useCallback(
+    (
+      requestId: string,
+      action: 'accept' | 'decline' | 'cancel',
+      content?: Record<string, ElicitationFieldValue>
+    ) => {
+      const sid = streamingSessionRef.current ?? activeSessionId;
+      if (!sid) {
+        return;
+      }
+      updateSessionEntries(sid, (prev) =>
+        prev.map((e) =>
+          e.type === 'elicitation' && e.requestId === requestId
+            ? {
+                ...e,
+                status: 'submitted' as const,
+                submittedAction: action,
+                ...(content ? { submittedContent: content } : {}),
+              }
+            : e
+        )
+      );
+    },
+    [activeSessionId, updateSessionEntries]
+  );
+
+  const handleToolSelectionRespond = useCallback(
+    (requestId: string, action: 'accept' | 'decline' | 'cancel', label?: string) => {
+      const sid = streamingSessionRef.current ?? activeSessionId;
+      if (!sid) {
+        return;
+      }
+      updateSessionEntries(sid, (prev) =>
+        prev.map((e) => {
+          if (e.type !== 'elicitation' || e.requestId !== requestId) {
+            return e;
+          }
+          return {
+            ...e,
+            status: 'submitted' as const,
+            submittedAction: action,
+            ...(label ? { selectedLabel: label } : {}),
+          };
+        })
+      );
+    },
+    [activeSessionId, updateSessionEntries]
+  );
+
+  // Memoised entry render list — only recomputed when entries/chatMode/streaming/labels change.
+  // Avoids re-running groupConsecutiveTools (O(n)) on every unrelated state update.
+  const renderedEntries = useMemo(() => {
+    const lastLifecycleId = [...entries].reverse().find((e) => e.type === 'journeyLifecycle')?.id;
+    const answeredLifecycleIds = new Set<string>();
+    let pendingLifecycleId: string | null = null;
+    for (const e of entries) {
+      if (e.type === 'journeyLifecycle') {
+        pendingLifecycleId = e.id;
+      } else if (e.type === 'assistant' && pendingLifecycleId) {
+        answeredLifecycleIds.add(pendingLifecycleId);
+        pendingLifecycleId = null;
+      }
+    }
+    return groupConsecutiveTools(entries).map((item) => {
+      if (item.kind === 'group') {
+        return <ToolGroup key={item.tools[0].id} tools={item.tools} />;
+      }
+      const entry = item.entry;
+      if (
+        chatMode === 'ask' &&
+        (entry.type === 'journeyLifecycle' ||
+          entry.type === 'executionPayloadReady' ||
+          entry.type === 'contextGathering' ||
+          entry.type === 'journeyAction' ||
+          entry.type === 'tool')
+      ) {
+        return null;
+      }
+      if (entry.type === 'contextGathering') {
+        return (
+          <ContextGatheringCard
+            key={entry.id}
+            entry={entry}
+            selectedModel={selectedModel}
+            chatMode={chatMode}
+            onSend={handleSend}
+          />
+        );
+      }
+      if (entry.type === 'journeyLifecycle') {
+        const isAnswered = answeredLifecycleIds.has(entry.id);
+        const isLast = entry.id === lastLifecycleId;
+        const cardEntry =
+          streaming && isLast ? { ...entry, eventMessage: thinkingSubLabel } : entry;
+        return (
+          <div
+            key={entry.id}
+            style={{
+              overflow: 'hidden',
+              maxHeight: isAnswered ? 0 : 80,
+              opacity: isAnswered ? 0 : 1,
+              transition: 'max-height 0.4s ease, opacity 0.3s ease',
+              pointerEvents: isAnswered ? 'none' : 'auto',
+            }}
+          >
+            <JourneyLifecycleCard entry={cardEntry} />
+          </div>
+        );
+      }
+      const renderer = ENTRY_RENDERERS[entry.type];
+      if (renderer) {
+        return renderer(entry);
+      }
+      if (entry.type === 'journeyAction') {
+        const { id: _id, type: _type, ...cardProps } = entry;
+        return <JourneyActionCard key={entry.id} {...(cardProps as JourneyActionCardProps)} />;
+      }
+      if (entry.type === 'elicitation') {
+        if (entry.variant === 'buttons') {
+          return (
+            <ToolSelectionCard
+              key={entry.id}
+              requestId={entry.requestId}
+              message={entry.message}
+              schema={entry.schema}
+              status={entry.status}
+              selectedLabel={entry.selectedLabel}
+              onRespond={handleToolSelectionRespond}
+            />
+          );
+        }
+        return (
+          <ElicitationForm
+            key={entry.id}
+            requestId={entry.requestId}
+            message={entry.message}
+            schema={entry.schema}
+            status={entry.status}
+            submittedAction={entry.submittedAction}
+            submittedContent={entry.submittedContent}
+            onRespond={handleElicitationRespond}
+          />
+        );
+      }
+      return null;
+    });
+  }, [
+    entries,
+    chatMode,
+    selectedModel,
+    streaming,
+    thinkingSubLabel,
+    handleToolSelectionRespond,
+    handleElicitationRespond,
+  ]);
+
+  return (
+    <div style={styles.container}>
+      <style>{globalCSS}</style>
+
+      {authRequired ? (
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 20,
+            padding: '0 24px',
+            textAlign: 'center',
+          }}
+        >
+          <span
+            className="codicon codicon-hubot"
+            style={{ fontSize: 48, opacity: 0.6, color: 'var(--vscode-foreground)' }}
+          />
+          <div>
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 600,
+                color: 'var(--vscode-foreground)',
+                marginBottom: 6,
+              }}
+            >
+              Welcome to ReInvention AI
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.6, color: 'var(--vscode-foreground)' }}>
+              Sign in to access your AI assistant and models.
+            </div>
+          </div>
+          <button
+            onClick={() => vscode.postMessage({ type: 'requestIhModels' })}
+            style={{
+              background: 'var(--vscode-button-background)',
+              color: 'var(--vscode-button-foreground)',
+              border: 'none',
+              borderRadius: 6,
+              padding: '8px 24px',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span className="codicon codicon-sign-in" />
+            Sign In
+          </button>
+        </div>
+      ) : (
+        <>
+          <div ref={messagesRef} style={styles.messages}>
+            {entries.length === 0 && !isActiveStreaming && (
+              <div style={styles.empty}>
+                <span
+                  className="codicon codicon-comment-discussion"
+                  style={{ fontSize: 32, marginBottom: 8, opacity: 0.3 }}
+                />
+                <span style={{ opacity: 0.5 }}>Start a conversation</span>
+              </div>
+            )}
+
+            <MessageListErrorBoundary>{renderedEntries}</MessageListErrorBoundary>
+
+            {thinking && isActiveStreaming && <ThinkingIndicator />}
+
+            <div ref={bottomRef} />
+          </div>
+
+          <div style={styles.inputArea}>
+            {/* Hidden file input — triggered by the + button */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.md,.markdown"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) {
+                  return;
+                }
+                const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+                if (!['txt', 'md', 'markdown'].includes(ext)) {
+                  setAttachmentError('Only .txt and .md files are supported.');
+                  e.target.value = '';
+                  return;
+                }
+                setAttachmentError(null);
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  const content = ev.target?.result as string;
+                  setAttachment({
+                    filename: file.name,
+                    contentType: file.type || 'text/plain',
+                    content,
+                  });
+                };
+                reader.readAsText(file, 'utf-8');
+                e.target.value = '';
+              }}
+            />
+            {/* File type validation error */}
+            {attachmentError && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: 'var(--vscode-inputValidation-errorForeground, #f48771)',
+                  padding: '2px 4px',
+                }}
+              >
+                {attachmentError}
+              </div>
+            )}
+            {/* Attachment pill — shown when a file is attached */}
+            {attachment && (
+              <div style={styles.attachmentPill}>
+                {attachmentUploading ? (
+                  <span
+                    className="codicon codicon-loading codicon-modifier-spin"
+                    style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
+                    aria-label="Uploading…"
+                  />
+                ) : (
+                  <span
+                    className="codicon codicon-file"
+                    style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
+                  />
+                )}
+                <span
+                  style={{
+                    flex: 1,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {attachment.filename}
+                </span>
+                <button
+                  onClick={() => {
+                    setAttachment(null);
+                    setAttachmentUploading(false);
+                  }}
+                  style={styles.attachmentRemove}
+                  title="Remove attachment"
+                  aria-label="Remove attachment"
+                >
+                  <span className="codicon codicon-close" style={{ fontSize: 10 }} />
+                </button>
+              </div>
+            )}
+            <div style={styles.inputWrapper}>
+              {/* Attach file button — opens file picker */}
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={streaming}
+                style={{
+                  ...styles.attachButton,
+                  opacity: streaming ? 0.4 : attachment ? 1 : 0.7,
+                  color: attachment
+                    ? 'var(--vscode-textLink-foreground)'
+                    : 'var(--vscode-foreground)',
+                }}
+                title="Attach a text file"
+                aria-label="Attach a text file"
+              >
+                <span className="codicon codicon-add" style={{ fontSize: 14 }} />
+              </button>
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={chatMode === 'ask' ? 'Ask a question…' : 'Ask anything…'}
+                disabled={streaming}
+                rows={1}
+                style={styles.textarea}
+              />
+              {streaming ? (
+                <button
+                  onClick={handleStop}
+                  disabled={stopping}
+                  className="stop-btn"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 28,
+                    height: 28,
+                    flexShrink: 0,
+                    background: 'transparent !important',
+                    backgroundColor: 'transparent !important',
+                    border: 'none',
+                    borderRadius: 6,
+                    color: 'var(--vscode-foreground)',
+                    cursor: stopping ? 'default' : 'pointer',
+                    opacity: stopping ? 0.5 : 1,
+                  }}
+                  title="Stop generation"
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 18 18"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle
+                      cx="9"
+                      cy="9"
+                      r="8"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      fill="none"
+                    />
+                    <rect x="5.5" y="5.5" width="7" height="7" rx="1.5" fill="currentColor" />
+                  </svg>
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleSend()}
+                  disabled={!input.trim() && !attachment}
+                  style={{
+                    ...styles.sendButton,
+                    opacity: !input.trim() && !attachment ? 0.4 : 1,
+                  }}
+                  title="Send message"
+                >
+                  <span className="codicon codicon-send" />
+                </button>
+              )}
+            </div>
+            <div style={styles.inputToolbar}>
+              {activeClientName && (
+                <>
+                  <div style={styles.clientBadge} title={`Client engagement: ${activeClientName}`}>
+                    <span
+                      className="codicon codicon-organization"
+                      style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
+                    />
+                    <span style={styles.clientBadgeText}>{activeClientName}</span>
+                  </div>
+                  <div style={styles.toolbarSeparator} />
+                </>
+              )}
+              <ModeToggle mode={chatMode} onChange={setChatMode} />
+              <div style={styles.toolbarSeparator} />
+              <ModelSwitcher
+                value={selectedModel}
+                ihModels={ihModels}
+                onChange={setSelectedModel}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── Idle session warning modal ────────────────────────────────────────
+          Rendered as a fixed overlay independent of authRequired so it sits on
+          top of the full chat UI. Pointer events on the backdrop are disabled
+          so only the dialog buttons are interactive — mouse movement across the
+          backdrop does NOT trigger resetIdleTimer (handled by idleModalVisibleRef). */}
+      {idleModalVisible && !authRequired && (
+        <div style={styles.idleOverlay}>
+          <div style={styles.idleDialog}>
+            <div style={styles.idleDialogIcon}>
+              <span className="codicon codicon-warning" />
+            </div>
+            <div style={styles.idleDialogTitle}>Session expiring soon</div>
+            <div style={styles.idleDialogBody}>
+              You've been inactive. Your session will sign out in
+            </div>
+            <div style={styles.idleDialogCountdown}>{idleCountdown}s</div>
+            <div style={styles.idleDialogActions}>
+              <button style={styles.idleStayButton} onClick={handleStaySignedIn}>
+                Stay Signed In
+              </button>
+              <button style={styles.idleSignOutButton} onClick={handleIdleSignOut}>
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- Styles ---
+
+const styles: Record<string, CSSProperties> = {
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+    height: '100vh',
+    overflow: 'hidden',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 'var(--vscode-font-size)',
+    color: 'var(--vscode-foreground)',
+    lineHeight: 1.6,
+  },
+  messages: {
+    flex: 1,
+    overflowY: 'auto',
+    padding: '12px 16px 8px',
+  },
+  empty: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+    gap: 8,
+    opacity: 0.6,
+  },
+  userBubble: {
+    marginBottom: 16,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+  },
+  userBubbleInner: {
+    maxWidth: '80%',
+    background: 'var(--vscode-notificationsInfoIcon-foreground)',
+    color: 'var(--vscode-button-foreground)',
+    borderRadius: '16px 16px 4px 16px',
+    padding: '5px 10px',
+  },
+  userAttachmentBadge: {
+    display: 'flex',
+    alignItems: 'center',
+    fontSize: 10,
+    opacity: 0.85,
+    marginBottom: 4,
+    background: 'rgba(0,0,0,0.18)',
+    borderRadius: 4,
+    padding: '2px 6px',
+    maxWidth: '100%',
+    overflow: 'hidden',
+  },
+  assistantBubble: {
+    marginBottom: 16,
+  },
+  roleLabel: {
+    fontSize: 12,
+    fontWeight: 600,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    opacity: 0.7,
+    marginBottom: 6,
+  },
+  userContent: {
+    whiteSpace: 'pre-wrap',
+    lineHeight: 1.6,
+    fontSize: 13,
+  },
+  markdown: {
+    lineHeight: 1.6,
+  },
+  thinkingBlock: {
+    marginBottom: 16,
+    border: '1px solid var(--vscode-panel-border)',
+    borderLeft:
+      '3px solid var(--vscode-debugIcon-pauseForeground, var(--vscode-textLink-foreground))',
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  thinkingBlockHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '8px 12px',
+    fontSize: 12,
+    background: 'var(--vscode-sideBar-background)',
+    cursor: 'pointer',
+    userSelect: 'none' as const,
+  },
+  thinkingBlockLabel: {
+    fontWeight: 500,
+    opacity: 0.7,
+  },
+  thinkingBlockDuration: {
+    marginLeft: 'auto',
+    marginRight: 8,
+    fontSize: 11,
+    opacity: 0.55,
+    fontVariantNumeric: 'tabular-nums' as const,
+    whiteSpace: 'nowrap' as const,
+  },
+  thinkingBlockContent: {
+    margin: 0,
+    padding: '8px 14px 4px',
+    maxHeight: 300,
+    overflowY: 'auto' as const,
+    borderTop: '1px solid var(--vscode-panel-border)',
+  },
+  thinkingTimelineItem: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  thinkingTimelineLeft: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'center',
+    width: 10,
+    flexShrink: 0,
+    paddingTop: 4,
+  },
+  thinkingTimelineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: '50%',
+    background: 'var(--vscode-textLink-foreground)',
+    flexShrink: 0,
+    opacity: 0.55,
+  },
+  thinkingTimelineDotActive: {
+    opacity: 1,
+    boxShadow: '0 0 0 2px color-mix(in srgb, var(--vscode-textLink-foreground) 25%, transparent)',
+  },
+  thinkingTimelineLine: {
+    width: 1,
+    flexGrow: 1,
+    minHeight: 10,
+    marginTop: 2,
+    background: 'var(--vscode-panel-border)',
+    opacity: 0.6,
+  },
+  thinkingTimelineText: {
+    fontSize: 12,
+    fontFamily: 'var(--vscode-editor-font-family)',
+    lineHeight: 1.5,
+    opacity: 0.75,
+    wordBreak: 'break-word' as const,
+    whiteSpace: 'pre-wrap' as const,
+    paddingBottom: 10,
+  },
+  thinkingCursor: {
+    display: 'inline-block',
+    width: 2,
+    height: '0.85em',
+    background: 'var(--vscode-foreground)',
+    marginLeft: 1,
+    verticalAlign: 'text-bottom',
+    animation: 'blink 1s step-start infinite',
+    opacity: 0.7,
+  },
+  toolGroupBlock: {
+    marginBottom: 16,
+    border: '2px solid var(--vscode-panel-border)',
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  toolGroupHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '10px 14px',
+    fontSize: 13,
+    fontWeight: 700,
+    background: 'var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background))',
+    cursor: 'pointer',
+    userSelect: 'none' as const,
+    letterSpacing: '0.02em',
+    borderBottom: '2px solid var(--vscode-panel-border)',
+  },
+  toolGroupName: {
+    fontFamily: 'var(--vscode-editor-font-family)',
+    fontWeight: 700,
+    fontSize: 13,
+    flexShrink: 0,
+  },
+  toolBlock: {
+    marginBottom: 16,
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  toolHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '8px 12px',
+    fontSize: 12,
+    background: 'var(--vscode-sideBar-background)',
+    cursor: 'pointer',
+    userSelect: 'none' as const,
+  },
+  toolName: {
+    fontFamily: 'var(--vscode-editor-font-family)',
+    fontWeight: 500,
+    flexShrink: 0,
+  },
+  toolSummary: {
+    marginLeft: 8,
+    fontSize: 11,
+    opacity: 0.55,
+    fontFamily: 'var(--vscode-editor-font-family)',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap' as const,
+    minWidth: 0,
+    flex: '1 1 0',
+  },
+  toolDuration: {
+    marginLeft: 'auto',
+    fontSize: 11,
+    opacity: 0.5,
+    fontFamily: 'var(--vscode-editor-font-family)',
+    flexShrink: 0,
+  },
+  toolCancel: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 20,
+    height: 20,
+    marginLeft: 'auto',
+    background: 'transparent',
+    border: 'none',
+    color: 'var(--vscode-foreground)',
+    cursor: 'pointer',
+    opacity: 0.5,
+    borderRadius: 3,
+    fontSize: 12,
+    flexShrink: 0,
+  },
+  toolResult: {
+    margin: 0,
+    padding: '8px 10px',
+    fontSize: 12,
+    fontFamily: 'var(--vscode-editor-font-family)',
+    background: 'var(--vscode-textCodeBlock-background)',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-all',
+    maxHeight: 200,
+    overflowY: 'auto',
+    borderTop: '1px solid var(--vscode-panel-border)',
+  },
+  errorBlock: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    padding: '8px 10px',
+    marginBottom: 12,
+    fontSize: 12,
+    color: 'var(--vscode-errorForeground)',
+    background: 'var(--vscode-inputValidation-errorBackground, transparent)',
+    borderRadius: 6,
+    border: '1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground))',
+    wordBreak: 'break-word' as const,
+    overflowWrap: 'anywhere' as const,
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  thinking: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '8px 0',
+    marginBottom: 12,
+  },
+  thinkingLabel: {
+    fontSize: 12,
+    opacity: 0.5,
+  },
+  thinkingDots: {
+    display: 'flex',
+    gap: 3,
+    marginLeft: 2,
+    alignItems: 'center',
+  },
+  thinkingDot: {
+    width: 3,
+    height: 3,
+    borderRadius: '50%',
+    background: 'var(--vscode-foreground)',
+    opacity: 0.4,
+    animation: 'pulse 1s ease-in-out infinite',
+  },
+  toolDetails: {
+    borderTop: '1px solid var(--vscode-panel-border)',
+    padding: '8px 8px 4px',
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 6,
+  },
+  toolBlockNested: {
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 4,
+    overflow: 'hidden',
+    background: 'var(--vscode-editor-background)',
+  },
+  toolSection: {
+    padding: 0,
+  },
+  toolSectionLabel: {
+    fontSize: 10,
+    fontWeight: 600,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    opacity: 0.5,
+    padding: '6px 10px 2px',
+  },
+  toolProgress: {
+    margin: 0,
+    padding: '8px 10px',
+    fontSize: 12,
+    borderTop: '1px solid var(--vscode-panel-border)',
+  },
+  journeyCard: {
+    marginBottom: 16,
+    padding: '10px 12px',
+    borderRadius: 6,
+    border: '1px solid var(--vscode-panel-border)',
+    borderLeft: '3px solid var(--vscode-textLink-foreground)',
+    background: 'var(--vscode-sideBar-background)',
+  },
+  journeyCardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+  },
+  journeyCardTitle: {
+    fontSize: 11,
+    fontWeight: 600,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    color: 'var(--vscode-textLink-foreground)',
+  },
+  journeyCardLabel: {
+    fontSize: 13,
+    fontWeight: 600,
+    lineHeight: 1.3,
+  },
+  journeyCardDesc: {
+    fontSize: 12,
+    opacity: 0.7,
+    marginTop: 4,
+    lineHeight: 1.4,
+    paddingLeft: 24,
+  },
+  journeyCardMeta: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    fontSize: 11,
+    opacity: 0.5,
+    paddingLeft: 24,
+  },
+  inputArea: {
+    padding: '8px 12px 12px',
+  },
+  inputWrapper: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: 8,
+    background: 'var(--vscode-input-background)',
+    border: '1px solid var(--vscode-input-border, var(--vscode-panel-border))',
+    borderRadius: 10,
+    padding: '10px 12px',
+  },
+  textarea: {
+    flex: 1,
+    resize: 'none',
+    border: 'none',
+    outline: 'none',
+    background: 'transparent',
+    color: 'var(--vscode-input-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 'var(--vscode-font-size)',
+    lineHeight: 1.5,
+    padding: '2px 0',
+    maxHeight: 200,
+  },
+  sendButton: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 28,
+    height: 28,
+    flexShrink: 0,
+    background: 'var(--vscode-button-background)',
+    color: 'var(--vscode-button-foreground)',
+    border: 'none',
+    borderRadius: 6,
+    cursor: 'pointer',
+  },
+  attachButton: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 24,
+    height: 24,
+    flexShrink: 0,
+    background: 'transparent',
+    border: 'none',
+    borderRadius: 4,
+    cursor: 'pointer',
+    padding: 0,
+  },
+  attachmentPill: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4,
+    background: 'var(--vscode-badge-background)',
+    color: 'var(--vscode-badge-foreground)',
+    borderRadius: 4,
+    padding: '2px 6px',
+    fontSize: 11,
+    marginBottom: 6,
+    maxWidth: '100%',
+    overflow: 'hidden',
+  },
+  attachmentRemove: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+    color: 'inherit',
+    padding: 0,
+    flexShrink: 0,
+    opacity: 0.7,
+  },
+  inputToolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '6px 4px 0',
+  },
+  clientBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    borderRadius: 4,
+    border: '1px solid var(--vscode-panel-border)',
+    padding: '2px 8px',
+    fontSize: 11,
+    fontFamily: 'var(--vscode-font-family)',
+    color: 'var(--vscode-foreground)',
+    opacity: 0.85,
+    flexShrink: 0,
+    maxWidth: 160,
+    overflow: 'hidden',
+  },
+  clientBadgeText: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap' as const,
+  },
+  toolbarSeparator: {
+    width: 1,
+    height: 14,
+    background: 'var(--vscode-panel-border)',
+    margin: '0 6px',
+    flexShrink: 0,
+  },
+  modeToggle: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    borderRadius: 4,
+    border: '1px solid var(--vscode-panel-border)',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  modeToggleBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '2px 8px',
+    fontSize: 11,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'transparent',
+    color: 'var(--vscode-foreground)',
+    border: 'none',
+    cursor: 'pointer',
+    opacity: 0.55,
+    transition: 'background 0.15s, opacity 0.15s',
+    whiteSpace: 'nowrap' as const,
+  },
+  modeToggleBtnActive: {
+    background: 'var(--vscode-button-background)',
+    color: 'var(--vscode-button-foreground)',
+    opacity: 1,
+  },
+  modelSwitcher: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    padding: '2px 8px 2px 6px',
+    borderRadius: 4,
+    cursor: 'pointer',
+    background: 'transparent',
+    border: '1px solid transparent',
+    transition: 'background 0.15s, border-color 0.15s',
+  },
+  modelIcon: {
+    fontSize: 12,
+    opacity: 0.6,
+  },
+  modelSelect: {
+    appearance: 'none' as const,
+    background: 'transparent',
+    border: 'none',
+    outline: 'none',
+    color: 'var(--vscode-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 11,
+    cursor: 'pointer',
+    padding: 0,
+    opacity: 0.7,
+  },
+  elicitCard: {
+    marginBottom: 16,
+    borderRadius: 6,
+    border: '1px solid var(--vscode-panel-border)',
+    borderLeft:
+      '3px solid var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder))',
+    background: 'var(--vscode-sideBar-background)',
+    overflow: 'hidden',
+  },
+  elicitHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '8px 10px',
+    borderBottom: '1px solid var(--vscode-panel-border)',
+  },
+  elicitTitle: {
+    fontSize: 11,
+    fontWeight: 600,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    color: 'var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder))',
+    flex: 1,
+  },
+  elicitDismiss: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 20,
+    height: 20,
+    background: 'transparent',
+    border: 'none',
+    color: 'var(--vscode-foreground)',
+    cursor: 'pointer',
+    opacity: 0.5,
+    borderRadius: 3,
+    fontSize: 12,
+    flexShrink: 0,
+  },
+  elicitMessage: {
+    padding: '8px 10px',
+    fontSize: 13,
+    lineHeight: 1.5,
+  },
+  elicitFields: {
+    padding: '0 10px 8px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+  },
+  elicitField: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 3,
+  },
+  elicitFieldHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  inferButton: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    padding: '2px 8px',
+    fontSize: 11,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-button-secondaryBackground, transparent)',
+    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 4,
+    cursor: 'pointer',
+    opacity: 0.8,
+    whiteSpace: 'nowrap' as const,
+  },
+  elicitTextarea: {
+    padding: '6px 8px',
+    fontSize: 13,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-input-background)',
+    color: 'var(--vscode-input-foreground)',
+    border: '1px solid var(--vscode-input-border, var(--vscode-panel-border))',
+    borderRadius: 4,
+    outline: 'none',
+    resize: 'vertical' as const,
+    lineHeight: 1.5,
+    minHeight: 60,
+  },
+  elicitLabel: {
+    fontSize: 12,
+    fontWeight: 500,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 2,
+  },
+  elicitRequired: {
+    color: 'var(--vscode-errorForeground)',
+    fontSize: 12,
+    marginLeft: 1,
+  },
+  elicitFieldDesc: {
+    fontSize: 11,
+    opacity: 0.6,
+    lineHeight: 1.4,
+  },
+  elicitInput: {
+    padding: '4px 8px',
+    fontSize: 13,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-input-background)',
+    color: 'var(--vscode-input-foreground)',
+    border: '1px solid var(--vscode-input-border, var(--vscode-panel-border))',
+    borderRadius: 4,
+    outline: 'none',
+  },
+  elicitSelect: {
+    padding: '4px 8px',
+    fontSize: 13,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-input-background)',
+    color: 'var(--vscode-input-foreground)',
+    border: '1px solid var(--vscode-input-border, var(--vscode-panel-border))',
+    borderRadius: 4,
+    outline: 'none',
+    cursor: 'pointer',
+  },
+  elicitCheckboxLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    fontSize: 13,
+    cursor: 'pointer',
+  },
+  elicitCheckboxGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 4,
+    paddingLeft: 2,
+  },
+  elicitActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    padding: '6px 10px 10px',
+  },
+  elicitSubmit: {
+    padding: '4px 14px',
+    fontSize: 12,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-button-background)',
+    color: 'var(--vscode-button-foreground)',
+    border: 'none',
+    borderRadius: 4,
+    cursor: 'pointer',
+    fontWeight: 500,
+  },
+  elicitDecline: {
+    padding: '4px 14px',
+    fontSize: 12,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-button-secondaryBackground, transparent)',
+    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 4,
+    cursor: 'pointer',
+    fontWeight: 500,
+  },
+  elicitStatusLabel: {
+    fontSize: 12,
+    opacity: 0.6,
+    fontStyle: 'italic',
+  },
+  toolSelectionGrid: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 6,
+    padding: '4px 10px 10px',
+  },
+  toolSelectionButton: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start',
+    gap: 2,
+    padding: '8px 12px',
+    fontSize: 13,
+    fontFamily: 'var(--vscode-font-family)',
+    background: 'var(--vscode-button-secondaryBackground, transparent)',
+    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 4,
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    width: '100%',
+  },
+  toolSelectionLabel: {
+    fontWeight: 500,
+    fontSize: 13,
+  },
+  toolSelectionDesc: {
+    fontSize: 11,
+    opacity: 0.7,
+    lineHeight: 1.4,
+  },
+  toolSelectionSelected: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '6px 10px',
+    fontSize: 13,
+    opacity: 0.8,
+    fontStyle: 'italic' as const,
+  },
+
+  // ── Idle session warning modal ────────────────────────────────────────────
+  idleOverlay: {
+    position: 'fixed' as const,
+    inset: 0,
+    zIndex: 1000,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Backdrop: semi-transparent, blurred. pointerEvents 'none' on the overlay
+    // itself would block the buttons inside, so we leave it clickable and rely
+    // solely on the idleModalVisibleRef guard in handleActivity.
+    background: 'color-mix(in srgb, var(--vscode-editor-background) 70%, transparent)',
+    backdropFilter: 'blur(2px)',
+  },
+  idleDialog: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'center',
+    gap: 12,
+    padding: '28px 24px 24px',
+    maxWidth: 320,
+    width: '90%',
+    borderRadius: 10,
+    background: 'var(--vscode-editorWidget-background, var(--vscode-editor-background))',
+    border: '1px solid var(--vscode-panel-border)',
+    boxShadow: '0 8px 32px var(--vscode-widget-shadow, rgba(0,0,0,0.4))',
+    textAlign: 'center' as const,
+  },
+  idleDialogIcon: {
+    fontSize: 36,
+    color: 'var(--vscode-notificationsWarningIcon-foreground, #cca700)',
+    lineHeight: 1,
+  },
+  idleDialogTitle: {
+    fontSize: 16,
+    fontWeight: 600,
+    color: 'var(--vscode-foreground)',
+    lineHeight: 1.3,
+  },
+  idleDialogBody: {
+    fontSize: 13,
+    opacity: 0.75,
+    color: 'var(--vscode-foreground)',
+    lineHeight: 1.5,
+  },
+  idleDialogCountdown: {
+    fontSize: 40,
+    fontWeight: 700,
+    fontVariantNumeric: 'tabular-nums' as const,
+    color: 'var(--vscode-notificationsWarningIcon-foreground, #cca700)',
+    lineHeight: 1,
+    letterSpacing: '-0.02em',
+  },
+  idleDialogActions: {
+    display: 'flex',
+    gap: 10,
+    justifyContent: 'center',
+    marginTop: 8,
+    flexWrap: 'wrap' as const,
+  },
+  idleStayButton: {
+    background: 'var(--vscode-button-background)',
+    color: 'var(--vscode-button-foreground)',
+    border: 'none',
+    borderRadius: 6,
+    padding: '8px 20px',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  idleSignOutButton: {
+    background: 'var(--vscode-button-secondaryBackground, var(--vscode-editor-background))',
+    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 6,
+    padding: '8px 20px',
+    fontSize: 13,
+    fontWeight: 500,
+    cursor: 'pointer',
+  },
+};
+
+const globalCSS = `
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.6; }
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 0; }
+  }
+
+  .markdown-body pre {
+    background: var(--vscode-textCodeBlock-background);
+    padding: 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+
+  .markdown-body code {
+    font-family: var(--vscode-editor-font-family);
+    font-size: var(--vscode-editor-font-size);
+  }
+
+  .markdown-body :not(pre) > code {
+    background: var(--vscode-textCodeBlock-background);
+    padding: 2px 5px;
+    border-radius: 3px;
+  }
+
+  .markdown-body p { margin: 0 0 8px; }
+  .markdown-body p:last-child { margin-bottom: 0; }
+  .markdown-body ul, .markdown-body ol { padding-left: 20px; margin: 4px 0 8px; }
+  .markdown-body blockquote {
+    border-left: 3px solid var(--vscode-textBlockQuote-border);
+    margin: 4px 0 8px;
+    padding: 4px 12px;
+    opacity: 0.8;
+  }
+  .markdown-body a { color: var(--vscode-textLink-foreground); }
+  .markdown-body table { border-collapse: collapse; margin: 8px 0; }
+  .markdown-body th, .markdown-body td {
+    border: 1px solid var(--vscode-panel-border);
+    padding: 4px 8px;
+  }
+
+  textarea::placeholder { color: var(--vscode-input-placeholderForeground); }
+  * { box-sizing: border-box; }
+
+  button.stop-btn {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  button.stop-btn:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground, rgba(90,93,94,0.31)) !important; }
+
+  .elicit-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+    margin: 0;
+    border: 1px solid var(--vscode-checkbox-border, var(--vscode-input-border, var(--vscode-panel-border)));
+    border-radius: 3px;
+    background: var(--vscode-checkbox-background, var(--vscode-input-background));
+    cursor: pointer;
+    position: relative;
+    vertical-align: middle;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .elicit-checkbox:checked {
+    background: var(--vscode-checkbox-selectBackground, var(--vscode-focusBorder));
+    border-color: var(--vscode-checkbox-selectBorder, var(--vscode-checkbox-selectBackground, var(--vscode-focusBorder)));
+  }
+  .elicit-checkbox:checked::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 5px;
+    height: 9px;
+    border: solid var(--vscode-checkbox-foreground, #fff);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .elicit-checkbox:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 1px;
+  }
+  .elicit-checkbox:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+`;

@@ -1,0 +1,262 @@
+/**
+ * Construct extension entry point.
+ * Wires domain modules (project, chat, transport, tools, MCP) with VSCode APIs.
+ * @module extension
+ */
+
+import * as vscode from 'vscode';
+import { KeycloakAuthProvider } from './auth/keycloakAuth';
+import { CONSTRUCT_SKILLS } from './brain/skills';
+import { registerCommands } from './commands/registry';
+import { createChatComposition } from './host/chat-composition';
+import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
+import { runStartupBehavior } from './host/startup';
+import type { McpServerConfig } from './mcp/types';
+import { readProject } from './project/manager';
+import { trackProject } from './project/recent-projects';
+import { VsCodeProjectRepository } from './project/vscode-repository';
+import { configureHubFetch, hubFetch } from './transport/hub-fetch';
+import { configureAslFetch } from './transport/asl-fetch';
+import { toErrorMessage } from './util/errors';
+import { BoardEditorProvider } from './views/board/provider';
+import { CHAT_VIEW_TYPE } from './views/chat/view-provider';
+import { EXTENSIONS_VIEW_TYPE, ExtensionsViewProvider } from './views/extensions/provider';
+import { HOME_VIEW_TYPE, HomePanelSerializer } from './views/home/provider';
+import { JourneyEditorProvider } from './views/journey/provider';
+import { FileTreeProvider } from './views/tree/provider';
+
+/** Output channel name for MCP connection and server logs. */
+const MCP_LOG_CHANNEL = 'Construct MCP';
+
+/**
+ * Registers the journey editor provider for `.journey` files.
+ *
+ * @param extensionUri - Extension root URI for webview assets
+ * @returns Disposables for the registered provider
+ */
+function registerJourneyProviders(extensionUri: vscode.Uri): vscode.Disposable[] {
+  return [
+    vscode.window.registerCustomEditorProvider(
+      JourneyEditorProvider.viewType,
+      new JourneyEditorProvider(extensionUri)
+    ),
+    vscode.window.registerCustomEditorProvider(
+      BoardEditorProvider.viewType,
+      new BoardEditorProvider(extensionUri)
+    ),
+  ];
+}
+
+const MAX_REGISTRATION_RETRIES = 5;
+const REGISTRATION_BASE_DELAY_MS = 2000;
+const REGISTRATION_MAX_DELAY_MS = 30_000;
+
+/**
+ * Register Construct skills on the Integration Hub so the routing system
+ * can inject them into agent prompts.
+ *
+ * Retries with exponential backoff so Construct can activate before the Hub
+ * is available.
+ */
+async function registerSkillsOnHub(
+  backendUrl: string,
+  logChannel: vscode.OutputChannel
+): Promise<void> {
+  let delay = REGISTRATION_BASE_DELAY_MS;
+
+  for (let attempt = 1; attempt <= MAX_REGISTRATION_RETRIES; attempt++) {
+    try {
+      const resp = await hubFetch(`${backendUrl}/providers/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'construct', skills: CONSTRUCT_SKILLS }),
+      });
+      if (resp.ok) {
+        logChannel.appendLine('Registered Construct skills on Integration Hub');
+        return;
+      }
+      logChannel.appendLine(
+        `Hub registration attempt ${attempt}/${MAX_REGISTRATION_RETRIES} failed: ${resp.status} ${(await resp.text()).slice(0, 200)}`
+      );
+    } catch (error) {
+      logChannel.appendLine(
+        `Hub unreachable (attempt ${attempt}/${MAX_REGISTRATION_RETRIES}): ${toErrorMessage(error)}`
+      );
+    }
+    if (attempt < MAX_REGISTRATION_RETRIES) {
+      await new Promise((r) => setTimeout(r, delay));
+      delay = Math.min(delay * 2, REGISTRATION_MAX_DELAY_MS);
+    }
+  }
+}
+
+/**
+ * Activates the Construct extension.
+ *
+ * Wires together all domain modules:
+ * - Registers the Home panel, Chat panels, Journey editor, and File Tree providers
+ * - Sets up commands for project creation, home panel, and API key management
+ * - Creates the MCP client manager with host callbacks and connects to configured servers
+ * - Opens the chat panel when a Construct project exists and no editors are visible
+ *
+ * @param context - Extension context providing subscriptions, secrets, and global state
+ */
+export function activate(context: vscode.ExtensionContext): void {
+  const extensionUri = context.extensionUri;
+  const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri;
+
+  const logChannel = vscode.window.createOutputChannel(MCP_LOG_CHANNEL, {
+    log: true,
+  });
+
+  // Create the Keycloak auth provider.  It is purely a token cache at this
+  // point — login is triggered lazily in the async init block below.
+  const keycloakAuth = new KeycloakAuthProvider(context.secrets);
+
+  // Configure hubFetch synchronously so auth-mode and provider reference are
+  // available immediately — without this, fetchAvailableModels can fire after
+  // SSO resolves but before configureHubFetch is called, causing a 401.
+  const syncAuthMode = vscode.workspace
+    .getConfiguration('construct')
+    .get<string>('authMode', 'keycloak');
+  configureHubFetch(syncAuthMode === 'keycloak' ? 'keycloak' : 'apiKey', keycloakAuth, context.secrets);
+
+  const getClient = async () =>
+    resolveWorkspaceClient(context, workspaceFolder, CLIENT_PURPOSE_CHAT, keycloakAuth);
+
+  // Supplies auth headers to every MCP HTTP request. Called lazily per-request
+  // so tokens are refreshed transparently without reconnecting.
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    const authMode = vscode.workspace
+      .getConfiguration('construct')
+      .get<string>('authMode', 'keycloak');
+    const tenantHeader = { 'tenant-id': 'ihtenant1' };
+    if (authMode === 'keycloak') {
+      // Use the IH-scoped OBO token — same as hubFetch.
+      // getExchangedToken fetches from ASL on first call then caches in SecretStorage.
+      const ihToken = await keycloakAuth.getExchangedToken('integration-hub-backend-core');
+      const scopeToken = await keycloakAuth.getScopeToken();
+      const scopeHeader: Record<string, string> = scopeToken ? { 'X-Scope-Token': `Bearer ${scopeToken}` } : {};
+      if (ihToken) {
+        return { ...tenantHeader, ...scopeHeader, Authorization: `Bearer ${ihToken}` };
+      }
+    }
+    return { ...tenantHeader };
+  };
+
+  const { chatViewProvider, mcpManager, executionWatcher } = createChatComposition(
+    extensionUri,
+    workspaceFolder,
+    getClient,
+    context,
+    logChannel,
+    getAuthHeaders,
+    keycloakAuth
+  );
+
+  const treeProvider = new FileTreeProvider(workspaceFolder);
+  const extensionsViewProvider = new ExtensionsViewProvider(extensionUri);
+
+  registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth);
+
+  context.subscriptions.push(
+    logChannel,
+    executionWatcher,
+    { dispose: () => void mcpManager.disconnectAll() },
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      void mcpManager.notifyRootsChanged();
+    }),
+    // Route vscode://accenture.construct/auth/callback back to the auth provider.
+    vscode.window.registerUriHandler({
+      handleUri(uri: vscode.Uri) {
+        logChannel.appendLine(`[Auth] URI handler received: ${uri.toString()}`);
+        if (uri.path === '/auth/callback') {
+          keycloakAuth.handleCallback(uri);
+        }
+      },
+    }),
+    vscode.window.registerWebviewPanelSerializer(
+      HOME_VIEW_TYPE,
+      new HomePanelSerializer(extensionUri, context.globalState)
+    ),
+    vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
+    vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),
+    ...registerJourneyProviders(extensionUri),
+    vscode.window.registerTreeDataProvider('construct.tree', treeProvider)
+  );
+
+  if (workspaceFolder) {
+    void (async () => {
+      try {
+        const authMode = vscode.workspace
+          .getConfiguration('construct')
+          .get<string>('authMode', 'keycloak');
+
+        configureHubFetch(
+          authMode === 'keycloak' ? 'keycloak' : 'apiKey',
+          authMode === 'keycloak' ? keycloakAuth : undefined,
+          context.secrets
+        );
+
+        // In Keycloak mode, token validation and login are deferred to the
+        // chat webview's sign-in welcome screen — no automatic login on startup.
+        if (authMode === 'keycloak') {
+          const token = await keycloakAuth.getValidToken();
+          if (token) {
+            logChannel.appendLine('[Auth] Existing valid token found — no login required.');
+          } else {
+            logChannel.appendLine('[Auth] No token — webview will prompt the user to sign in.');
+          }
+        }
+
+        const repo = new VsCodeProjectRepository(workspaceFolder);
+        const project = await readProject(repo);
+        if (project) {
+          // Wire ASL URL into the auth provider so it can reach the ASL for
+          // token operations.  Must happen before any auth call.
+          if (project.auxiliaryServiceUrl) {
+            keycloakAuth.setAslUrl(project.auxiliaryServiceUrl);
+            configureAslFetch(keycloakAuth);
+          }
+
+          trackProject(
+            context.globalState,
+            project.name,
+            workspaceFolder.toString(),
+            project.backendUrl
+          );
+
+          const hubMcpConfig: McpServerConfig = {
+            name: 'hub',
+            transport: 'http' as const,
+            url: `${project.backendUrl}/mcp`,
+          };
+          const allMcpConfigs = [hubMcpConfig, ...(project.mcpServers ?? [])];
+          const failures = await mcpManager.connectAll(allMcpConfigs);
+          for (const { name, error } of failures) {
+            logChannel.appendLine(`Failed to connect MCP server "${name}": ${error.message}`);
+          }
+
+          registerSkillsOnHub(project.backendUrl, logChannel).catch(() => {});
+
+          extensionsViewProvider.setBackendUrl(project.backendUrl);
+        }
+      } catch (error) {
+        logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);
+        void vscode.window.showErrorMessage(
+          `Construct: Failed to read .construct project file — it may be corrupted. ${toErrorMessage(error)}`
+        );
+      }
+    })();
+  }
+
+  runStartupBehavior(extensionUri, context.globalState, workspaceFolder, () =>
+    chatViewProvider.reveal()
+  );
+}
+
+/**
+ * Deactivates the extension.
+ * MCP cleanup is handled by the disposable in `context.subscriptions`.
+ */
+export function deactivate(): void {}

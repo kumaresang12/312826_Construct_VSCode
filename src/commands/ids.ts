@@ -1,0 +1,12 @@
+/**
+ * Centralized command ID constants for the Construct extension.
+ *
+ * Prevents hardcoded string duplication across modules.
+ * @module commands/ids
+ */
+
+/** Command to send a journey action to the chat and submit a prompt. */
+export const SEND_JOURNEY_ACTION_CMD = 'construct.chat.sendJourneyAction';
+
+/** Command to open the extensions panel scoped to a specific journey step. */
+export const OPEN_EXTENSIONS_FOR_STEP_CMD = 'construct.extensions.openForStep';

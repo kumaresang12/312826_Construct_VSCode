@@ -1,0 +1,85 @@
+# Placeholder Registry for canvas-asl
+# ====================================
+# This file declares where each placeholder in k8s manifests should be resolved from at deploy time.
+# See: https://github.com/Accenture-NEU/312826_ci-cd/blob/dev/docs/Application-Migration-Guide.md
+
+apiVersion: riai.accenture.com/v1
+kind: PlaceholderValues
+metadata:
+  name: construct-asl
+
+values:
+  # ── From workflow environment (set by environment config files) ────────────
+  ENVIRONMENT: "env://ENVIRONMENT"
+  LOG_LEVEL: "env://LOG_LEVEL"
+  APP_DEBUG: "env://APP_DEBUG"
+  IMAGE_TAG: "env://IMAGE_TAG"
+
+  # ── From SSM Parameter Store ───────────────────────────────────────────────
+  # Environment configuration
+  ENVIRONMENT_URL: "ssm:///${ENVIRONMENT}/riai/environment/base_url"
+  AWS_REGION: "ssm:///${ENVIRONMENT}/riai/environment/aws_region"
+
+  # Keycloak configuration
+  KEYCLOAK_URL: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/url"
+  KEYCLOAK_REALM: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/realm"
+  KEYCLOAK_CLIENT_ID: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_id"
+  KEYCLOAK_ADMIN_CLIENT_ID: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_id"
+  KEYCLOAK_CLIENT_AUDIENCE: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_id"
+  KEYCLOAK_PKCE_CLIENT_ID: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/pkce_client_id"
+  KEYCLOAK_CLIENT_SECRET: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_secret"
+  REDIRECT_URI: "ssm:///${ENVIRONMENT}/riai/construct/external_url"
+  POST_LOGOUT_REDIRECT_URI: "ssm:///${ENVIRONMENT}/riai/construct/external_url"
+
+  # Database configuration
+  DB_HOST: "ssm:///${ENVIRONMENT}/riai/aurora/cluster_endpoint"
+  DB_NAME: "ssm:///${ENVIRONMENT}/riai/aurora/database_name"
+  DB_USER: "ssm:///${ENVIRONMENT}/riai/aurora/master_username"
+  DB_PASSWORD: "ssm:///${ENVIRONMENT}/riai/aurora/master_password"
+  DB_PORT: "ssm:///${ENVIRONMENT}/riai/aurora/port"
+
+  # MinIO/S3 configuration
+  MINIO_ENDPOINT: "ssm:///${ENVIRONMENT}/riai/minio/api_subdomain"
+  MINIO_ACCESS_KEY: "ssm:///${ENVIRONMENT}/riai/minio/access_key"
+  MINIO_SECRET_KEY: "ssm:///${ENVIRONMENT}/riai/minio/secret_key"
+  MINIO_ROOT_USER: "ssm:///${ENVIRONMENT}/riai/minio/root_user"
+  MINIO_ROOT_PASSWORD: "ssm:///${ENVIRONMENT}/riai/minio/root_password"
+  S3_BUCKET_NAME: "ssm:///${ENVIRONMENT}/riai/canvas-ide/vscode_uploads_bucket"
+
+  # Integration Hub configuration
+  IH_URL: "ssm:///${ENVIRONMENT}/riai/integration_hub/external_url"
+  IH_AUDIENCE: "ssm:///${ENVIRONMENT}/riai/integration_hub/keycloak/backend_client_id"
+  IH_TENANT_ID: "ssm:///${ENVIRONMENT}/riai/integration_hub/tenant_id"
+
+  # Enterprise Memory configuration
+  EM_AUDIENCE: "ssm:///${ENVIRONMENT}/riai/enterprise_memory/keycloak/backend_client_id"
+  EM_API_URL: "ssm:///${ENVIRONMENT}/riai/enterprise_memory/external_url"
+
+  # Tools configuration
+  TOOLS_REGION: "ssm:///${ENVIRONMENT}/riai/environment/aws_region"
+  TOOLS_SERVICE_URL: "ssm:///${ENVIRONMENT}/riai/tools/service_url"
+
+  # IAM/IRSA configuration
+  CONSTRUCT_IDE_IRSA_ROLE_ARN: "ssm:///${ENVIRONMENT}/riai/canvas-ide/irsa/role_arn"
+
+  # ── From GitHub Secrets ────────────────────────────────────────────────────
+  ASL_SIGNING_KEY_PEM: "secret://ASL_SIGNING_KEY_PEM"
+  ASL_SIGNING_KEY_KID: "secret://ASL_SIGNING_KEY_KID"
+
+# Optional: suggested values for local development
+localDefaults:
+  ENVIRONMENT: "local"
+  LOG_LEVEL: "DEBUG"
+  APP_DEBUG: "true"
+  IMAGE_TAG: "latest"
+  KEYCLOAK_URL: "http://localhost:8080"
+  KEYCLOAK_REALM: "riai-sec"
+  KEYCLOAK_CLIENT_ID: "canvas-backend-core"
+  KEYCLOAK_PKCE_CLIENT_ID: "canvas-web-core"
+  IH_URL: "http://localhost:8000"
+  IH_TENANT_ID: "local-tenant"
+  EM_API_URL: "http://localhost:8002"
+  AWS_REGION: "us-east-1"
+  S3_BUCKET_NAME: "local-uploads"
+  TOOLS_REGION: "us-east-1"
+  TOOLS_SERVICE_URL: "http://localhost:8003"

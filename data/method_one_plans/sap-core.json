@@ -1,0 +1,362 @@
+[
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 1,
+    "stepName": "Define Architecture Blueprint",
+    "stepDescription": "Define Architecture Blueprint describes a systematic approach used to conceptualize, design, and document the architecture blueprint of a solution within a software development engagement. This method is integral to ensuring that the solution aligns with business goals, adheres to technical requirements, and can be effectively implemented and transitioned into operational use."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 2,
+    "stepName": "Design Architecture for SAP Core",
+    "stepDescription": "This method covers the best practices to be adopted for designing SAP architecture and includes deliverables which also contain SAP specificities."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 3,
+    "stepName": "Design & Model Business Processes for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method leverages the Accenture 4E framework (embrace-elevate-enhance-exclude) to drive process design toward a clean SAP digital core. Each process is categorized as: Embrace: process will use SAP Enterprise Management Layer (EML) best practice processes, configuration, and documentation with a fit-to-standard mindset for processes that are not differentiated processes for the client."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 4,
+    "stepName": "Design User Experience",
+    "stepDescription": "Design User Experience produces the design and design artefacts for the user experience (UX) of a product or service. It focuses on understanding the requirements, users, their needs, and their goals, and then preparing inputs for the Design Application to enable a seamless, intuitive, and engaging experience."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 5,
+    "stepName": "Design Application for SAP Core",
+    "stepDescription": "In the context of SAP Core, the component design includes functional and technical design for each Reports-Interfaces-Conversions-Enhancements-Forms- Workflow (RICEFW) or Tailored Apps-Insights-Data-Integration-Productivity (TIDIP). They extend the SAP applications based on business needs and design decisions, that are not met by SAP Standard."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 6,
+    "stepName": "Establish Technology Environments & Tools for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method defines the guidelines for building the SAP environment, aligned with SAP best practices and automation. It includes the details of assets and tools needed for building and configuring the application in SAP environment and highlights the differences between SAP Non-RISE (standard cloud hosting) vs SAP RISE hosting model."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 7,
+    "stepName": "Configure Packaged Software for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method covers preparation of the configuration rationale document, configuration of SAP system and unit testing the configuration and details are as follows:Preparation of the Configuration Rationale Document: This document records the SAP business process configuration values as per the key design decisions (KDDs) made during the design process workshops with the client. Configuration of the SAP system: A functional consultant configures the SAP system using the values from the Configuration Rationale Document for various in-scope business processes like record to report (RTR), source to pay (STP), hire to retire (HTR), lead to cash (LTC), and plan to fulfill (PTF)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 8,
+    "stepName": "Build, Fix, Unit & Assembly Test Components for SAP Core",
+    "stepDescription": "In the context of SAP Core, Build, Fix, Unit & Assembly Test Components addresses the gaps identified based on business requirements and design documents that are not covered by SAP standards. The technical design documents provide detailed information on how TIDIP (Tailored apps, Insights, Data including Conversions, Integrations and Productivity) or RICEFW (Reports, Interfaces, Conversions, Enhancements, Forms and Workflow) objects need to be constructed or built."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 9,
+    "stepName": "Plan Testing for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method covers additional scope considerations applicable including test automation, business process-oriented testing, test data creation and team composition. Business process-oriented testing: most of the test types in packaged applications (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 10,
+    "stepName": "Prepare & Execute Functional Testing for SAP Core",
+    "stepDescription": "In the context of SAP Core, functional testing focuses on:Typical functional test types:Unit testing (this is covered in the Method Variant Build, Fix, Unit & Assembly Test Components for SAP and method Variant Configure Packaged Software for SAP Core)System integration testing (end-to-end test of the business requirements within application and across all applications and platforms)Regression testing (needed in the context of larger transformation projects spanning more than a year and version upgrade in scope)Business process-oriented testingEmbrace, elevate, enhance, and exclude (4E’s framework) approach on test scripts creationTest data needs"
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 11,
+    "stepName": "Prepare & Execute Technology Testing for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method provides non-functional testing requirements for SAP applications and the measurement based on SAP performance benchmarking, customer service level agreement (SLA) requirements and operational validation of technology environment"
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 12,
+    "stepName": "Prepare & Execute Security Testing for SAP Core",
+    "stepDescription": "In the context of SAP Core, security testing is performed at configuration, application penetration, and infrastructure level. Application penetration testing: in-depth penetration testing focusing on front-end assets using white-box approach to identify potential widely exposed issues."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 13,
+    "stepName": "Prepare & Execute Acceptance Testing for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method describes specific focus areas relevant in SAP, typical acceptance test types, business process-oriented testing, and test data needs. Business scenario testing: UAT is performed in test cycles, whereby a set of business scenarios (also called “test suites” or “test scenarios”) are tested using a defined set of User Acceptance Test Scripts (“test cases”)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 14,
+    "stepName": "Plan Go-Live & Hypercare for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method has specific considerations for knowledge transfer plan and service readiness checklist that details the stakeholder identification, knowledge transfer, and service introduction. Roll back plans, which are a part of the cutover plan, are instrumental in case of unforeseen issues and show stoppers during cutover execution."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 15,
+    "stepName": "Prepare & Execute Technical Go-Live",
+    "stepDescription": "This method is the process of deploying software to the live environment before making it accessible to users. It also includes testing to ensure everything works as expected."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 16,
+    "stepName": "Prepare & Execute Business Go-Live",
+    "stepDescription": "This method describes the process of enabling the new system for business users. While Prepare & Execute Technical Go-Live confirms that the system is available in the live environment, the business go-live focuses on the broader organizational and operational aspects of a new solution becoming operational."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 17,
+    "stepName": "Introduce Service to Client",
+    "stepDescription": "Introduce Service to Client is a method that prepares the client's IT operations team to support a new product or service. It executes the IT Operations Service Introduction Plan that was created by Plan Go-Live & Hypercare and documents the results."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 18,
+    "stepName": "Prepare & Execute Hypercare",
+    "stepDescription": "Hypercare, also known as \"post-launch support,\" occurs once the software has been approved from all required testing, or after the software product is launched or deployed to production. Hypercare is not always in the contractual scope."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 19,
+    "stepName": "Prepare & Execute Warranty",
+    "stepDescription": "The term \"warranty\" refers to a long-term commitment to address and fix any defects or issues that may have been discovered after the initial launch solution. It involves understanding the terms of the warranty period and the activities that are within scope per the Engagement Commercial Agreement, identifying the team that will perform the activities during warranty, ensuring the relevant environment and tools are available for fixing issues, fixing defects accepted within the scope of the claim and finally categorizing and reporting on the fixes."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 20,
+    "stepName": "Plan Data Migration for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method provides a guide to identifying vital factors essential for mitigating common challenges that may arise. It encompasses operational guidance and actionable recommendation, address common issues and specifies necessary tools and assets to transfer complex and integrated data across landscape."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 21,
+    "stepName": "Design & Build Data Migration Processes & Components for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method outlines the systematic approach for transforming structured data from legacy to SAP systems. This includes assessment of source (SAP and non-SAP) as well as target SAP systems, data mapping, transformation design, and validation of data integrity."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 22,
+    "stepName": "Test Data Migration for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method refers to the process of selectively moving a realistic portion of source system production data into test environments (mock1 and mock2) to evaluate the performance and functionality of data migration procedures. This step confirms the migration setup, including extraction, transformation, and load (ETL) processes, data integration and application configuration, functions as intended without compromising operational efficiency or data security in real-world scenarios."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 23,
+    "stepName": "Execute Data Migration for SAP Core",
+    "stepDescription": "In the context of SAP Core, this method involves a series of essential preparatory steps and operations aimed at facilitating a fluid transition to the SAP system. These steps entail validating the readiness of the environment (dress rehearsal and production), confirming the availability of data, conducting performance testing, and executing cutover activities necessary for the migration to the new SAP environment."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 24,
+    "stepName": "Define Change",
+    "stepDescription": "This method is the strategic framework that defines, aligns, integrates, and guides all change activities across an organization’s transformation journey. It articulates a value-led change strategy and designs the human experience that brings it to life."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 25,
+    "stepName": "Design Change, Learning & Communication Journey",
+    "stepDescription": "The Design Change, Learning & Communication Journey method is a comprehensive framework to design the deliverables needed for the change journey. It was created to manage the design of stakeholder communications, learning initiatives, and engagement strategies during organizational transformations."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 26,
+    "stepName": "Develop Change, Learning & Communication Journey",
+    "stepDescription": "The Develop Change, Learning, and Communication Journey method serves as a framework for developing and generating change, communication, engagement material, and learning materials. It focuses on activating change champions, engaging stakeholders, and developing learning content and supporting materials in alignment with engagement strategies and roadmaps."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 27,
+    "stepName": "Deliver Change, Learning & Communication Journey",
+    "stepDescription": "The Deliver Change, Learning & Communication Journey method provides leadership and components needed for delivering continuous change. It ensures an experience-led, data-driven journey and effective communication, stakeholder engagement, training and learning deployment."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 28,
+    "stepName": "Define Communication",
+    "stepDescription": "The Define Communication Method is the strategic framework that aligns and operationalizes communications across an engagement or transformation. It connects intent to execution by: setting goals and standards (Communications Blueprint), sequencing messages and milestones (Communications Roadmap), governing how work gets done (Stakeholder Communication Approach), and activating targeted messages and dialogues (Stakeholder Communication & Engagement Plan)."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 29,
+    "stepName": "Define Learning",
+    "stepDescription": "Define Learning is a method that establishes the enterprise learning strategy and translates it into role-level plans, so people build the skills and behaviors for future-state work. It produces two deliverables, the Learning Approach and Role-Based Learning Plan which clarifies how learning aligns to governance, delivery modalities, measurement, roadmap, resourcing, and sustainment."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 30,
+    "stepName": "Define Future Talent",
+    "stepDescription": "This method defines how organizations assess and activate talent strategies in response to shifts in work driven by new technologies, business models, or operating models. It identifies where and how work is changing, quantifies capacity impacts, and maps the resulting shifts in roles, skills, task, and talent structures."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 31,
+    "stepName": "Design Talent Journey",
+    "stepDescription": "Execute the Design Talent Journey method to produce key deliverables. Outputs include: Talent Design."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 32,
+    "stepName": "Develop Talent Journey",
+    "stepDescription": "Execute the Develop Talent Journey method to produce key deliverables. Outputs include: Talent Journey."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 33,
+    "stepName": "Deliver Talent Journey",
+    "stepDescription": "Execute the Deliver Talent Journey method to produce key deliverables. Outputs include: Talent Delivery Results."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 34,
+    "stepName": "Define Future Leadership",
+    "stepDescription": "This method gives organizations’ leaders clarity on the mindset, behaviors and capabilities necessary at the leader, team, and organizational level to execute reinvention strategy at scale. It assesses leaders’ potential for leading in reinvention, how teams relate and operate, and the cultural and system requirement needs to activate and sustain change across the organization over time."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 35,
+    "stepName": "Design Leadership & Culture Journey",
+    "stepDescription": "Execute the Design Leadership & Culture Journey method to produce key deliverables. Outputs include: Leadership & Culture Design."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 36,
+    "stepName": "Develop Leadership & Culture Journey",
+    "stepDescription": "Execute the Develop Leadership & Culture Journey method to produce key deliverables. Outputs include: Leadership & Culture Journey."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 37,
+    "stepName": "Deliver Leadership & Culture Journey",
+    "stepDescription": "Execute the Deliver Leadership & Culture Journey method to produce key deliverables. Outputs include: Leadership & Culture Delivery Results."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 38,
+    "stepName": "Negotiate Commercial Agreement",
+    "stepDescription": "Negotiate Commercial Agreement is a method that focuses on establishing and formalizing the commercial terms of an engagement. It allows for alignment between the client’s expectations and the company’s operational and financial capabilities, addressing elements such as pricing models, value propositions, and contractual obligations."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 39,
+    "stepName": "Plan Quality Management",
+    "stepDescription": "This method outlines quality standards, processes, practices, and guidelines to enable delivery performance through the implementation of quality management activities (quality planning, control, assurance, and improvement). It establishes processes to verify the gaps in deliverables through engagement level control activities (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 40,
+    "stepName": "Govern Quality Management",
+    "stepDescription": "This method establishes governance for implementation and execution of Quality Management Plan. It provides a structure to identify quality improvements, verify the effectiveness of delivery processes and practices implementation through quality assurance activities and reviews (e."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 41,
+    "stepName": "Plan Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° Value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 42,
+    "stepName": "Govern Client Success",
+    "stepDescription": "Client Success is Accenture’s approach to client-centricity by prioritizing client value and experience in all interactions, from everyday conversations to deliverables. When clients recognize the 360° value created through Accenture’s partnership and enjoy the collaborative experience, clients are more likely to maintain a long-term relationship with Accenture."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 43,
+    "stepName": "Direct Portfolio of Initiatives",
+    "stepDescription": "This method sets strategic oversight of a portfolio of initiatives for portfolio management, control and governance. It implements the governance model for the portfolio of initiatives and reports periodically on its status to stakeholders."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 44,
+    "stepName": "Measure Value Realization",
+    "stepDescription": "This method measures and tracks the value delivered by an engagement. It first establishes a framework to measure the realized value based on the engagement’s vision, initial value case, and realization roadmap."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 45,
+    "stepName": "Define Integrated Delivery Governance",
+    "stepDescription": "This method defines the processes, roles, responsibilities and tools for directing an engagement. It sets governance principles to run an engagement sustainably, based on expectations and split of responsibilities and ownership between the parties (like Accenture, client and the ecosystem partner or supplier) involved."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 46,
+    "stepName": "Direct Engagement",
+    "stepDescription": "This method implements and drives the governance model and engagement management with engagement team and stakeholders. It guides how to track and assess the engagement status and wellbeing of the team, creates reports covering metrics, milestones, progress, and achievements."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 47,
+    "stepName": "Define Engagement Financial Management",
+    "stepDescription": "This method describes the processes, roles and responsibilities for managing the financial aspects of an engagement. It produces the financial controls for the engagement, defines how the costs and revenues will be estimated, budgeted, baselined, monitored, and controlled throughout an engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 48,
+    "stepName": "Govern Engagement Financials",
+    "stepDescription": "This method manages and oversees the financial aspects of an engagement. It involves implementing planned financial controls, monitoring expenses, managing the invoicing cycle and reporting on financial metrics to align with budgetary goals."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 49,
+    "stepName": "Define Engagement Scope & Work Management",
+    "stepDescription": "This method creates the management plans that document how the engagement scope and work are managed and controlled, including processes, responsibilities, actions, and documentation throughout the engagement lifecycle."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 50,
+    "stepName": "Govern Engagement Scope & Work",
+    "stepDescription": "Governing, monitoring, and tracking the engagement scope and work involves systematic processes and tools to keep the engagement on track, aligned with its goals, and consistently delivering desired results. Managing scope and work directly influences the balance among the engagement's triple constraints, meeting goals within stipulated timelines and budgets."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 51,
+    "stepName": "Define Release Management",
+    "stepDescription": "This method provides guidelines for defining a management plan covering the approach and processes for managing release(s) and their dependencies in an engagement."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 52,
+    "stepName": "Govern Releases",
+    "stepDescription": "This method lists the practices required to follow the roadmap for releases through the work activities and artefacts. It validates the release readiness by monitoring progress on release acceptance criteria."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 53,
+    "stepName": "Define Risks, Issues, Actions, Decisions, Assumptions & Defects Management",
+    "stepDescription": "This method establishes management plans for managing risks, issues, actions, defects, assumptions, and decisions in an engagement. These deliverables provide the approach and processes to effectively handle risks, address issues, drive actions, resolve defects and arbitrate decisions and assumptions."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 54,
+    "stepName": "Govern Risks, Issues, Actions, Decisions, Assumptions & Defects",
+    "stepDescription": "This method describes the process and the deliverables required to monitor and track risks, issues, and defects, as well as the process to validate decisions, actions and assumptions. This method will create various logs, as work management data to generate a summary report."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 55,
+    "stepName": "Define Talent Demand & Fulfillment Management",
+    "stepDescription": "This method explains the strategy for managing the engagement’s talent demand, including role fulfillment, onboarding, and offboarding throughout the engagement lifecycle. It provides a systematic approach, principles, and procedures to manage and control talent operations against demand, covering the onboarding or offboarding process and overseeing the orientation materials for selected talent."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 56,
+    "stepName": "Govern Talent Demand & Fulfillment Management",
+    "stepDescription": "This method manages and controls talent demands, their fulfillment, rigor in onboarding and offboarding, and reporting at defined frequency. It maintains a forecast of the talent demand, along with the engagement talent roster, and combines them to allocate talents to the corresponding roles."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 57,
+    "stepName": "Deploy Engagement Management Tools",
+    "stepDescription": "Deploy Engagement Management Tools establishes the tooling landscape for an engagement from definition and setup to training which were previously solutioned. It may include tools related to various phases like work management tools, design tools, testing tools, development tools, configuration management tools, and more, with exclusion of the tool’s instances included in the technology environments."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 58,
+    "stepName": "Support Engagement Management Tools",
+    "stepDescription": "The Support Engagement Management Tools method encompasses the monitoring, maintenance, evolution, and support of the engagement management tools, as described in the Work Environment Management Plan. It includes the Engagement Tools Operations Results deliverable, which communicates the value of the tooling and management, acts as a means of escalation, and improves tooling to speed up delivery and reduce program costs."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 59,
+    "stepName": "Govern Ecosystem Partner & Supplier Relationships",
+    "stepDescription": "This method governs ecosystem partners, vendors and suppliers throughout an engagement. It involves creating and maintaining an inventory of all goods and services to be procured from ecosystem partners and suppliers, as well as for procured assets management."
+  },
+  {
+    "phase": "Phase 1: Design & Implement",
+    "stepNumber": 60,
+    "stepName": "Close Engagement",
+    "stepDescription": "This method is the formal process of finalizing and closing an engagement or contract. It records lessons learnt, archive reusable information and documents."
+  }
+]

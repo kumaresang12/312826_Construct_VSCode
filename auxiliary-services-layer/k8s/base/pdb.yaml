@@ -1,0 +1,14 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: construct-asl
+  namespace: construct
+  labels:
+    app: construct-asl
+spec:
+  # Allow disruption of at most 1 pod at a time during voluntary disruptions
+  # (e.g., node drains, cluster upgrades)
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: construct-asl

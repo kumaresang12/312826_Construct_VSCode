@@ -1,0 +1,160 @@
+name: construct auxiliary services Build and Deploy
+run-name: construct auxiliary services Build and Deploy | env=${{ github.event.inputs.environment || 'n/a' }} | deploy=${{ github.event.inputs.deploy || 'false' }}
+on:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'auxiliary-services-layer/**'
+  #     - '!**.md'
+  #     - '!docs/**'
+
+  # pull_request:
+  #   branches:
+  #     - dev
+  #   paths:
+  #     - 'auxiliary-services-layer/**'
+  #     - '!**.md'
+  #     - '!docs/**'
+
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment for Deployment"
+        required: true
+        type: choice
+        options:
+          - devops11
+          - devops15
+          - dev01
+          - demo01
+          - uat01
+          - demo02
+        default: "dev01"
+
+      deploy:
+        description: "Deploy to Kubernetes after build"
+        required: false
+        type: boolean
+        default: false
+
+      dry-run:
+        description: "Dry-run deployment (preview only)"
+        required: false
+        type: boolean
+        default: false
+
+# =============================================================================
+# Required Permissions for GITHUB_TOKEN
+# =============================================================================
+permissions:
+  contents: write
+  id-token: write
+  actions: read
+
+jobs:
+  # ============================================
+  # JOB: BUILD AND DEPLOY (Reusable Workflow)
+  # ============================================
+  # This job invokes the centralized app-build-deploy reusable workflow
+  # from the Infrastructure repository. The workflow handles:
+  #   1. Python test & lint
+  #   2. Docker image build & push to ECR
+  #   3. Kubernetes deployment (optional)
+  # ============================================
+  build-and-deploy:
+    name: Build & Deploy
+    uses: Accenture-NEU/312826_ci-cd/.github/workflows/py-k8s-build-deploy.yml@dev
+    with:
+      # Working directory where the application source code is located
+      # Prefixed automatically to dockerfile, docker-context, and k8s-manifests-path
+      working-directory: auxiliary-services-layer
+
+      # ────────────────────────────────────────────────────────────────────────
+      # ENVIRONMENT CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      environment: dev01
+
+      # ────────────────────────────────────────────────────────────────────────
+      # TEST & LINT CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      python-version: "3.11"
+      skip-tests: true
+
+      install-method: editable
+
+      requirements-file: requirements.txt
+
+      lint-paths: "src tests"
+
+      coverage-threshold: "0"
+
+      # ────────────────────────────────────────────────────────────────────────
+      # ECR / DOCKER BUILD CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      ecr-repository: "reinvention-ai/canvas-asl"
+
+      dockerfile: Dockerfile
+
+      docker-context: "."
+
+      image-tag: ${{ github.sha }}
+
+      # ────────────────────────────────────────────────────────────────────────
+      # KUBERNETES DEPLOYMENT CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      deploy: true
+
+      k8s-namespace: "canvas"
+
+      k8s-manifests-path: k8s/
+
+      k8s-deployment-name: canvas-asl
+
+      image-placeholder: reinvention-ai/canvas-asl:latest
+
+      use-kustomize: true
+
+      # ────────────────────────────────────────────────────────────────────────
+      # SSM PARAMETER SUBSTITUTION
+      # ────────────────────────────────────────────────────────────────────────
+      ssm-parameters: |
+        ENVIRONMENT_URL=/riai/environment/base_url
+        KEYCLOAK_URL=/riai/canvas/keycloak/url
+        KEYCLOAK_REALM=/riai/canvas/keycloak/realm
+        KEYCLOAK_CLIENT_ID=/riai/canvas/keycloak/backend_client_id
+        KEYCLOAK_ADMIN_CLIENT_ID=/riai/canvas/keycloak/backend_client_id
+        KEYCLOAK_CLIENT_AUDIENCE=/riai/canvas/keycloak/backend_client_id
+        KEYCLOAK_CLIENT_SECRET=/riai/canvas/keycloak/backend_client_secret
+        REDIRECT_URI=/riai/canvas/external_url
+        POST_LOGOUT_REDIRECT_URI=/riai/canvas/external_url
+        DB_HOST=/riai/aurora/cluster_endpoint
+        DB_NAME=/riai/aurora/database_name
+        DB_USER=/riai/aurora/master_username
+        DB_PASSWORD=/riai/aurora/master_password
+        DB_PORT=/riai/aurora/port
+        MINIO_ENDPOINT=/riai/minio/api_subdomain
+        #MINIO_BUCKET_NAME=/riai/minio/s3_bucket
+        MINIO_ACCESS_KEY=/riai/minio/access_key
+        MINIO_SECRET_KEY=/riai/minio/secret_key
+        MINIO_ROOT_USER=/riai/minio/root_user
+        MINIO_ROOT_PASSWORD=/riai/minio/root_password
+        IH_URL=/riai/integration_hub/external_url
+        IH_AUDIENCE=/riai/integration_hub/keycloak/backend_client_id
+        #IH_TENANT_ID=/riai/integration-hub/tenant_id
+        #EM_TENANT_ID=/riai/enterprise-memory/tenant_id
+        EM_AUDIENCE=/riai/enterprise_memory/keycloak/backend_client_id
+        EM_API_URL=/riai/enterprise_memory/external_url
+        TOOLS_REGION=/riai/environment/aws_region
+        TOOLS_SERVICE_URL=/riai/tools/service_url
+        LLM_PROXY_API_KEY=/riai/litellm/keys/key-canvas-tenant1
+        LLM_DB_URL=/riai/litellm/host
+        LLM_PROXY_URL=/riai/litellm/external_url
+        MP_CLIENT_SECRET=/riai/marketplace/keycloak/backend_client_secret
+        MP_CLIENT_ID=/riai/marketplace/keycloak/backend_client_id
+        CANVAS_IDE_IRSA_ROLE_ARN=/riai/canvas-ide/irsa/role_arn
+
+      dry-run: false
+
+      # secrets: inherit
