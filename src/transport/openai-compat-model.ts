@@ -41,6 +41,12 @@ type SSEChunk =
   | { kind: 'contextGathering'; fields: ContextGatheringField[] }
   | { kind: 'stepCompleted'; stepNumber: number; output: string }
   | { kind: 'stepStarted'; stepNumber: number; stepName?: string }
+  | {
+      kind: 'adaptiveAgentNotification';
+      eventMessage: string;
+      workflowId: string;
+      adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
+    }
 ;
 
 /**
@@ -450,6 +456,11 @@ function parseSSEData(raw: string): SSEChunk | null {
 
     // IH v3 flat event envelope: { type:"event", eventName, eventStatus, eventMessage, data }
     if (event.type === 'event' && typeof event.eventName === 'string') {
+      // Log all event names to help debug
+      if (event.eventName === 'adaptive_agent_notification') {
+        console.log('[Construct] SSE adaptive_agent_notification event detected:', event);
+      }
+      
       if (event.eventName === 'agent_activity') {
         const eventMessage = typeof event.eventMessage === 'string' ? event.eventMessage : '';
         const dataObj =
@@ -494,6 +505,31 @@ function parseSSEData(raw: string): SSEChunk | null {
           executionPayload: payload,
           planVersion,
           planVersionCount,
+        };
+      }
+
+      if (
+        event.eventName === 'adaptive_agent_notification' &&
+        typeof event.eventMessage === 'string' &&
+        typeof event.data === 'object' &&
+        event.data !== null
+      ) {
+        const d = event.data as Record<string, unknown>;
+        const workflowId = typeof d.workflow_id === 'string' ? d.workflow_id : '';
+        const adaptiveAgentSteps = Array.isArray(d.adaptive_agent_steps)
+          ? (d.adaptive_agent_steps as Array<{ stepNumber: string; stepName: string }>)
+          : [];
+        console.log('[Construct] adaptive_agent_notification received:', {
+          eventMessage: event.eventMessage,
+          workflowId,
+          stepsCount: adaptiveAgentSteps.length,
+          steps: adaptiveAgentSteps,
+        });
+        return {
+          kind: 'adaptiveAgentNotification',
+          eventMessage: event.eventMessage,
+          workflowId,
+          adaptiveAgentSteps,
         };
       }
 
@@ -795,6 +831,13 @@ export function createOpenAICompatModelPort(
           });
         } else if (chunk.kind === 'stepStarted') {
           emit({ type: 'stepStarted', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
+        } else if (chunk.kind === 'adaptiveAgentNotification') {
+          emit({
+            type: 'adaptiveAgentNotification',
+            eventMessage: chunk.eventMessage,
+            workflowId: chunk.workflowId,
+            adaptiveAgentSteps: chunk.adaptiveAgentSteps,
+          });
         }
       };
 

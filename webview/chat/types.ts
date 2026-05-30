@@ -76,7 +76,14 @@ export type ChatEntryWithoutId =
   /** PPT generation complete — host calls BFF and returns presigned URL. */
   | { type: 'pptReady'; presignedUrl: string; chatId: string }
   /** PPT generation failed. */
-  | { type: 'pptError'; message: string };
+  | { type: 'pptError'; message: string }
+  /** Adaptive agent notification — informational banner. */
+  | {
+      type: 'adaptiveAgentNotification';
+      eventMessage: string;
+      workflowId: string;
+      adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
+    };
 
 /** Chat entry with unique id for rendering. */
 export type ChatEntry = ChatEntryWithoutId & { id: string };

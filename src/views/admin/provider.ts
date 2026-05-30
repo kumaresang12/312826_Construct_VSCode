@@ -10,6 +10,7 @@
 
 import * as vscode from 'vscode';
 import { getWebviewHtml } from '../webview-html';
+import { adaptToAgentCard, validateAgentCard } from './agentCardAdapter';
 
 /** View type identifier for the Admin panel (used in serializer registration). */
 export const ADMIN_VIEW_TYPE = 'construct.admin';
@@ -46,27 +47,6 @@ export function createAdminPanel(
   if (currentPanel) {
     console.log('[AdminPanel] Revealing existing panel');
     currentPanel.reveal(vscode.ViewColumn.One);
-    
-    // Load template and update with new node data
-    (async () => {
-      let template: Record<string, unknown> | undefined;
-      try {
-        const templatePath = vscode.Uri.joinPath(extensionUri, 'sample_adaptive_agent_template.json');
-        const templateContent = await vscode.workspace.fs.readFile(templatePath);
-        template = JSON.parse(Buffer.from(templateContent).toString('utf8'));
-        console.log('[AdminPanel] Template loaded successfully from:', templatePath.fsPath);
-      } catch (error) {
-        console.error('[AdminPanel] Failed to load template:', error);
-      }
-      
-      currentPanel?.webview.postMessage({
-        type: 'init',
-        nodeId,
-        nodeData,
-        template,
-      });
-    })();
-    
     pendingSubmitHandler = onSubmit;
     return currentPanel;
   }
@@ -110,37 +90,46 @@ async function setupAdminWebview(
   panel.webview.html = await getWebviewHtml(panel.webview, extensionUri, 'admin');
   console.log('[AdminPanel] Webview HTML set');
 
-  // Load the template from sample_adaptive_agent_template.json
-  let template: Record<string, unknown> | undefined;
-  try {
-    // Use the extension's workspace root to find the template
-    const templatePath = vscode.Uri.joinPath(extensionUri, 'sample_adaptive_agent_template.json');
-    const templateContent = await vscode.workspace.fs.readFile(templatePath);
-    template = JSON.parse(Buffer.from(templateContent).toString('utf8'));
-    console.log('[AdminPanel] Template loaded successfully from:', templatePath.fsPath);
-  } catch (error) {
-    console.error('[AdminPanel] Failed to load template:', error);
-  }
-
   const handlers: Record<
     string,
     ((msg: Record<string, unknown>) => void | Promise<void>) | undefined
   > = {
     ready: () => {
-      console.log('[AdminPanel] Webview ready, sending init message');
-      panel.webview.postMessage({
-        type: 'init',
-        nodeId,
-        nodeData,
-        template,
-      });
+      console.log('[AdminPanel] Webview ready');
+      // No template loading - wizard UI is self-contained
     },
     submitAdaptiveAgentConfig: async (msg) => {
-      const config = msg.config as Record<string, unknown>;
-      if (pendingSubmitHandler) {
-        await pendingSubmitHandler(config);
-        // Close panel after successful submission
-        panel.dispose();
+      const simpleConfig = msg.config as Record<string, unknown>;
+      console.log('[AdminPanel] Received simple config:', simpleConfig);
+      
+      try {
+        // Transform simple user input into complete AgentCard
+        const fullAgentCard = adaptToAgentCard(simpleConfig as any);
+        console.log('[AdminPanel] Generated full AgentCard:', fullAgentCard);
+        
+        // Validate the generated AgentCard
+        const validation = validateAgentCard(fullAgentCard);
+        if (!validation.valid) {
+          console.error('[AdminPanel] Validation failed:', validation.errors);
+          panel.webview.postMessage({
+            type: 'error',
+            errors: validation.errors,
+          });
+          return;
+        }
+        
+        // Submit the enriched config to backend
+        if (pendingSubmitHandler) {
+          await pendingSubmitHandler(fullAgentCard as unknown as Record<string, unknown>);
+          // Close panel after successful submission
+          panel.dispose();
+        }
+      } catch (error) {
+        console.error('[AdminPanel] Error processing config:', error);
+        panel.webview.postMessage({
+          type: 'error',
+          errors: [error instanceof Error ? error.message : 'Unknown error occurred'],
+        });
       }
     },
   };

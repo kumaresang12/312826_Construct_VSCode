@@ -148,6 +148,17 @@ export function createWebviewSink(
         return;
       }
 
+      if (event.type === 'adaptiveAgentNotification') {
+        const ev = event as Extract<BrainEvent, { type: 'adaptiveAgentNotification' }>;
+        post({
+          type: 'adaptiveAgentNotification',
+          eventMessage: ev.eventMessage,
+          workflowId: ev.workflowId,
+          adaptiveAgentSteps: ev.adaptiveAgentSteps,
+        });
+        return;
+      }
+
       // Handle stepCompleted events from the executor - write MD files
       if (event.type === 'stepCompleted') {
         const ev = event as Extract<BrainEvent, { type: 'stepCompleted' }>;

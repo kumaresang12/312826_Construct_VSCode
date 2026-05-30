@@ -891,6 +891,141 @@ function JourneyLifecycleCard({
   );
 }
 
+function AdaptiveAgentNotificationBanner({
+  entry,
+}: {
+  entry: Extract<import('./types').ChatEntry, { type: 'adaptiveAgentNotification' }>;
+}) {
+  const stepCount = entry.adaptiveAgentSteps?.length || 0;
+  const stepNumbers = entry.adaptiveAgentSteps?.map(s => {
+    // Clean up "Step Step: X" to just "X"
+    const num = s.stepNumber.replace(/^Step\s+/i, '').replace(/^Step:\s*/i, '').trim();
+    return num;
+  }) || [];
+
+  return (
+    <div
+      style={{
+        background: 'linear-gradient(135deg, rgba(232, 114, 12, 0.08) 0%, rgba(232, 114, 12, 0.03) 100%)',
+        border: '1px solid rgba(232, 114, 12, 0.3)',
+        borderRadius: 8,
+        padding: '16px 20px',
+        margin: '12px 0',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            background: 'rgba(232, 114, 12, 0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <span
+            className="codicon codicon-lightbulb"
+            style={{
+              color: '#e8720c',
+              fontSize: 18,
+              fontWeight: 600,
+            }}
+          />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 14,
+              fontWeight: 600,
+              color: 'var(--vscode-foreground)',
+              marginBottom: 8,
+              letterSpacing: '0.01em',
+            }}
+          >
+            🤖 Adaptive Agent Assignment Detected
+          </div>
+          <div
+            style={{
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: 'var(--vscode-descriptionForeground)',
+              marginBottom: 12,
+            }}
+          >
+            {stepCount === 1 ? (
+              <>
+                The system has assigned a default adaptive agent to{' '}
+                <strong style={{ color: 'var(--vscode-foreground)' }}>Step {stepNumbers[0]}</strong>.
+              </>
+            ) : (
+              <>
+                The system has assigned default adaptive agents to{' '}
+                <strong style={{ color: 'var(--vscode-foreground)' }}>
+                  {stepCount} steps
+                </strong>
+                {' '}({stepNumbers.map((num, i) => (
+                  <span key={num}>
+                    Step {num}{i < stepNumbers.length - 1 ? ', ' : ''}
+                  </span>
+                ))}).
+              </>
+            )}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '10px 14px',
+              background: 'rgba(232, 114, 12, 0.12)',
+              borderRadius: 6,
+              border: '1px solid rgba(232, 114, 12, 0.2)',
+            }}
+          >
+            <span
+              className="codicon codicon-arrow-right"
+              style={{
+                color: '#e8720c',
+                fontSize: 14,
+                flexShrink: 0,
+              }}
+            />
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 500,
+                color: 'var(--vscode-foreground)',
+                lineHeight: 1.4,
+              }}
+            >
+              <strong>Action Required:</strong> Click the{' '}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '2px 6px',
+                  background: 'rgba(232, 114, 12, 0.2)',
+                  borderRadius: 4,
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                ⚡ adaptive agent icon
+              </span>{' '}
+              on {stepCount === 1 ? 'this step' : 'each step'} to create specialized agents tailored to your requirements
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ContextGatheringCard({
   entry,
   selectedModel,
@@ -1105,6 +1240,12 @@ const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => R
       return null;
     }
     return <JourneyLifecycleCard key={e.id} entry={e} />;
+  },
+  adaptiveAgentNotification: (e) => {
+    if (e.type !== 'adaptiveAgentNotification') {
+      return null;
+    }
+    return <AdaptiveAgentNotificationBanner key={e.id} entry={e} />;
   },
   executionPayloadReady: () => null,
   contextGathering: undefined,
@@ -2994,6 +3135,27 @@ export function App() {
         case 'clientName':
           setActiveClientName(msg.name);
           break;
+
+        case 'adaptiveAgentNotification': {
+          console.log('[ChatWebview] adaptiveAgentNotification received:', msg);
+          const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
+          if (!sid) {
+            console.log('[ChatWebview] No active session, skipping adaptive agent notification');
+            break;
+          }
+          console.log('[ChatWebview] Adding adaptive agent notification to session:', sid);
+          updateSessionEntries(sid, (prev) => [
+            ...prev,
+            {
+              id: nextEntryId(),
+              type: 'adaptiveAgentNotification',
+              eventMessage: msg.eventMessage,
+              workflowId: msg.workflowId,
+              adaptiveAgentSteps: msg.adaptiveAgentSteps,
+            },
+          ]);
+          break;
+        }
 
         case 'journeyLifecycle': {
           const sid = streamingSessionRef.current ?? activeSessionIdRef.current;

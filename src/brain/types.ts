@@ -107,6 +107,13 @@ export type BrainEvent =
       unmappedSteps: string[];
       message: string;
     }
+  /** Adaptive agent notification — informational message about adaptive agent configuration. */
+  | {
+      type: 'adaptiveAgentNotification';
+      eventMessage: string;
+      workflowId: string;
+      adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
+    }
 /** SDK-agnostic representation of an assistant response. */
 export type AssistantContent = readonly AssistantBlock[];
 

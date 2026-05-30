@@ -1,11 +1,11 @@
 /**
- * Adaptive Agent Admin Panel — Dynamic form that loads template from JSON.
+ * Adaptive Agent Admin Panel — Multi-step wizard for agent creation.
  *
- * Dynamically generates form fields based on template structure,
- * validates all required fields, and submits configuration to backend.
+ * Guided interface that walks users through creating an adaptive agent,
+ * collecting only essential information in a user-friendly manner.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import './styles.css';
 
 // Acquire VS Code API (only call once)
@@ -17,364 +17,461 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-type FieldValue = 
-  | string 
-  | number 
-  | boolean 
-  | null 
-  | Array<string | number | boolean | null | Record<string, any>>
-  | Record<string, any>;
+type Step = 'identity' | 'instructions' | 'intelligence';
 
-interface AdminAppProps {
-  nodeId?: string;
-  nodeData?: Record<string, unknown>;
-  template?: Record<string, FieldValue>;
+interface AgentConfig {
+  name: string;
+  description: string;
+  icon: string;
+  instructions: string;
+  skills: Array<{
+    name: string;
+    description: string;
+    tags: string[];
+    examples: string[];
+  }>;
 }
 
-const App: React.FC<AdminAppProps> = () => {
-  const [nodeId, setNodeId] = useState<string>('');
-  const [config, setConfig] = useState<Record<string, FieldValue>>({});
-  const [template, setTemplate] = useState<Record<string, FieldValue> | null>(null);
+const DEFAULT_ICONS = ['🤖', '💬', '⚡', '📊', '⭐', '🎯', '🔍', '🛠️'];
+
+const QUICK_TEMPLATES = [
+  {
+    id: 'researcher',
+    name: 'Researcher',
+    icon: '🔍',
+    instructions: 'You are a research assistant that helps users find and analyze information from various sources. You excel at synthesizing complex topics and providing well-structured summaries.',
+  },
+  {
+    id: 'data-analyst',
+    name: 'Data Analyst',
+    icon: '📊',
+    instructions: 'You are a data analysis expert that helps users understand datasets, identify patterns, and generate insights. You can create visualizations and statistical reports.',
+  },
+  {
+    id: 'support',
+    name: 'Support Agent',
+    icon: '💬',
+    instructions: 'You are a helpful customer support agent that assists users with their questions and issues. You are patient, empathetic, and solution-oriented.',
+  },
+  {
+    id: 'custom',
+    name: 'Custom',
+    icon: '⚡',
+    instructions: '',
+  },
+];
+
+const App: React.FC = () => {
+  const [currentStep, setCurrentStep] = useState<Step>('identity');
+  const [config, setConfig] = useState<AgentConfig>({
+    name: '',
+    description: '',
+    icon: '🤖',
+    instructions: '',
+    skills: [{
+      name: '',
+      description: '',
+      tags: [],
+      examples: [''],
+    }],
+  });
+
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      const message = event.data;
-      console.log('[AdminWebview] Received message:', message.type);
-      
-      if (message.type === 'init') {
-        console.log('[AdminWebview] Init message received');
-        setNodeId(message.nodeId || '');
-        
-        // Load template
-        if (message.template) {
-          console.log('[AdminWebview] Template loaded');
-          setTemplate(message.template as Record<string, FieldValue>);
-          
-          // Initialize config with template defaults or from nodeData
-          const nodeData = message.nodeData as Record<string, unknown>;
-          const agentMapping = nodeData?.agentMapping as Record<string, unknown> | undefined;
-          const existingConfig = agentMapping?.config as Record<string, FieldValue> | undefined;
-          
-          if (existingConfig) {
-            console.log('[AdminWebview] Pre-populating from existing config');
-            setConfig(existingConfig);
-          } else {
-            console.log('[AdminWebview] Initializing with template defaults');
-            setConfig(JSON.parse(JSON.stringify(message.template)));
-          }
+  const validateStep = useCallback((step: Step): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (step === 'identity') {
+      if (!config.name.trim()) {
+        newErrors.name = 'Agent name is required';
+      }
+      if (!config.description.trim()) {
+        newErrors.description = 'Agent description is required';
+      }
+    } else if (step === 'instructions') {
+      if (!config.instructions.trim()) {
+        newErrors.instructions = 'Agent instructions are required';
+      }
+    } else if (step === 'intelligence') {
+      config.skills.forEach((skill, index) => {
+        if (!skill.name.trim()) {
+          newErrors[`skills.${index}.name`] = 'Skill name is required';
         }
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    vscode.postMessage({ type: 'ready' });
-
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
-
-  // Validate that all required fields are filled
-  const validateConfig = useCallback((cfg: Record<string, FieldValue>): Record<string, string> => {
-    const errs: Record<string, string> = {};
-    
-    const validateRecursive = (obj: Record<string, FieldValue>, path: string = '') => {
-      for (const key in obj) {
-        const value = obj[key];
-        const fieldPath = path ? `${path}.${key}` : key;
-        
-        if (value === null || value === undefined || value === '') {
-          errs[fieldPath] = 'This field is required';
-        } else if (Array.isArray(value)) {
-          if (value.length === 0) {
-            // Arrays can be empty - no error
-          } else {
-            // Validate array items if they are objects
-            value.forEach((item, idx) => {
-              if (item && typeof item === 'object' && !Array.isArray(item)) {
-                validateRecursive(item as Record<string, FieldValue>, `${fieldPath}[${idx}]`);
-              }
-            });
-          }
-        } else if (typeof value === 'object') {
-          validateRecursive(value as Record<string, FieldValue>, fieldPath);
+        if (!skill.description.trim()) {
+          newErrors[`skills.${index}.description`] = 'Skill description is required';
         }
-      }
-    };
-    
-    validateRecursive(cfg);
-    return errs;
-  }, []);
-
-  // Update nested field value
-  const updateField = useCallback((path: string, value: FieldValue) => {
-    setConfig(prev => {
-      const newConfig = JSON.parse(JSON.stringify(prev));
-      const keys = path.split('.');
-      let current: any = newConfig;
-      
-      for (let i = 0; i < keys.length - 1; i++) {
-        const key = keys[i];
-        const arrayMatch = key.match(/^(.+)\[(\d+)\]$/);
-        
-        if (arrayMatch) {
-          const arrKey = arrayMatch[1];
-          const arrIdx = parseInt(arrayMatch[2], 10);
-          current = current[arrKey][arrIdx];
-        } else {
-          if (!current[key]) {
-            current[key] = {};
-          }
-          current = current[key];
-        }
-      }
-      
-      const lastKey = keys[keys.length - 1];
-      const arrayMatch = lastKey.match(/^(.+)\[(\d+)\]$/);
-      
-      if (arrayMatch) {
-        const arrKey = arrayMatch[1];
-        const arrIdx = parseInt(arrayMatch[2], 10);
-        current[arrKey][arrIdx] = value;
-      } else {
-        current[lastKey] = value;
-      }
-      
-      return newConfig;
-    });
-  }, []);
-
-  // Add item to array field
-  const addArrayItem = useCallback((path: string, defaultValue: FieldValue) => {
-    setConfig(prev => {
-      const newConfig = JSON.parse(JSON.stringify(prev));
-      const keys = path.split('.');
-      let current: any = newConfig;
-      
-      for (let i = 0; i < keys.length - 1; i++) {
-        current = current[keys[i]];
-      }
-      
-      const lastKey = keys[keys.length - 1];
-      if (!Array.isArray(current[lastKey])) {
-        current[lastKey] = [];
-      }
-      current[lastKey].push(defaultValue);
-      
-      return newConfig;
-    });
-  }, []);
-
-  // Remove item from array field
-  const removeArrayItem = useCallback((path: string, index: number) => {
-    setConfig(prev => {
-      const newConfig = JSON.parse(JSON.stringify(prev));
-      const keys = path.split('.');
-      let current: any = newConfig;
-      
-      for (let i = 0; i < keys.length - 1; i++) {
-        current = current[keys[i]];
-      }
-      
-      const lastKey = keys[keys.length - 1];
-      if (Array.isArray(current[lastKey])) {
-        current[lastKey].splice(index, 1);
-      }
-      
-      return newConfig;
-    });
-  }, []);
-
-  // Get value from nested path
-  const getValue = (obj: Record<string, FieldValue>, path: string): FieldValue => {
-    const keys = path.split('.');
-    let current: any = obj;
-    
-    for (const key of keys) {
-      const arrayMatch = key.match(/^(.+)\[(\d+)\]$/);
-      if (arrayMatch) {
-        const arrKey = arrayMatch[1];
-        const arrIdx = parseInt(arrayMatch[2], 10);
-        current = current?.[arrKey]?.[arrIdx];
-      } else {
-        current = current?.[key];
-      }
-      
-      if (current === undefined) return '';
+      });
     }
-    
-    return current;
-  };
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [config]);
+
+  const handleNext = useCallback(() => {
+    if (currentStep === 'identity' && validateStep('identity')) {
+      setCurrentStep('instructions');
+    } else if (currentStep === 'instructions' && validateStep('instructions')) {
+      setCurrentStep('intelligence');
+    } else if (currentStep === 'intelligence' && validateStep('intelligence')) {
+      // Submit
+      handleSubmit();
+    }
+  }, [currentStep, validateStep, config]);
+
+  const handlePrevious = useCallback(() => {
+    if (currentStep === 'instructions') {
+      setCurrentStep('identity');
+    } else if (currentStep === 'intelligence') {
+      setCurrentStep('instructions');
+    }
+  }, [currentStep]);
 
   const handleSubmit = useCallback(() => {
-    console.log('[AdminWebview] Submit clicked');
-    const validationErrors = validateConfig(config);
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length === 0) {
-      console.log('[AdminWebview] Validation passed, submitting config');
-      vscode.postMessage({
-        type: 'submitAdaptiveAgentConfig',
-        nodeId,
-        config,
-      });
-    } else {
-      console.log('[AdminWebview] Validation failed:', validationErrors);
-    }
-  }, [nodeId, config, validateConfig]);
-
-  const isFormValid = Object.keys(errors).length === 0 && template !== null;
-
-  // Render input field based on type
-  const renderField = (
-    fieldPath: string,
-    fieldValue: FieldValue,
-    fieldName: string
-  ): React.ReactElement => {
-    const value = getValue(config, fieldPath);
-    const error = errors[fieldPath];
-
-    // Handle arrays
-    if (Array.isArray(fieldValue)) {
-      const arrayValue = value as FieldValue[] || [];
-      const itemTemplate = fieldValue[0];
-      const isObjectArray = itemTemplate && typeof itemTemplate === 'object' && !Array.isArray(itemTemplate);
-      
-      return (
-        <div key={fieldPath} className="form-section">
-          <label className="form-label">{fieldName}</label>
-          {arrayValue.map((item, idx) => (
-            <div key={idx} className="array-item">
-              {isObjectArray ? (
-                <div className="nested-object">
-                  {Object.entries(itemTemplate as Record<string, FieldValue>).map(([subKey, subValue]) => (
-                    renderField(`${fieldPath}[${idx}].${subKey}`, subValue, subKey)
-                  ))}
-                </div>
-              ) : (
-                <input
-                  type="text"
-                  className="form-input"
-                  value={String(item)}
-                  onChange={(e) => updateField(`${fieldPath}[${idx}]`, e.target.value)}
-                />
-              )}
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => removeArrayItem(fieldPath, idx)}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => addArrayItem(fieldPath, isObjectArray ? JSON.parse(JSON.stringify(itemTemplate)) : '')}
-          >
-            Add {fieldName}
-          </button>
-          {error && <span className="error-text">{error}</span>}
-        </div>
-      );
-    }
-
-    // Handle nested objects
-    if (fieldValue && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
-      return (
-        <div key={fieldPath} className="form-section">
-          <h3 className="section-title">{fieldName}</h3>
-          {Object.entries(fieldValue as Record<string, FieldValue>).map(([subKey, subValue]) => (
-            renderField(`${fieldPath}.${subKey}`, subValue, subKey)
-          ))}
-        </div>
-      );
-    }
-
-    // Handle primitive types
-    const inputType = typeof fieldValue === 'number' ? 'number' : 
-                     typeof fieldValue === 'boolean' ? 'checkbox' : 'text';
+    console.log('[AdminWebview] Submitting config:', config);
     
-    if (fieldName === 'system_prompt' || fieldName === 'description') {
-      return (
-        <div key={fieldPath} className="form-group">
-          <label htmlFor={fieldPath} className="form-label">{fieldName}</label>
-          <textarea
-            id={fieldPath}
-            className="form-textarea"
-            value={String(value || '')}
-            onChange={(e) => updateField(fieldPath, e.target.value)}
-            rows={4}
-          />
-          {error && <span className="error-text">{error}</span>}
-        </div>
-      );
-    }
+    // Build simplified config for adapter
+    const simpleConfig = {
+      name: config.name,
+      description: config.description,
+      skills: config.skills.map(skill => ({
+        name: skill.name || config.name,
+        description: skill.description || config.instructions,
+        tags: skill.tags,
+        examples: skill.examples.filter(ex => ex.trim() !== ''),
+      })),
+    };
 
-    if (inputType === 'checkbox') {
-      return (
-        <div key={fieldPath} className="form-group">
-          <label htmlFor={fieldPath} className="form-label checkbox-label">
-            <input
-              type="checkbox"
-              id={fieldPath}
-              checked={Boolean(value)}
-              onChange={(e) => updateField(fieldPath, e.target.checked)}
-            />
-            {fieldName}
-          </label>
-          {error && <span className="error-text">{error}</span>}
-        </div>
-      );
-    }
+    vscode.postMessage({
+      type: 'submitAdaptiveAgentConfig',
+      config: simpleConfig,
+    });
+  }, [config]);
 
-    return (
-      <div key={fieldPath} className="form-group">
-        <label htmlFor={fieldPath} className="form-label">{fieldName}</label>
-        <input
-          type={inputType}
-          id={fieldPath}
-          className="form-input"
-          value={inputType === 'number' ? Number(value) : String(value || '')}
-          onChange={(e) => updateField(fieldPath, inputType === 'number' ? Number(e.target.value) : e.target.value)}
-        />
-        {error && <span className="error-text">{error}</span>}
-      </div>
-    );
+  const applyTemplate = useCallback((template: typeof QUICK_TEMPLATES[0]) => {
+    setConfig(prev => ({
+      ...prev,
+      instructions: template.instructions,
+      icon: template.icon,
+    }));
+  }, []);
+
+  const addSkill = useCallback(() => {
+    setConfig(prev => ({
+      ...prev,
+      skills: [...prev.skills, {
+        name: '',
+        description: '',
+        tags: [],
+        examples: [''],
+      }],
+    }));
+  }, []);
+
+  const removeSkill = useCallback((index: number) => {
+    setConfig(prev => ({
+      ...prev,
+      skills: prev.skills.filter((_, i) => i !== index),
+    }));
+  }, []);
+
+  const updateSkill = useCallback((index: number, field: 'name' | 'description' | 'tags', value: string | string[]) => {
+    setConfig(prev => ({
+      ...prev,
+      skills: prev.skills.map((skill, i) => 
+        i === index ? { ...skill, [field]: value } : skill
+      ),
+    }));
+  }, []);
+
+  const addExample = useCallback((skillIndex: number) => {
+    setConfig(prev => ({
+      ...prev,
+      skills: prev.skills.map((skill, idx) => 
+        idx === skillIndex ? { ...skill, examples: [...skill.examples, ''] } : skill
+      ),
+    }));
+  }, []);
+
+  const updateExample = useCallback((skillIndex: number, exampleIndex: number, value: string) => {
+    setConfig(prev => ({
+      ...prev,
+      skills: prev.skills.map((skill, idx) => 
+        idx === skillIndex ? {
+          ...skill,
+          examples: skill.examples.map((ex, i) => i === exampleIndex ? value : ex),
+        } : skill
+      ),
+    }));
+  }, []);
+
+  const removeExample = useCallback((skillIndex: number, exampleIndex: number) => {
+    setConfig(prev => ({
+      ...prev,
+      skills: prev.skills.map((skill, idx) => 
+        idx === skillIndex ? {
+          ...skill,
+          examples: skill.examples.filter((_, i) => i !== exampleIndex),
+        } : skill
+      ),
+    }));
+  }, []);
+
+  const getStepNumber = (step: Step): number => {
+    return { identity: 1, instructions: 2, intelligence: 3 }[step];
   };
 
-  if (!template) {
-    return (
-      <div className="container">
-        <div className="header">
-          <h1>Loading...</h1>
-        </div>
-      </div>
-    );
-  }
+  const progress = Math.round((getStepNumber(currentStep) / 3) * 100);
 
   return (
-    <div className="container">
-      <div className="header">
-        <h1>Configure Adaptive Agent</h1>
-        <p className="subtitle">Fill in all required fields to configure your custom agent</p>
+    <div className="wizard-container">
+      <div className="wizard-sidebar">
+        <div className="wizard-header">
+          <h2 className="wizard-title">Create Agent</h2>
+          <div className="wizard-progress">
+            <div className="progress-bar">
+              <div className="progress-fill" style={{ width: `${progress}%` }} />
+            </div>
+            <span className="progress-text">{progress}% complete</span>
+          </div>
+        </div>
+
+        <nav className="wizard-steps">
+          <button
+            className={`step-item ${currentStep === 'identity' ? 'active' : ''} ${getStepNumber(currentStep) > 1 ? 'completed' : ''}`}
+            onClick={() => setCurrentStep('identity')}
+          >
+            <span className="step-number">1</span>
+            <span className="step-label">Identity</span>
+          </button>
+          <button
+            className={`step-item ${currentStep === 'instructions' ? 'active' : ''} ${getStepNumber(currentStep) > 2 ? 'completed' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 1 && setCurrentStep('instructions')}
+            disabled={getStepNumber(currentStep) < 2}
+          >
+            <span className="step-number">2</span>
+            <span className="step-label">Instructions</span>
+          </button>
+          <button
+            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 2 && setCurrentStep('intelligence')}
+            disabled={getStepNumber(currentStep) < 3}
+          >
+            <span className="step-number">3</span>
+            <span className="step-label">Intelligence</span>
+          </button>
+        </nav>
       </div>
 
-      <form className="form" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
-        {Object.entries(template).map(([key, value]) => (
-          renderField(key, value, key)
-        ))}
+      <div className="wizard-content">
+        {currentStep === 'identity' && (
+          <div className="step-content">
+            <div className="step-header">
+              <h1 className="step-title">Create Your Agent Identity</h1>
+              <p className="step-subtitle">Start with the basics - what to call this agent and how to identify it across your workspace</p>
+            </div>
 
-        <div className="form-actions">
+            <div className="form-section">
+              <label className="form-label">
+                Agent Name <span className="required">*</span>
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="E.g., Research Assistant, Data Analyst..."
+                value={config.name}
+                onChange={(e) => setConfig({ ...config, name: e.target.value })}
+              />
+              {errors.name && <span className="error-text">{errors.name}</span>}
+            </div>
+
+            <div className="form-section">
+              <label className="form-label">
+                Agent Description <span className="required">*</span>
+              </label>
+              <textarea
+                className="form-textarea"
+                placeholder="Describe what your agent does..."
+                value={config.description}
+                onChange={(e) => setConfig({ ...config, description: e.target.value })}
+                rows={4}
+              />
+              {errors.description && <span className="error-text">{errors.description}</span>}
+            </div>
+
+            <div className="form-section">
+              <label className="form-label">Select Agent Icon</label>
+              <div className="icon-grid">
+                {DEFAULT_ICONS.map((icon) => (
+                  <button
+                    key={icon}
+                    className={`icon-button ${config.icon === icon ? 'selected' : ''}`}
+                    onClick={() => setConfig({ ...config, icon })}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {currentStep === 'instructions' && (
+          <div className="step-content">
+            <div className="step-header">
+              <h1 className="step-title">Define Agent Instructions</h1>
+              <p className="step-subtitle">Tell your agent how to behave and what to prioritize</p>
+            </div>
+
+            <div className="form-section">
+              <label className="form-label">Quick Templates</label>
+              <div className="template-buttons">
+                {QUICK_TEMPLATES.map((template) => (
+                  <button
+                    key={template.id}
+                    className="template-button"
+                    onClick={() => applyTemplate(template)}
+                  >
+                    <span className="template-icon">{template.icon}</span>
+                    <span className="template-name">{template.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-section">
+              <div className="label-row">
+                <label className="form-label">
+                  Agent Instructions <span className="required">*</span>
+                </label>
+              </div>
+              <textarea
+                className="form-textarea large"
+                placeholder="Click to add instructions..."
+                value={config.instructions}
+                onChange={(e) => setConfig({ ...config, instructions: e.target.value })}
+                rows={12}
+              />
+              {errors.instructions && <span className="error-text">{errors.instructions}</span>}
+            </div>
+          </div>
+        )}
+
+        {currentStep === 'intelligence' && (
+          <div className="step-content">
+            <div className="step-header">
+              <h1 className="step-title">Define Agent Skills</h1>
+              <p className="step-subtitle">Specify the capabilities and example prompts to guide users</p>
+            </div>
+
+            {config.skills.map((skill, skillIndex) => (
+              <div key={skillIndex} className="skill-card">
+                <div className="skill-card-header">
+                  <h3 className="skill-card-title">Skill {skillIndex + 1}</h3>
+                  {config.skills.length > 1 && (
+                    <button
+                      className="remove-skill-button"
+                      onClick={() => removeSkill(skillIndex)}
+                      title="Remove skill"
+                    >
+                      🗑️ Remove
+                    </button>
+                  )}
+                </div>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Skill Name <span className="required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="E.g., Research Analysis, Data Processing..."
+                    value={skill.name}
+                    onChange={(e) => updateSkill(skillIndex, 'name', e.target.value)}
+                  />
+                  {errors[`skills.${skillIndex}.name`] && <span className="error-text">{errors[`skills.${skillIndex}.name`]}</span>}
+                </div>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Skill Description <span className="required">*</span>
+                  </label>
+                  <textarea
+                    className="form-textarea"
+                    placeholder="Describe what this skill does..."
+                    value={skill.description}
+                    onChange={(e) => updateSkill(skillIndex, 'description', e.target.value)}
+                    rows={3}
+                  />
+                  {errors[`skills.${skillIndex}.description`] && <span className="error-text">{errors[`skills.${skillIndex}.description`]}</span>}
+                </div>
+
+                <div className="form-section">
+                  <div className="label-row">
+                    <label className="form-label">Prompt Examples</label>
+                    <button className="add-button" onClick={() => addExample(skillIndex)}>
+                      <span className="add-icon">+</span> Add Example
+                    </button>
+                  </div>
+                  <div className="examples-list">
+                    {skill.examples.map((example, exampleIndex) => (
+                      <div key={exampleIndex} className="example-item">
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder={`Example ${exampleIndex + 1}: "What are the latest tech trends?"`}
+                          value={example}
+                          onChange={(e) => updateExample(skillIndex, exampleIndex, e.target.value)}
+                        />
+                        {skill.examples.length > 1 && (
+                          <button
+                            className="remove-button"
+                            onClick={() => removeExample(skillIndex, exampleIndex)}
+                            title="Remove example"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-section">
+                  <label className="form-label">Tags (comma-separated)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="E.g., research, analysis, data"
+                    value={skill.tags.join(', ')}
+                    onChange={(e) => updateSkill(skillIndex, 'tags', e.target.value.split(',').map(t => t.trim()).filter(Boolean))}
+                  />
+                </div>
+              </div>
+            ))}
+
+            <button className="add-skill-button" onClick={addSkill}>
+              <span className="add-icon">+</span> Add Another Skill
+            </button>
+          </div>
+        )}
+
+        <div className="wizard-actions">
           <button
-            type="submit"
-            className="btn-primary"
-            disabled={!isFormValid}
+            className="btn-secondary"
+            onClick={handlePrevious}
+            disabled={currentStep === 'identity'}
           >
-            Submit Configuration
+            Previous
+          </button>
+          <button
+            className="btn-primary"
+            onClick={handleNext}
+          >
+            {currentStep === 'intelligence' ? 'Create Agent' : 'Next'}
           </button>
         </div>
-      </form>
+      </div>
     </div>
   );
 };

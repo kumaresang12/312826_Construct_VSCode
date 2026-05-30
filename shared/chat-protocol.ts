@@ -133,4 +133,10 @@ export type ChatWebviewMessage =
    * Renders an inline card with a "Browse for folder…" button that triggers
    * VS Code's native folder picker when clicked.
    */
-  | { type: 'folderPickerPrompt'; defaultPath?: string };
+  /** Adaptive agent notification — informational banner about adaptive agents. */
+  | {
+      type: 'adaptiveAgentNotification';
+      eventMessage: string;
+      workflowId: string;
+      adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
+    };
