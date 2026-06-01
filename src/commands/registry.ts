@@ -124,11 +124,20 @@ export function registerCommands(
               config,
             };
 
+            // Build structured prompt with config embedded
+            const payload = {
+              workflow_id: workflowId,
+              step_number: stepNumber,
+              plan_version: planVersion,
+              config,
+            };
+            const prompt = `CONFIGURE_ADAPTIVE_AGENT\n${JSON.stringify(payload, null, 2)}`;
+
             // Dispatch to chat via SEND_JOURNEY_ACTION_CMD
             await vscode.commands.executeCommand(
               SEND_JOURNEY_ACTION_CMD,
               meta,
-              `Configure adaptive agent with custom parameters`,
+              prompt,
               undefined
             );
           });

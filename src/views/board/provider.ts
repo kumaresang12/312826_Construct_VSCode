@@ -443,7 +443,6 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       if (msg?.type === 'openAdminPanel') {
         journeyLogChannel.appendLine('[BoardProvider] openAdminPanel message received');
         journeyLogChannel.appendLine(`[BoardProvider] nodeId: ${msg.nodeId}`);
-        journeyLogChannel.show();
         vscode.commands.executeCommand('construct.openAdminPanel', msg.nodeId, msg.nodeData);
         return;
       }

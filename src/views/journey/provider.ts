@@ -48,7 +48,6 @@ const JOURNEY_MESSAGE_HANDLERS: Record<string, JourneyMessageHandler> = {
     journeyLogChannel.appendLine('[JourneyProvider] openAdminPanel message received');
     journeyLogChannel.appendLine(`[JourneyProvider] nodeId: ${msg.nodeId}`);
     journeyLogChannel.appendLine(`[JourneyProvider] nodeData: ${JSON.stringify(msg.nodeData, null, 2)}`);
-    journeyLogChannel.show();
     vscode.commands.executeCommand('construct.openAdminPanel', msg.nodeId, msg.nodeData);
   },
 };

@@ -3099,12 +3099,15 @@ export function App() {
           setStreaming(true);
           setThinking(true);
           streamingSessionRef.current = sid;
-          updateSessionEntries(sid, (prev) => {
-            const base = { id: nextEntryId(), type: 'journeyAction' as const };
-            const builder = JOURNEY_ACTION_BUILDERS[msg.action] ?? JOURNEY_ACTION_BUILDERS.add;
-            const entry = builder(base, msg);
-            return [...prev, entry];
-          });
+          // Skip displaying journey action card for adaptive agent configuration
+          if (msg.action !== 'configure_adaptive_agent') {
+            updateSessionEntries(sid, (prev) => {
+              const base = { id: nextEntryId(), type: 'journeyAction' as const };
+              const builder = JOURNEY_ACTION_BUILDERS[msg.action] ?? JOURNEY_ACTION_BUILDERS.add;
+              const entry = builder(base, msg);
+              return [...prev, entry];
+            });
+          }
           break;
         }
 

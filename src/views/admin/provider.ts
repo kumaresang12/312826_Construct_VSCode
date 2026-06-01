@@ -2,15 +2,14 @@
  * Admin panel provider — editor-area panel for adaptive agent configuration.
  *
  * Opens when user clicks an Adaptive Agent node in the journey board.
- * Presents a validated form for configuring custom agent parameters.
- * Submits configuration to backend and closes panel on success.
+ * Presents a wizard UI for configuring custom agent parameters.
+ * Submits simple user input to backend (backend handles A2A AgentCard transformation).
  *
  * @module views/admin/provider
  */
 
 import * as vscode from 'vscode';
 import { getWebviewHtml } from '../webview-html';
-import { adaptToAgentCard, validateAgentCard } from './agentCardAdapter';
 
 /** View type identifier for the Admin panel (used in serializer registration). */
 export const ADMIN_VIEW_TYPE = 'construct.admin';
@@ -103,24 +102,30 @@ async function setupAdminWebview(
       console.log('[AdminPanel] Received simple config:', simpleConfig);
       
       try {
-        // Transform simple user input into complete AgentCard
-        const fullAgentCard = adaptToAgentCard(simpleConfig as any);
-        console.log('[AdminPanel] Generated full AgentCard:', fullAgentCard);
+        // Basic validation of required fields
+        const errors: string[] = [];
+        if (!simpleConfig.name || typeof simpleConfig.name !== 'string' || !simpleConfig.name.trim()) {
+          errors.push('Agent name is required');
+        }
+        if (!simpleConfig.description || typeof simpleConfig.description !== 'string' || !simpleConfig.description.trim()) {
+          errors.push('Agent description is required');
+        }
+        if (!Array.isArray(simpleConfig.skills) || simpleConfig.skills.length === 0) {
+          errors.push('At least one skill is required');
+        }
         
-        // Validate the generated AgentCard
-        const validation = validateAgentCard(fullAgentCard);
-        if (!validation.valid) {
-          console.error('[AdminPanel] Validation failed:', validation.errors);
+        if (errors.length > 0) {
+          console.error('[AdminPanel] Validation failed:', errors);
           panel.webview.postMessage({
             type: 'error',
-            errors: validation.errors,
+            errors,
           });
           return;
         }
         
-        // Submit the enriched config to backend
+        // Submit the simple config directly to backend (backend will handle A2A transformation)
         if (pendingSubmitHandler) {
-          await pendingSubmitHandler(fullAgentCard as unknown as Record<string, unknown>);
+          await pendingSubmitHandler(simpleConfig);
           // Close panel after successful submission
           panel.dispose();
         }
