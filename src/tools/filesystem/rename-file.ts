@@ -59,6 +59,5 @@ export function createRenameFileTool(workspaceFolder: vscode.Uri) {
         );
       }
     },
-    },
   }), { stages: ["APPROVED"], categories: ["coder"] });
 }
