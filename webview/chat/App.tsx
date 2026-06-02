@@ -2353,27 +2353,59 @@ function ModelSwitcher({
   const options: ModelOption[] =
     ihModels.length > 0 ? ihModels : [IH_PLACEHOLDER, ...STATIC_MODELS];
 
-  const handleChange = useCallback(
-    (newModel: string) => {
-      onChange(newModel);
-    },
-    [onChange]
-  );
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const selectedLabel = options.find((m) => m.id === value)?.label ?? value;
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
 
   return (
-    <div className="model-switcher" style={styles.modelSwitcher}>
-      <span className="codicon codicon-hubot" style={styles.modelIcon} />
-      <select
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-        style={styles.modelSelect}
+    <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      {/* Trigger button */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        style={styles.modelTrigger}
+        title="Select model"
       >
-        {options.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-      </select>
+        <span className="codicon codicon-hubot" style={{ fontSize: 12, opacity: 0.7 }} />
+        <span style={styles.modelTriggerLabel}>{selectedLabel}</span>
+        <span
+          className={`codicon codicon-chevron-${open ? 'up' : 'down'}`}
+          style={{ fontSize: 10, opacity: 0.6 }}
+        />
+      </button>
+
+      {/* Dropdown panel */}
+      {open && (
+        <div style={styles.modelDropdown}>
+          {options.map((m) => (
+            <button
+              key={m.id}
+              style={{
+                ...styles.modelDropdownItem,
+                ...(m.id === value ? styles.modelDropdownItemActive : {}),
+              }}
+              onClick={() => { onChange(m.id); setOpen(false); }}
+            >
+              <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+              {m.id === value && (
+                <span className="codicon codicon-check" style={{ fontSize: 12, color: 'var(--brand-teal)' }} />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -2453,6 +2485,7 @@ export function App() {
   const messagesRef = useRef<HTMLDivElement>(null);
   const userScrolledUpRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isInputFocused, setIsInputFocused] = useState(false);
   const entryIdRef = useRef(persisted.current?.entryCounter ?? 0);
   const nextEntryId = useCallback(() => `entry-${entryIdRef.current++}`, []);
 
@@ -3549,6 +3582,8 @@ export function App() {
 
           {/* ── Main: branding left + card right ── */}
           <div className="lock-main">
+            {/* Content group — branding + card wrapped together so glow stays bounded */}
+            <div className="lock-content-group">
             {/* Left branding */}
             <div className="lock-branding">
               <div className="lock-badge-wrap">
@@ -3589,7 +3624,8 @@ export function App() {
                 </div>
               </div>
             </div>
-          </div>
+            </div>{/* /lock-content-group */}
+          </div>{/* /lock-main */}
 
           {/* Footer — bottom right */}
           <div className="lock-footer">&#169; 2026 Accenture. All rights reserved</div>
@@ -3698,15 +3734,20 @@ export function App() {
             )}
             <div style={{
               ...styles.inputWrapper,
-              border: input.trim().length > 0
-                ? '1px solid var(--brand-teal)'
+              border: (isInputFocused || input.trim().length > 0)
+                ? '1px solid transparent'
                 : styles.inputWrapper.border,
+              background: (isInputFocused || input.trim().length > 0)
+                ? 'linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box'
+                : 'var(--c-bg-white)',
             }}>
               <textarea
                 ref={textareaRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
+                onFocus={() => setIsInputFocused(true)}
+                onBlur={() => setIsInputFocused(false)}
                 placeholder={chatMode === 'ask' ? 'Ask a question…' : 'Ask anything…'}
                 disabled={streaming}
                 rows={1}
@@ -3726,7 +3767,7 @@ export function App() {
                 title="Attach a text file"
                 aria-label="Attach a text file"
               >
-                <span className="codicon codicon-add" style={{ fontSize: 14 }} />
+                <span className="codicon codicon-add attach-icon" style={{ fontSize: 16 }} />
               </button>
               {streaming ? (
                 <button
@@ -3778,7 +3819,7 @@ export function App() {
                   }}
                   title="Send message"
                 >
-                  <span className="codicon codicon-send" />
+                  <span className="codicon codicon-send" style={{ fontSize: 16 }} />
                 </button>
               )}
             </div>
@@ -3846,6 +3887,7 @@ const styles: Record<string, CSSProperties> = {
     flexDirection: 'column',
     height: '100vh',
     overflow: 'hidden',
+    minWidth: 240,
     fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     fontSize: 14,
     color: 'var(--c-text-primary)',
@@ -4251,14 +4293,16 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 24,
-    height: 24,
+    width: 34,
+    height: 34,
     flexShrink: 0,
-    background: 'transparent',
+    background: 'rgba(128,128,128,0.18)',
     border: 'none',
-    borderRadius: 4,
+    borderRadius: '50%',
     cursor: 'pointer',
     padding: 0,
+    color: 'var(--vscode-foreground)',
+    opacity: 0.85,
   },
   attachmentPill: {
     display: 'flex',
@@ -4289,6 +4333,8 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     padding: '6px 4px 0',
+    flexWrap: 'nowrap' as const,
+    minWidth: 0,
   },
   clientBadge: {
     display: 'inline-flex',
@@ -4369,6 +4415,64 @@ const styles: Record<string, CSSProperties> = {
     cursor: 'pointer',
     padding: 0,
     opacity: 0.7,
+  },
+  modelTrigger: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '3px 8px 3px 7px',
+    borderRadius: 8,
+    border: '1px solid var(--c-border-default)',
+    background: 'var(--c-bg-panel)',
+    color: 'var(--vscode-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 11,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap' as const,
+    transition: 'border-color 0.15s, box-shadow 0.15s',
+    boxShadow: 'none',
+  },
+  modelTriggerLabel: {
+    fontSize: 11,
+    fontWeight: 500,
+    opacity: 0.85,
+    letterSpacing: '0.01em',
+  },
+  modelDropdown: {
+    position: 'absolute' as const,
+    bottom: 'calc(100% + 6px)',
+    right: 0,
+    minWidth: 180,
+    maxWidth: 'calc(100vw - 16px)',
+    background: 'var(--vscode-editorWidget-background, var(--c-bg-white))',
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 12,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08)',
+    padding: '6px',
+    zIndex: 9999,
+    overflow: 'hidden',
+  },
+  modelDropdownItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    width: '100%',
+    padding: '7px 10px',
+    borderRadius: 8,
+    border: 'none',
+    background: 'transparent',
+    color: 'var(--vscode-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 13,
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    transition: 'background 0.1s',
+    overflow: 'hidden',
+    whiteSpace: 'nowrap' as const,
+  },
+  modelDropdownItemActive: {
+    background: 'var(--c-bg-hover)',
+    fontWeight: 600,
   },
   elicitCard: {
     marginBottom: 16,
@@ -4715,12 +4819,21 @@ const globalCSS = `
     --c-text-tertiary:    #6b7280;
     --c-border-default:   #2a3137;
     --c-border-light:     #353945;
+    --c-shadow-sm:        0 1px 2px rgba(0,0,0,0.25);
+    --c-shadow-md:        0 4px 6px rgba(0,0,0,0.4);
+    --c-shadow-card:      0 4px 12px rgba(0,0,0,0.35);
     /* ── Lock screen dark tokens ── */
     --lock-page-bg:        #14141f;
     --lock-card-inner-bg:  rgba(26,26,39,0.88);
     --lock-text-primary:   #ffffff;
     --lock-text-secondary: #a7adb4;
     --lock-footer:         rgba(255,255,255,0.28);
+  }
+
+  /* Attach (+) button icon: white in dark mode */
+  body.vscode-dark .attach-icon,
+  body.vscode-high-contrast .attach-icon {
+    color: #ffffff !important;
   }
 
   /* ── Lock screen — full column layout ─────────────────────────────────── */
@@ -4730,10 +4843,7 @@ const globalCSS = `
     flex-direction: column;
     padding: 0;
     background-color: var(--lock-page-bg);
-    background-image:
-      radial-gradient(55% 45% at 72% 46%, rgba(217,164,57,0.22) 0%, rgba(217,164,57,0) 70%),
-      radial-gradient(60% 50% at 62% 40%, rgba(70,175,184,0.2)  0%, rgba(70,175,184,0)  70%),
-      linear-gradient(180deg, var(--lock-page-bg) 0%, #efece5 100%);
+    background-image: linear-gradient(180deg, var(--lock-page-bg) 0%, #efece5 100%);
     position: relative;
     overflow: hidden;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -4742,10 +4852,7 @@ const globalCSS = `
   }
   body.vscode-dark .lock-screen,
   body.vscode-high-contrast .lock-screen {
-    background-image:
-      radial-gradient(55% 45% at 72% 46%, rgba(217,164,57,0.09) 0%, rgba(217,164,57,0) 70%),
-      radial-gradient(60% 50% at 62% 40%, rgba(70,175,184,0.09) 0%, rgba(70,175,184,0)  70%),
-      linear-gradient(180deg, #14141f 0%, #1a1a2e 100%);
+    background-image: linear-gradient(180deg, #14141f 0%, #1a1a2e 100%);
   }
 
   /* ── Header bar: Accenture > | ◎ REINVENTION.AI ───────────────────────── */
@@ -4786,25 +4893,58 @@ const globalCSS = `
     font-weight: 800;
   }
 
-  /* ── Main area — branding LEFT + card RIGHT ────────────────────────────── */
+  /* ── Main area — centered stack: branding over card ────────────────────── */
   .lock-main {
     flex: 1;
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: clamp(12px, 3.5vw, 21px);
-    padding: 0 clamp(12px, 4vw, 24px) clamp(20px, 5vh, 36px);
+    gap: 0;
+    padding: clamp(8px, 2.5vh, 24px) clamp(12px, 4vw, 24px) clamp(20px, 5vh, 36px);
+    transform: translateY(clamp(-80px, -5vh, -30px));
     min-height: 0;
   }
-  /* Stack vertically on very narrow panels */
+  /* Tight wrapper that auto-sizes to content — glow ::before is bounded by this */
+  .lock-content-group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(16px, 3.2vh, 28px);
+    z-index: 1;
+  }
+  /* Glow spotlight — anchored to content block, not the full-height flex container */
+  .lock-content-group::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 500px;
+    height: 380px;
+    background-image:
+      radial-gradient(at 63% 42%, rgba(217,164,57,0.30) 0%, rgba(217,164,57,0) 55%),
+      radial-gradient(at 37% 58%, rgba(70,175,184,0.28) 0%, rgba(70,175,184,0) 55%);
+    filter: blur(28px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  body.vscode-dark .lock-content-group::before,
+  body.vscode-high-contrast .lock-content-group::before {
+    background-image:
+      radial-gradient(at 63% 42%, rgba(217,164,57,0.13) 0%, rgba(217,164,57,0) 55%),
+      radial-gradient(at 37% 58%, rgba(70,175,184,0.13) 0%, rgba(70,175,184,0) 55%);
+  }
+  /* Keep consistent centering on narrow panels */
   @media (max-width: 320px) {
     .lock-main {
       flex-direction: column;
       align-items: center;
+      transform: translateY(clamp(-40px, -3vh, -10px));
     }
     .lock-branding {
-      width: auto !important;
+      width: auto;
       text-align: center;
     }
     .lock-badge-wrap {
@@ -4813,13 +4953,16 @@ const globalCSS = `
     }
   }
 
-  /* Left: branding */
+  /* Branding */
   .lock-branding {
     flex: 0 0 auto;
-    width: clamp(120px, 38vw, 195px);
-    text-align: left;
+    width: min(100%, clamp(220px, 45vw, 380px));
+    text-align: center;
     position: relative;
     z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
   /* AI-DRIVEN badge + sparkle wrapper */
