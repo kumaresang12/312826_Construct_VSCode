@@ -78,7 +78,7 @@ function sendRecentProjects(webview: vscode.Webview, globalState: vscode.Memento
 const DEFAULT_BACKEND_URL = 'https://dev01.riai-le.accenture.com/riai/integration-hub-v3';
 
 /** Default ASL URL for new projects (until officially deployed). */
-const DEFAULT_ASL_URL = 'https://dev01.riai-le.accenture.com/riai/canvas-auxiliary-services';
+const DEFAULT_ASL_URL = 'https://dev01.riai-le.accenture.com/riai/construct-auxiliary-services';
 
 /** Handles createProject message: folder picker, create, track, open. */
 async function handleCreateProject(
