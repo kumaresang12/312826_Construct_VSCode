@@ -19,6 +19,9 @@ export type OnStepCompletedCallback = (stepNumber: number, output: string) => vo
 /** Callback invoked when a step begins executing. */
 export type OnStepStartedCallback = (stepNumber: number, stepName?: string) => void;
 
+/** Callback invoked when a step fails or is skipped. */
+export type OnStepFailedCallback = (stepNumber: number, error: string, stepName?: string) => void;
+
 const EVENT_HANDLERS: Record<string, EventHandler> = {
   thinking: (post) => post({ type: 'thinking' }),
   thinkingDelta: (post, _, e) =>
@@ -109,6 +112,7 @@ export function createWebviewSink(
   onStepCompleted?: OnStepCompletedCallback,
   onConversationTitle?: (title: string, workflowId?: string) => void,
   onStepStarted?: OnStepStartedCallback,
+  onStepFailed?: OnStepFailedCallback,
 ): EventSink {
   return {
     emit(event) {
@@ -160,6 +164,13 @@ export function createWebviewSink(
         const ev = event as Extract<BrainEvent, { type: 'stepStarted' }>;
         onStepStarted?.(ev.stepNumber, ev.stepName);
         // Don't return - let it fall through to the EVENT_HANDLERS post
+      }
+
+      // Handle stepFailed events — notify the host to mark board activity as failed
+      if (event.type === 'stepFailed') {
+        const ev = event as Extract<BrainEvent, { type: 'stepFailed' }>;
+        onStepFailed?.(ev.stepNumber, ev.error, ev.stepName);
+        return;
       }
 
       const handler = EVENT_HANDLERS[event.type];

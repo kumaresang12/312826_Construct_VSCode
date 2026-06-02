@@ -445,6 +445,8 @@ export function App() {
   const [addPhaseDraft, setAddPhaseDraft] = useState<AddPhaseDraft | null>(null);
   const [deletePhaseDraft, setDeletePhaseDraft] = useState<DeletePhaseDraft | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<SelectedActivity | null>(null);
+  // True while the user has paused execution (stop sent, activities still in_progress).
+  const [isPaused, setIsPaused] = useState(false);
   const [executionBlockedInfo, setExecutionBlockedInfo] = useState<{
     unmappedSteps: string[];
     message: string;
@@ -582,6 +584,26 @@ export function App() {
       .filter((a) => !a.agent?.agentId && !a.toolName);
   }, [board]);
 
+  // Derive the execute button state from the activity statuses on the board.
+  // isPaused: user clicked Pause — activities are still in_progress in the doc.
+  // 'complete' only fires when every activity is truly 'completed' (shows Re-Run).
+  const executeButtonState = useMemo<'idle' | 'running' | 'paused' | 'complete' | 'failed'>(() => {
+    if (!board) {
+      return 'idle';
+    }
+    const activities = board.phases.flatMap((p) => p.subPhases).flatMap((s) => s.activities);
+    if (activities.some((a) => a.status === 'failed')) {
+      return 'failed';
+    }
+    if (activities.some((a) => a.status === 'in_progress')) {
+      return isPaused ? 'paused' : 'running';
+    }
+    if (activities.length > 0 && activities.every((a) => a.status === 'completed')) {
+      return 'complete';
+    }
+    return 'idle';
+  }, [board, isPaused]);
+
   const confirmDeleteStep = useCallback(() => {
     if (!deleteDraft) {
       return;
@@ -664,6 +686,17 @@ export function App() {
           message: msg.message ?? 'Execution blocked: assign mappings for all steps first.',
         });
       }
+      // Sent by the extension whenever execution starts or is paused from any source
+      // (board button OR chat cancel button) so isPaused is always in sync.
+      if (msg.type === 'executionStateChanged') {
+        const s = (msg as { state?: string }).state;
+        if (s === 'paused') {
+          setIsPaused(true);
+        }
+        if (s === 'running') {
+          setIsPaused(false);
+        }
+      }
       // Journey PhaseNode ➕ button: provider resolves the position and sends this back
       // so the board modal can collect the phase name/description from the user.
       if (msg.type === 'openAddPhaseModal' && isBoardTarget) {
@@ -705,23 +738,49 @@ export function App() {
           {/* Toggle is rendered by the plain-JS bar in the HTML (#construct-toggle-bar) */}
 
           <button
-            className={`board-execute-btn${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}
+            className={`board-execute-btn board-execute-btn--${executeButtonState}${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}
             disabled={unmappedActivities.length > 0}
             title={
               unmappedActivities.length > 0
                 ? 'Assign an agent or tool to all steps before execution'
-                : 'Execute workflow'
+                : executeButtonState === 'running'
+                  ? 'Pause the workflow'
+                  : executeButtonState === 'paused'
+                    ? 'Resume the workflow'
+                    : executeButtonState === 'complete'
+                      ? 'Re-run the workflow from the beginning'
+                      : executeButtonState === 'failed'
+                        ? 'One or more steps failed — click to retry'
+                        : 'Execute workflow'
             }
-            onClick={() =>
-              vscode.postMessage({
-                type: 'executeRequest',
-                workflowId: board.workflowId,
-                planVersion: board.planVersion,
-              })
-            }
+            onClick={() => {
+              if (executeButtonState === 'running') {
+                setIsPaused(true);
+                vscode.postMessage({
+                  type: 'stopRequest',
+                  workflowId: board.workflowId,
+                  planVersion: board.planVersion,
+                });
+              } else {
+                setIsPaused(false);
+                vscode.postMessage({
+                  type: 'executeRequest',
+                  workflowId: board.workflowId,
+                  planVersion: board.planVersion,
+                });
+              }
+            }}
           >
-            <span className="codicon codicon-run" />
-            Execute
+            {executeButtonState === 'running' && <span className="codicon codicon-debug-pause" />}
+            {executeButtonState === 'paused' && <span className="codicon codicon-play" />}
+            {executeButtonState === 'complete' && <span className="codicon codicon-refresh" />}
+            {executeButtonState === 'failed' && <span className="codicon codicon-warning" />}
+            {executeButtonState === 'idle' && <span className="codicon codicon-run" />}
+            {executeButtonState === 'idle' && 'Execute'}
+            {executeButtonState === 'running' && 'Pause'}
+            {executeButtonState === 'paused' && 'Resume'}
+            {executeButtonState === 'complete' && 'Re-Run'}
+            {executeButtonState === 'failed' && 'Retry'}
           </button>
         </div>
         {board.description && <p className="board-header__description">{board.description}</p>}

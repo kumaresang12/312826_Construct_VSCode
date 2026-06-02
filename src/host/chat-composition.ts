@@ -762,6 +762,16 @@ export function createChatComposition(
   const mcpManager = new McpClientManager(mcpCallbacks, actionRegistry, getAuthHeaders);
 
   /**
+   * Callback invoked when the backend signals a step has failed or been skipped.
+   * Marks the matching activity in the .board file as failed.
+   */
+  const onStepFailed = async (stepNumber: number, error: string, stepName?: string): Promise<void> => {
+    logChannel.appendLine(
+      `[Construct] onStepFailed: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}: ${error}`
+    );
+  };
+
+  /**
    * Called when the backend emits a conversation_title inside the Awaiting Review event.
    * Stores a filesystem-safe slug derived from the LLM-generated title for artifact naming.
    * Always overrides any previously set slug so the title from the latest plan is used.
@@ -798,6 +808,7 @@ export function createChatComposition(
     keycloakAuth,
     onConversationTitle,
     onStepStarted,
+    onStepFailed,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher };

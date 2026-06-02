@@ -7,10 +7,11 @@ import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
 import type { JourneyActionMeta } from '../journey/types';
 import { HUB_KEY_SECRET } from '../util/secrets';
+import type { BoardEditorProvider } from '../views/board/provider';
 import type { ChatViewProvider } from '../views/chat/view-provider';
 import type { ExtensionsViewProvider } from '../views/extensions/provider';
 import { createHomePanel } from '../views/home/provider';
-import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
+import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
 
 /**
  * Registers all extension commands.
@@ -26,7 +27,8 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   chatViewProvider: ChatViewProvider,
   extensionsViewProvider: ExtensionsViewProvider,
-  keycloakAuth: KeycloakAuthProvider
+  keycloakAuth: KeycloakAuthProvider,
+  boardEditorProvider: BoardEditorProvider
 ): void {
   const extensionUri = context.extensionUri;
 
@@ -100,6 +102,12 @@ export function registerCommands(
 
     vscode.commands.registerCommand('construct.resetClientBinding', () => {
       void chatViewProvider.resetClientBinding();
+    }),
+
+    vscode.commands.registerCommand(CANCEL_TURN_CMD, () => {
+      chatViewProvider.cancelTurn();
+      // Keep the board button in sync when cancel is triggered from the chat.
+      boardEditorProvider.broadcastExecutionState('paused');
     })
   );
 }

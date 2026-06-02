@@ -1260,6 +1260,10 @@ const JOURNEY_ACTION_BUILDERS: Record<
     const m = msg as Extract<JourneyActionMsg, { action: 'executeWorkflow' }>;
     return { ...base, action: 'executeWorkflow', nodeId: m.nodeId, label: m.label };
   },
+  stopWorkflow: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'stopWorkflow' }>;
+    return { ...base, action: 'stopWorkflow', nodeId: m.nodeId, label: m.label };
+  },
 };
 
 const NODE_TYPE_ICONS: Record<string, string> = {
@@ -1469,6 +1473,20 @@ function JourneyActionCard(props: JourneyActionCardProps) {
           <div>
             <div style={styles.journeyCardTitle}>Execute workflow</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'stopWorkflow') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-debug-stop" style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Stop workflow</div>
+            <div style={styles.journeyCardLabel}>{props.label}</div>
           </div>
         </div>
       </div>

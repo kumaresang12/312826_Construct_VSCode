@@ -10,7 +10,7 @@
  */
 
 import * as vscode from 'vscode';
-import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
+import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
 import { handleAddNodeRequest, handleRemoveNodeRequest } from '../../journey/actions';
 import type { JourneyActionMeta } from '../../journey/types';
 import { getNonce } from '../webview-html';
@@ -209,7 +209,20 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** View type registered in package.json contributes.customEditors. */
   public static readonly viewType = 'construct.board';
 
+  /** All currently open board webview panels — used to broadcast execution state. */
+  private readonly _activePanels = new Set<vscode.WebviewPanel>();
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  /**
+   * Broadcast an execution state change to every open board panel.
+   * Called when execution starts or is cancelled from any source (board or chat).
+   */
+  broadcastExecutionState(state: 'running' | 'paused'): void {
+    for (const panel of this._activePanels) {
+      void panel.webview.postMessage({ type: 'executionStateChanged', state });
+    }
+  }
 
   private buildAddStepPrompt(input: {
     relativePath: string;
@@ -338,6 +351,8 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     };
 
     webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri);
+
+    this._activePanels.add(webviewPanel);
 
     /** Derive the companion .journey file URI from the .board URI.
      * Board files are named `board-{prefix}.board` (optionally versioned as
@@ -986,11 +1001,17 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           label: 'Execute Workflow',
         };
 
+        this.broadcastExecutionState('running');
         void vscode.commands.executeCommand(
           SEND_JOURNEY_ACTION_CMD,
           meta,
           JSON.stringify(actionPayload)
         );
+        return;
+      }
+
+      if (msg?.type === 'stopRequest') {
+        void vscode.commands.executeCommand(CANCEL_TURN_CMD);
         return;
       }
 
@@ -1040,6 +1061,7 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.onDidDispose(() => {
+      this._activePanels.delete(webviewPanel);
       docChange.dispose();
       viewStateChange.dispose();
       journeyWatcher.dispose();

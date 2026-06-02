@@ -29,7 +29,7 @@ import { applyToolRestrictions, wrapExecutorWithWatcher } from './hub-config';
 import type { ChatWebviewMessage } from './messages';
 import { resolveTurnTools } from './tool-resolver';
 import { hasToolName } from './utils';
-import { createWebviewSink, type OnStepCompletedCallback, type OnStepStartedCallback } from './webview-sink';
+import { createWebviewSink, type OnStepCompletedCallback, type OnStepFailedCallback, type OnStepStartedCallback } from './webview-sink';
 
 /** Log prefix for turn execution failures. */
 const TURN_FAILED_PREFIX = '[Construct] Turn execution failed:';
@@ -80,6 +80,8 @@ export interface TurnOrchestratorDeps {
   ) => void;
   /** Optional callback invoked when a step completes with markdown output. */
   onStepCompleted?: OnStepCompletedCallback;
+  /** Optional callback invoked when a step fails or is skipped. */
+  onStepFailed?: OnStepFailedCallback;
   /** Optional callback invoked when a step begins executing. */
   onStepStarted?: OnStepStartedCallback;
   /**
@@ -299,6 +301,7 @@ export async function executeChatTurn(
     deps.onStepCompleted,
     deps.onConversationTitle,
     deps.onStepStarted,
+    deps.onStepFailed,
   );
 
   const refresher =

@@ -29,6 +29,7 @@ import {
 } from '../../services/chat/session-coordinator';
 import { parseElicitationAction } from '../../services/chat/utils';
 import type { ElicitationRequestParams } from '../../tools/types';
+import type { OnStepFailedCallback } from '../../services/chat/webview-sink';
 import { PLACEHOLDER_MODEL } from '../../transport/client';
 import { clearModelsCache, fetchAvailableModels } from '../../transport/models';
 import { getWebviewHtml } from '../webview-html';
@@ -98,6 +99,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly keycloakAuth?: KeycloakAuthProvider,
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
+    private readonly onStepFailed?: OnStepFailedCallback,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -280,6 +282,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onStepCompleted: this.onStepCompleted,
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
+        onStepFailed: this.onStepFailed,
         post: (msg) => this.post(msg),
         showView: () => this.view?.show?.(true),
         conversationStore,
@@ -374,6 +377,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return showNativeElicitation(params);
   }
 
+  /** Aborts the currently running turn. Safe to call when nothing is running. */
+  cancelTurn(): void {
+    this.getCoordinator().cancelTurn();
+  }
+
   /**
    * Called when the user clicks "Yes, Generate PPT" in the webview.
    * Calls the BFF POST /v1/tools/generate-ppt, then posts pptReady or pptError.
@@ -384,9 +392,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'pptError', message: 'Backend URL not configured.' });
       return;
     }
-      // Immediately notify webview so it can show a spinner.
-      this.post({ type: 'pptGenerating', chatId });
-
+    // Immediately notify webview so it can show a spinner.
+    this.post({ type: 'pptGenerating', chatId });
 
     let token: string | undefined;
     if (this.keycloakAuth) {
@@ -425,43 +432,47 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
-    private async _handleDownloadPpt(presignedUrl: string, _chatId: string): Promise<void> {
-      // Determine workspace root — fall back to home dir if no folder is open.
-      const workspaceRoot =
-        vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env['HOME'] ?? '.';
-      const slideDir = path.join(workspaceRoot, 'slide-deck');
-      fs.mkdirSync(slideDir, { recursive: true });
+  private async _handleDownloadPpt(presignedUrl: string, _chatId: string): Promise<void> {
+    // Determine workspace root — fall back to home dir if no folder is open.
+    const workspaceRoot =
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env['HOME'] ?? '.';
+    const slideDir = path.join(workspaceRoot, 'slide-deck');
+    fs.mkdirSync(slideDir, { recursive: true });
 
-      // Derive a timestamped filename.
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const destPath = path.join(slideDir, `presentation-${timestamp}.pptx`);
-      const dest = fs.createWriteStream(destPath);
+    // Derive a timestamped filename.
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const destPath = path.join(slideDir, `presentation-${timestamp}.pptx`);
+    const dest = fs.createWriteStream(destPath);
 
-      const protocol = presignedUrl.startsWith('https') ? https : http;
-      await new Promise<void>((resolve, reject) => {
-        protocol.get(presignedUrl, (res) => {
+    const protocol = presignedUrl.startsWith('https') ? https : http;
+    await new Promise<void>((resolve, reject) => {
+      protocol
+        .get(presignedUrl, (res) => {
           if (res.statusCode !== 200) {
             dest.destroy();
             reject(new Error(`Download failed: HTTP ${res.statusCode ?? 'unknown'}`));
             return;
           }
           res.pipe(dest);
-          dest.on('finish', () => { dest.close(); resolve(); });
+          dest.on('finish', () => {
+            dest.close();
+            resolve();
+          });
           dest.on('error', reject);
           res.on('error', reject);
-        }).on('error', reject);
-      });
+        })
+        .on('error', reject);
+    });
 
-      const destUri = vscode.Uri.file(destPath);
-      void vscode.window.showInformationMessage(
-        `PPT saved to slide-deck/${path.basename(destPath)}`,
-        'Open Folder'
-      ).then((choice) => {
+    const destUri = vscode.Uri.file(destPath);
+    void vscode.window
+      .showInformationMessage(`PPT saved to slide-deck/${path.basename(destPath)}`, 'Open Folder')
+      .then((choice) => {
         if (choice === 'Open Folder') {
           void vscode.commands.executeCommand('revealFileInOS', destUri);
         }
       });
-    }
+  }
 
   /**
    * Refreshes the Keycloak session in response to the webview idle-session manager.
