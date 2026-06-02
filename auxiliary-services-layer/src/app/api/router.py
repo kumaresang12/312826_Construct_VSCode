@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from .token_exchange import router as token_exchange_router
-from .v1 import auth, health, tenancy, upload
+from .v1 import adaptive_agents, auth, health, tenancy, upload
 
 api_router = APIRouter()
 
@@ -19,3 +19,6 @@ api_router.include_router(health.router, prefix="/v1/health", tags=["Health"])
 
 # File upload — stores text files in S3 for future EM ingestion
 api_router.include_router(upload.router, prefix="/v1/upload", tags=["File Upload"])
+
+# Adaptive Agents — create, build, deploy, and test agents
+api_router.include_router(adaptive_agents.router, prefix="/v1/adaptive-agents", tags=["Adaptive Agents"])

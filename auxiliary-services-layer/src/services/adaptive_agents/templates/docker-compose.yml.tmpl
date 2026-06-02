@@ -1,0 +1,17 @@
+services:
+  $PROJECT_NAME:
+    build:
+      context: .
+    image: $PROJECT_NAME:latest
+    container_name: $PROJECT_NAME
+    environment:
+      LITELLM_BASE_URL: "${BUILDER_LITELLM_BASE_URL}"
+      LITELLM_API_KEY: "${BUILDER_LITELLM_API_KEY}"
+      LITELLM_DEFAULT_MODEL: "${BUILDER_LITELLM_DEFAULT_MODEL}"
+    ports:
+      - "$PORT:$PORT"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:$PORT/health', timeout=5).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3

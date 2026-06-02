@@ -139,4 +139,11 @@ export type ChatWebviewMessage =
       eventMessage: string;
       workflowId: string;
       adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
+    }
+  /** Adaptive agent configured — complete AgentCard ready for generation. */
+  | {
+      type: 'adaptiveAgentConfigured';
+      agentCard: Record<string, unknown>;
+      agentName: string;
+      agentId: string;
     };

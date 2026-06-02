@@ -3160,6 +3160,14 @@ export function App() {
           break;
         }
 
+        case 'adaptiveAgentConfigured': {
+          // Integration Hub has already called ASL to create the agent.
+          // Just show a notification to the user.
+          console.log('[ChatWebview] adaptiveAgentConfigured received:', msg.agentName);
+          // Could show a toast notification here if desired
+          break;
+        }
+
         case 'journeyLifecycle': {
           const sid = streamingSessionRef.current ?? activeSessionIdRef.current;
           if (!sid) {

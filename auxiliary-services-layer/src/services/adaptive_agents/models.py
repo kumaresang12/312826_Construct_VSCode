@@ -1,0 +1,174 @@
+"""Pydantic models for adaptive agent builder.
+
+Lifted from POC builder implementation with enhanced type safety.
+"""
+
+import re
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class ToolParameter(BaseModel):
+    """Tool parameter definition."""
+
+    name: str = Field(description="Parameter name (must be valid Python identifier)")
+    type: str = Field(description="Parameter type: str, int, float, bool, dict, list")
+    description: str = Field(description="Parameter description")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        """Validate parameter name is a valid Python identifier."""
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
+            raise ValueError(f"Invalid parameter name: {v}")
+        return v
+
+
+class Tool(BaseModel):
+    """Tool definition for agent capabilities."""
+
+    name: str = Field(description="Tool name (must be valid Python identifier)")
+    description: str = Field(description="Tool description")
+    parameters: list[ToolParameter] = Field(default_factory=list, description="Tool parameters")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        """Validate tool name is a valid Python identifier."""
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
+            raise ValueError(f"Invalid tool name: {v}")
+        return v
+
+
+class AgentConfig(BaseModel):
+    """Agent metadata configuration."""
+
+    id: str = Field(description="Agent identifier (must be valid Python identifier)")
+    domain: str = Field(description="Agent domain (must be valid Python identifier)")
+    name: str = Field(description="Agent display name")
+    description: str = Field(description="Agent description")
+    provider: dict[str, str] = Field(default_factory=dict, description="Provider organization info")
+
+    @field_validator("id", "domain")
+    @classmethod
+    def validate_identifier(cls, v: str) -> str:
+        """Validate identifier is a valid Python identifier."""
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
+            raise ValueError(f"Invalid identifier: {v}")
+        return v
+
+
+class ServerConfig(BaseModel):
+    """Server binding configuration."""
+
+    bind_host: str = Field(default="0.0.0.0", description="Host to bind server")
+    public_host: str = Field(description="Public hostname for agent URL")
+    port: int = Field(description="Port number for agent server")
+
+
+class SkillConfig(BaseModel):
+    """Skill definition for agent capabilities."""
+
+    id: str = Field(description="Skill identifier (must be valid Python identifier)")
+    name: str = Field(description="Skill display name")
+    description: str = Field(description="Skill description")
+    tags: list[str] = Field(description="Skill tags for discovery")
+    examples: list[str] = Field(description="Example prompts/use cases")
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, v: str) -> str:
+        """Validate skill ID is a valid Python identifier."""
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
+            raise ValueError(f"Invalid skill ID: {v}")
+        return v
+
+
+class RuntimeConfig(BaseModel):
+    """Runtime configuration for agent execution."""
+
+    system_prompt: str = Field(description="System prompt for agent LLM")
+
+
+class Config(BaseModel):
+    """Complete agent configuration."""
+
+    agent: AgentConfig
+    server: ServerConfig
+    skill: SkillConfig
+    runtime: RuntimeConfig
+    tools: list[Tool] = Field(default_factory=list, description="Optional tool definitions")
+
+
+# ── API Request/Response Models ──────────────────────────────────────────────
+
+
+class CreateAgentRequest(BaseModel):
+    """Request to create a new agent from configuration."""
+
+    config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
+    overwrite: bool = Field(default=False, description="Overwrite existing agent folder if present")
+
+
+class CreateAgentResponse(BaseModel):
+    """Response from agent creation."""
+
+    output_folder: str = Field(description="Relative path to generated agent folder")
+    output_path: str = Field(description="Absolute path to generated agent folder")
+    agent_url: str = Field(description="Agent URL (http://host:port)")
+    docker_image: str = Field(description="Docker image name")
+
+
+class BuildAgentRequest(BaseModel):
+    """Request to build Docker image for an agent."""
+
+    agent_folder: str = Field(description="Generated agent folder, relative to project root")
+    image_name: str | None = Field(default=None, description="Custom Docker image name (optional)")
+
+
+class BuildAgentResponse(BaseModel):
+    """Response from agent Docker build."""
+
+    image_name: str = Field(description="Docker image name")
+    build_output: str = Field(description="Docker build command output")
+
+
+class DeployAgentRequest(BaseModel):
+    """Request to deploy an agent container."""
+
+    agent_folder: str = Field(description="Generated agent folder, relative to project root")
+    image_name: str | None = Field(default=None, description="Docker image name (optional)")
+    container_name: str | None = Field(default=None, description="Container name (optional)")
+    host_port: int | None = Field(default=None, description="Host port mapping (optional)")
+    container_port: int | None = Field(default=None, description="Container port (optional)")
+    detach: bool = Field(default=True, description="Run container in detached mode")
+    litellm_url: str | None = Field(default=None, description="LiteLLM proxy URL override (optional)")
+
+
+class DeployAgentResponse(BaseModel):
+    """Response from agent deployment."""
+
+    image_name: str = Field(description="Docker image name")
+    container_name: str | None = Field(description="Container name")
+    container_id: str | None = Field(description="Container ID")
+    agent_url: str = Field(description="Agent URL")
+    run_output: str = Field(description="Docker run command output")
+    registration: dict[str, Any] = Field(description="Agent registration response")
+
+
+class TestAgentRequest(BaseModel):
+    """Request to test an agent via A2A JSON-RPC."""
+
+    agent_folder: str = Field(description="Generated agent folder, relative to project root")
+    test_message: str = Field(description="Text message to send to the agent")
+    timeout: int = Field(default=60, description="HTTP timeout in seconds")
+
+
+class TestAgentResponse(BaseModel):
+    """Response from agent test."""
+
+    agent_url: str = Field(description="Agent URL tested")
+    request_message: str = Field(description="Message sent to agent")
+    response_text: str = Field(description="Agent response text")
+    raw_response: dict[str, Any] = Field(description="Complete A2A JSON-RPC response")

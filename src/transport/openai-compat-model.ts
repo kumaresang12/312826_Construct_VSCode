@@ -47,6 +47,12 @@ type SSEChunk =
       workflowId: string;
       adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
     }
+  | {
+      kind: 'adaptiveAgentConfigured';
+      agentCard: Record<string, unknown>;
+      agentName: string;
+      agentId: string;
+    }
 ;
 
 /**
@@ -461,6 +467,23 @@ function parseSSEData(raw: string): SSEChunk | null {
         console.log('[Construct] SSE adaptive_agent_notification event detected:', event);
       }
       
+      if (event.eventName === 'adaptive_agent_configured') {
+        const data = event.data as Record<string, unknown> | undefined;
+        if (data) {
+          const agentCard = data.agent_card as Record<string, unknown> | undefined;
+          const agentName = typeof data.agent_name === 'string' ? data.agent_name : '';
+          const agentId = typeof data.agent_id === 'string' ? data.agent_id : '';
+          if (agentCard) {
+            return {
+              kind: 'adaptiveAgentConfigured',
+              agentCard,
+              agentName,
+              agentId,
+            };
+          }
+        }
+      }
+      
       if (event.eventName === 'agent_activity') {
         const eventMessage = typeof event.eventMessage === 'string' ? event.eventMessage : '';
         const dataObj =
@@ -837,6 +860,14 @@ export function createOpenAICompatModelPort(
             eventMessage: chunk.eventMessage,
             workflowId: chunk.workflowId,
             adaptiveAgentSteps: chunk.adaptiveAgentSteps,
+          });
+        } else if (chunk.kind === 'adaptiveAgentConfigured') {
+          console.log('[Construct] SSE adaptive_agent_configured event received:', chunk.agentId);
+          emit({
+            type: 'adaptiveAgentConfigured',
+            agentCard: chunk.agentCard,
+            agentName: chunk.agentName,
+            agentId: chunk.agentId,
           });
         }
       };

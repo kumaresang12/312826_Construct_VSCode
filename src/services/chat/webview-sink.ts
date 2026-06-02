@@ -84,6 +84,15 @@ const EVENT_HANDLERS: Record<string, EventHandler> = {
       type: 'error',
       message: (e as Extract<BrainEvent, { type: 'error' }>).error.message,
     }),
+  adaptiveAgentConfigured: (post, _, e) => {
+    const ev = e as Extract<BrainEvent, { type: 'adaptiveAgentConfigured' }>;
+    post({
+      type: 'adaptiveAgentConfigured',
+      agentCard: ev.agentCard,
+      agentName: ev.agentName,
+      agentId: ev.agentId,
+    });
+  },
 };
 
 /**

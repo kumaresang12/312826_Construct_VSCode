@@ -114,6 +114,13 @@ export type BrainEvent =
       workflowId: string;
       adaptiveAgentSteps: Array<{ stepNumber: string; stepName: string }>;
     }
+  /** Adaptive agent configured — complete AgentCard ready for generation. */
+  | {
+      type: 'adaptiveAgentConfigured';
+      agentCard: Record<string, unknown>;
+      agentName: string;
+      agentId: string;
+    }
 /** SDK-agnostic representation of an assistant response. */
 export type AssistantContent = readonly AssistantBlock[];
 
