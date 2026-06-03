@@ -2093,6 +2093,9 @@ function ToolSelectionCard({
   );
 }
 
+/** Reusable brand gradient for border-box gradient borders (focus rings, active items). */
+const BRAND_BORDER_GRADIENT = 'linear-gradient(135deg, #46afb8, #d9a439)' as const;
+
 /** Animated thinking indicator shown while the assistant is processing. */
 const THINKING_LABELS = [
   // Formal / business-friendly alternatives
@@ -2322,6 +2325,7 @@ function ModelSwitcher({
     ihModels.length > 0 ? ihModels : [IH_PLACEHOLDER, ...STATIC_MODELS];
 
   const [open, setOpen] = useState(false);
+  const [focusedIdx, setFocusedIdx] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const selectedLabel = options.find((m) => m.id === value)?.label ?? value;
@@ -2332,19 +2336,59 @@ function ModelSwitcher({
     const handler = (e: MouseEvent) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         setOpen(false);
+        setFocusedIdx(-1);
       }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+        setFocusedIdx(Math.max(0, options.findIndex((m) => m.id === value)));
+      }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setFocusedIdx((i) => Math.min(i + 1, options.length - 1));
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setFocusedIdx((i) => Math.max(i - 1, 0));
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (focusedIdx >= 0 && focusedIdx < options.length) {
+          onChange(options[focusedIdx].id);
+          setOpen(false);
+          setFocusedIdx(-1);
+        }
+        break;
+      case 'Escape':
+        e.preventDefault();
+        setOpen(false);
+        setFocusedIdx(-1);
+        break;
+    }
+  };
+
   return (
     <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }}>
       {/* Trigger button */}
       <button
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={handleKeyDown}
         style={styles.modelTrigger}
         title="Select model"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls="model-switcher-listbox"
       >
         <span className="codicon codicon-hubot" style={{ fontSize: 12, opacity: 0.7 }} />
         <span style={styles.modelTriggerLabel}>{selectedLabel}</span>
@@ -2356,15 +2400,23 @@ function ModelSwitcher({
 
       {/* Dropdown panel */}
       {open && (
-        <div style={styles.modelDropdown}>
-          {options.map((m) => (
+        <div
+          id="model-switcher-listbox"
+          role="listbox"
+          aria-label="Select model"
+          style={styles.modelDropdown}
+        >
+          {options.map((m, idx) => (
             <button
               key={m.id}
+              role="option"
+              aria-selected={m.id === value}
               style={{
                 ...styles.modelDropdownItem,
                 ...(m.id === value ? styles.modelDropdownItemActive : {}),
+                ...(idx === focusedIdx ? { outline: '1px solid var(--vscode-focusBorder)' } : {}),
               }}
-              onClick={() => { onChange(m.id); setOpen(false); }}
+              onClick={() => { onChange(m.id); setOpen(false); setFocusedIdx(-1); }}
             >
               <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
               {m.id === value && (
@@ -2532,6 +2584,10 @@ export function App() {
       }, 1000);
     }, IDLE_WARNING_MS);
   }, [hideIdleModal, showIdleModal]);
+
+  const handleSignIn = useCallback(() => {
+    vscode.postMessage({ type: 'requestIhModels' });
+  }, []);
 
   const handleStaySignedIn = useCallback(() => {
     // Dismiss the modal and restart the timer immediately (optimistic).
@@ -3574,7 +3630,7 @@ export function App() {
                   <div className="lock-card-title">Get Started with AI</div>
                   <button
                     className="lock-sign-in-btn"
-                    onClick={() => vscode.postMessage({ type: 'requestIhModels' })}
+                    onClick={handleSignIn}
                   >
                     <span className="codicon codicon-sign-in" />
                     Sign In
@@ -3702,7 +3758,7 @@ export function App() {
                 ? '1px solid transparent'
                 : styles.inputWrapper.border,
               background: (isInputFocused || input.trim().length > 0)
-                ? 'linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box'
+                ? `linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box, ${BRAND_BORDER_GRADIENT} border-box`
                 : 'var(--c-bg-white)',
             }}>
               <textarea
@@ -4435,7 +4491,7 @@ const styles: Record<string, CSSProperties> = {
     whiteSpace: 'nowrap' as const,
   },
   modelDropdownItemActive: {
-    background: 'linear-gradient(var(--c-bg-hover), var(--c-bg-hover)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box',
+    background: `linear-gradient(var(--c-bg-hover), var(--c-bg-hover)) padding-box, ${BRAND_BORDER_GRADIENT} border-box`,
     border: '1px solid transparent',
     fontWeight: 600,
   },
