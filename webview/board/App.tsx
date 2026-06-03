@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as l10n from '@vscode/l10n';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
+import { OrbitLoader } from './OrbitLoader';
 
 // ---------------------------------------------------------------------------
 // Types  (mirroring board-schema.ts — kept inline to avoid host-side imports)
@@ -116,17 +117,17 @@ interface BoardDocument {
 // Status helpers
 // ---------------------------------------------------------------------------
 
-const STATUS_LABEL: Record<ActivityStatus, string> = {
-  yet_to_start: 'Not Started',
-  in_progress: 'In Progress',
-  completed: 'Completed',
-  failed: 'Failed',
+const STATUS_LABEL: Record<ActivityStatus, () => string> = {
+  yet_to_start: () => l10n.t('Not Started'),
+  in_progress: () => l10n.t('In Progress'),
+  completed: () => l10n.t('Completed'),
+  failed: () => l10n.t('Failed'),
 };
 
 function StatusChip({ status }: { status: ActivityStatus }) {
   return (
     <span className={`board-status board-status--${status.replace(/_/g, '-')}`}>
-      {STATUS_LABEL[status] ?? status}
+      {(STATUS_LABEL[status] ?? (() => status))()}
     </span>
   );
 }
@@ -304,8 +305,19 @@ function SubPhaseColumn({
 // Phase row (collapsible)
 // ---------------------------------------------------------------------------
 
+// Canvas-matching phase accent colours — cycles for each phase row
+const PHASE_ACCENT_COLORS = ['#46afb8', '#f59e0b', '#8b5cf6', '#ec4899'];
+const PHASE_ACCENT_HOVER  = ['#80cbc4', '#fbbf24', '#a78bfa', '#f472b6'];
+const PHASE_ACCENT_SHADOW = [
+  'rgba(70,175,184,0.25)',
+  'rgba(245,158,11,0.25)',
+  'rgba(139,92,246,0.25)',
+  'rgba(236,72,153,0.25)',
+];
+
 function PhaseRow({
   phase,
+  phaseIndex,
   defaultOpen,
   onAddStep,
   onRemoveStep,
@@ -315,6 +327,7 @@ function PhaseRow({
   onAddPhaseAfter,
 }: {
   phase: BoardPhase;
+  phaseIndex: number;
   defaultOpen: boolean;
   onAddStep: (phaseName: string, subPhaseName: string) => void;
   onRemoveStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
@@ -325,6 +338,11 @@ function PhaseRow({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const toggle = useCallback(() => setOpen((v) => !v), []);
+
+  const colorIdx = phaseIndex % PHASE_ACCENT_COLORS.length;
+  const accentColor = PHASE_ACCENT_COLORS[colorIdx];
+  const accentHover = PHASE_ACCENT_HOVER[colorIdx];
+  const accentShadow = PHASE_ACCENT_SHADOW[colorIdx];
 
   const allActivities = phase.subPhases.flatMap((s) => s.activities);
   const totalActivities = allActivities.length;
@@ -364,7 +382,16 @@ function PhaseRow({
   const totalAgents = uniqueAgentNames.size;
 
   return (
-    <div className={`board-phase${open ? ' board-phase--open' : ''}`}>
+    <div
+      className={`board-phase${open ? ' board-phase--open' : ''}`}
+      style={
+        {
+          '--phase-accent': accentColor,
+          '--phase-accent-hover': accentHover,
+          '--phase-accent-shadow': accentShadow,
+        } as React.CSSProperties
+      }
+    >
       <div className="board-phase__header-row">
         <button className="board-phase__header" onClick={toggle} aria-expanded={open}>
           <span
@@ -383,8 +410,8 @@ function PhaseRow({
         </button>
         <button
           className="board-phase__delete-btn"
-          title={`Remove phase "${phase.name}"`}
-          aria-label={`Remove phase ${phase.name}`}
+          title={l10n.t('Remove phase "{0}"', phase.name)}
+          aria-label={l10n.t('Remove phase "{0}"', phase.name)}
           onClick={(e) => {
             e.stopPropagation();
             onRemovePhase(phase.name);
@@ -394,8 +421,8 @@ function PhaseRow({
         </button>
         <button
           className="board-phase__add-after-btn"
-          title={`Add a new phase after "${phase.name}"`}
-          aria-label={`Add phase after ${phase.name}`}
+          title={l10n.t('Add a new phase after "{0}"', phase.name)}
+          aria-label={l10n.t('Add a new phase after "{0}"', phase.name)}
           onClick={(e) => {
             e.stopPropagation();
             onAddPhaseAfter(phase.name);
@@ -437,6 +464,7 @@ function PhaseRow({
 
 export function App() {
   const [board, setBoard] = useState<BoardDocument | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<AddStepDraft | null>(null);
   const [deleteDraft, setDeleteDraft] = useState<DeleteStepDraft | null>(null);
@@ -648,21 +676,29 @@ export function App() {
         message?: string;
       };
       const isBoardTarget = msg.target === 'board' || msg.target === undefined;
+      if (msg.type === 'boardLoading' && isBoardTarget) {
+        setIsLoading(true);
+        setError(null);
+        setExecutionBlockedInfo(null);
+        return;
+      }
       if (msg.type === 'update' && isBoardTarget && msg.content) {
         try {
           const parsed = JSON.parse(msg.content) as BoardDocument;
           setBoard(parsed);
+          setIsLoading(false);
           setError(null);
           // Clear any backend-reported blocked state on board refresh.
           setExecutionBlockedInfo(null);
         } catch {
-          setError('Failed to parse board file.');
+          setIsLoading(false);
+          setError(l10n.t('Failed to parse board file.'));
         }
       }
       if (msg.type === 'executionBlocked' && isBoardTarget) {
         setExecutionBlockedInfo({
           unmappedSteps: msg.unmappedSteps ?? [],
-          message: msg.message ?? 'Execution blocked: assign mappings for all steps first.',
+          message: msg.message ?? l10n.t('Execution blocked: assign mappings for all steps first.'),
         });
       }
       // Journey PhaseNode ➕ button: provider resolves the position and sends this back
@@ -686,13 +722,8 @@ export function App() {
     return <div className="board-error">{error}</div>;
   }
 
-  if (!board) {
-    return (
-      <div className="board-empty">
-        <span className="codicon codicon-loading board-empty__icon" />
-        <span>{l10n.t('Loading board…')}</span>
-      </div>
-    );
+  if (!board || isLoading || board.workflowId === '__loading__') {
+    return <OrbitLoader />;
   }
 
   return (
@@ -710,8 +741,8 @@ export function App() {
             disabled={unmappedActivities.length > 0}
             title={
               unmappedActivities.length > 0
-                ? 'Assign an agent or tool to all steps before execution'
-                : 'Execute workflow'
+                ? l10n.t('Assign an agent or tool to all steps before execution')
+                : l10n.t('Execute workflow')
             }
             onClick={() =>
               vscode.postMessage({
@@ -746,7 +777,7 @@ export function App() {
         <div className="board-unmapped-banner">
           <span className="codicon codicon-warning board-unmapped-banner__icon" />
           <span className="board-unmapped-banner__text">
-            Assign an agent or tool to all steps before execution.
+            {l10n.t('Assign an agent or tool to all steps before execution.')}
           </span>
           <span className="board-unmapped-banner__steps">
             Unmapped: {unmappedActivities.map((a) => a.name).join(', ')}
@@ -780,6 +811,7 @@ export function App() {
               <React.Fragment key={phase.id}>
                 <PhaseRow
                   phase={phase}
+                  phaseIndex={i}
                   defaultOpen={i === 0}
                   onAddStep={openAddStep}
                   onRemoveStep={removeStep}
@@ -827,13 +859,13 @@ export function App() {
                 className="board-modal__btn board-modal__btn--secondary"
                 onClick={closeDeleteStep}
               >
-                No, Keep It
+                {l10n.t('No, Keep It')}
               </button>
               <button
                 className="board-modal__btn board-modal__btn--danger"
                 onClick={confirmDeleteStep}
               >
-                Yes, Remove
+                {l10n.t('Yes, Remove')}
               </button>
             </div>
           </div>
@@ -847,20 +879,20 @@ export function App() {
             <div className="board-modal__label">{l10n.t('Phase Name')}</div>
             <div className="board-modal__delete-stepname">{deletePhaseDraft.phaseName}</div>
             <p className="board-modal__warning">
-              All sub-phases and steps inside this phase will also be removed.
+              {l10n.t('All sub-phases and steps inside this phase will also be removed.')}
             </p>
             <div className="board-modal__actions">
               <button
                 className="board-modal__btn board-modal__btn--secondary"
                 onClick={closeDeletePhase}
               >
-                No, Keep It
+                {l10n.t('No, Keep It')}
               </button>
               <button
                 className="board-modal__btn board-modal__btn--danger"
                 onClick={confirmDeletePhase}
               >
-                Yes, Remove
+                {l10n.t('Yes, Remove')}
               </button>
             </div>
           </div>
@@ -873,14 +905,14 @@ export function App() {
             <div className="board-modal__title">{l10n.t('Add Phase')}</div>
             <div className="board-modal__context">
               {addPhaseDraft.insertAfterPhaseName === null
-                ? 'Inserting at the beginning'
+                ? l10n.t('Inserting at the beginning')
                 : addPhaseDraft.insertAfterPhaseName !== undefined
-                  ? `Inserting after "${addPhaseDraft.insertAfterPhaseName}"`
-                  : 'Appending at the end'}
+                  ? l10n.t('Inserting after "{0}"', addPhaseDraft.insertAfterPhaseName)
+                  : l10n.t('Appending at the end')}
             </div>
 
             <label className="board-modal__label" htmlFor="board-phase-name">
-              Phase Name
+              {l10n.t('Phase Name')}
             </label>
             <input
               id="board-phase-name"
@@ -894,7 +926,7 @@ export function App() {
             />
 
             <label className="board-modal__label" htmlFor="board-phase-desc">
-              Description
+              {l10n.t('Description')}
             </label>
             <textarea
               id="board-phase-desc"
@@ -914,14 +946,14 @@ export function App() {
                 className="board-modal__btn board-modal__btn--secondary"
                 onClick={closeAddPhase}
               >
-                Cancel
+                {l10n.t('Cancel')}
               </button>
               <button
                 className="board-modal__btn board-modal__btn--primary"
                 onClick={submitAddPhase}
                 disabled={!addPhaseDraft.phaseName.trim()}
               >
-                Add Phase
+                {l10n.t('Add Phase')}
               </button>
             </div>
           </div>
@@ -937,7 +969,7 @@ export function App() {
             </div>
 
             <label className="board-modal__label" htmlFor="board-modify-desc">
-              Describe your modification
+              {l10n.t('Describe your modification')}
             </label>
             <textarea
               id="board-modify-desc"
@@ -964,7 +996,7 @@ export function App() {
                 if (!file) { return; }
                 const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
                 if (!['txt', 'md', 'markdown'].includes(ext)) {
-                  setModifyAttachmentError('Only .txt and .md files are supported.');
+                  setModifyAttachmentError(l10n.t('Only .txt and .md files are supported.'));
                   e.target.value = '';
                   return;
                 }
@@ -994,8 +1026,8 @@ export function App() {
                 <button
                   className="board-modal__attachment-remove"
                   onClick={() => setModifyDraft((prev) => prev ? { ...prev, attachment: null } : prev)}
-                  title="Remove attachment"
-                  aria-label="Remove attachment"
+                  title={l10n.t('Remove attachment')}
+                  aria-label={l10n.t('Remove attachment')}
                 >
                   <span className="codicon codicon-close" />
                 </button>
@@ -1005,11 +1037,11 @@ export function App() {
                 <button
                   className="board-modal__attach-btn"
                   onClick={() => modifyFileInputRef.current?.click()}
-                  title="Attach a text file"
-                  aria-label="Attach a text file"
+                  title={l10n.t('Attach a text file')}
+                  aria-label={l10n.t('Attach a text file')}
                 >
                   <span className="codicon codicon-add" />
-                  Attach file
+                  {l10n.t('Attach file')}
                 </button>
               </div>
             )}
@@ -1019,14 +1051,14 @@ export function App() {
                 className="board-modal__btn board-modal__btn--secondary"
                 onClick={closeModifyStep}
               >
-                Cancel
+                {l10n.t('Cancel')}
               </button>
               <button
                 className="board-modal__btn board-modal__btn--primary"
                 onClick={submitModifyStep}
                 disabled={!modifyDraft.modificationDescription.trim()}
               >
-                Submit
+                {l10n.t('Submit')}
               </button>
             </div>
           </div>
@@ -1042,7 +1074,7 @@ export function App() {
             </div>
 
             <label className="board-modal__label" htmlFor="board-step-name">
-              Step Name
+              {l10n.t('Step Name')}
             </label>
             <input
               id="board-step-name"
@@ -1055,7 +1087,7 @@ export function App() {
             />
 
             <label className="board-modal__label" htmlFor="board-step-desc">
-              Description
+              {l10n.t('Description')}
             </label>
             <textarea
               id="board-step-desc"
@@ -1073,14 +1105,14 @@ export function App() {
                 className="board-modal__btn board-modal__btn--secondary"
                 onClick={closeAddStep}
               >
-                Cancel
+                {l10n.t('Cancel')}
               </button>
               <button
                 className="board-modal__btn board-modal__btn--primary"
                 onClick={submitAddStep}
                 disabled={!draft.stepName.trim() || !draft.stepDescription.trim()}
               >
-                Add Step
+                {l10n.t('Add Step')}
               </button>
             </div>
           </div>

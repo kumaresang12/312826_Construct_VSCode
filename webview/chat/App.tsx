@@ -2096,69 +2096,37 @@ function ToolSelectionCard({
 
 /** Animated thinking indicator shown while the assistant is processing. */
 const THINKING_LABELS = [
-  // Classic thinking synonyms
-  'Pondering',
-  'Cogitating',
-  'Cerebrating',
-  'Contemplating',
-  'Deliberating',
-  'Musing',
-  'Mulling',
-  'Ruminating',
-  'Philosophising',
-  'Considering',
-  // Cooking / food metaphors
-  'Baking',
-  'Brewing',
-  'Simmering',
-  'Marinating',
-  'Stewing',
-  'Fermenting',
-  'Caramelizing',
-  'Concocting',
-  'Percolating',
-  'Incubating',
-  'Flambéing',
-  'Garnishing',
-  // Build / craft verbs
-  'Crafting',
-  'Forging',
+  // Formal / business-friendly alternatives
+  'Analyzing',
+  'Assessing',
+  'Evaluating',
+  'Investigating',
+  'Reviewing',
+  'Formulating',
+  'Designing',
+  'Strategizing',
+  'Planning',
+  'Developing',
+  'Refining',
+  'Optimizing',
+  'Validating',
+  'Verifying',
+  'Documenting',
+  'Preparing',
+  'Coordinating',
+  'Modeling',
+  'Prototyping',
   'Architecting',
+  'Drafting',
+  'Synthesizing',
+  'Calibrating',
+  'Standardizing',
+  'Authoring',
   'Composing',
-  'Hatching',
-  'Conjuring',
-  'Crystallizing',
-  'Manifesting',
-  // Motion / exploration
-  'Meandering',
-  'Gallivanting',
-  'Spelunking',
-  'Wandering',
-  'Puttering',
-  'Frolicking',
-  'Galloping',
-  // Music & dance
-  "Beboppin'",
-  'Boogieing',
-  'Grooving',
-  'Jiving',
-  'Shimmying',
-  'Harmonizing',
-  'Choreographing',
-  'Vibing',
-  // Pure whimsy
-  'Boondoggling',
-  'Flibbertigibbeting',
-  'Discombobulating',
-  'Dilly-dallying',
-  'Schlepping',
-  'Hullaballooing',
-  'Wibbling',
-  // Self-referential
-  'RAIing',
-  'Gitifying',
-  'Bootstrapping',
-  'Reticulating',
+  'Constructing',
+  'Estimating',
+  'Prioritizing',
+  'Confirming',
 ];
 
 function ThinkingIndicator() {
@@ -2173,11 +2141,6 @@ function ThinkingIndicator() {
         style={{ fontSize: 14, opacity: 0.5, marginRight: 6 }}
       />
       <span style={styles.thinkingLabel}>{label}</span>
-      <span style={styles.thinkingDots}>
-        <span style={styles.thinkingDot} />
-        <span style={{ ...styles.thinkingDot, animationDelay: '0.2s' }} />
-        <span style={{ ...styles.thinkingDot, animationDelay: '0.4s' }} />
-      </span>
     </div>
   );
 }
@@ -2359,27 +2322,59 @@ function ModelSwitcher({
   const options: ModelOption[] =
     ihModels.length > 0 ? ihModels : [IH_PLACEHOLDER, ...STATIC_MODELS];
 
-  const handleChange = useCallback(
-    (newModel: string) => {
-      onChange(newModel);
-    },
-    [onChange]
-  );
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const selectedLabel = options.find((m) => m.id === value)?.label ?? value;
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
 
   return (
-    <div className="model-switcher" style={styles.modelSwitcher}>
-      <span className="codicon codicon-hubot" style={styles.modelIcon} />
-      <select
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-        style={styles.modelSelect}
+    <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      {/* Trigger button */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        style={styles.modelTrigger}
+        title={l10n.t('Select model')}
       >
-        {options.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-      </select>
+        <span className="codicon codicon-hubot" style={{ fontSize: 12, opacity: 0.7 }} />
+        <span style={styles.modelTriggerLabel}>{selectedLabel}</span>
+        <span
+          className={`codicon codicon-chevron-${open ? 'up' : 'down'}`}
+          style={{ fontSize: 10, opacity: 0.6 }}
+        />
+      </button>
+
+      {/* Dropdown panel */}
+      {open && (
+        <div style={styles.modelDropdown}>
+          {options.map((m) => (
+            <button
+              key={m.id}
+              style={{
+                ...styles.modelDropdownItem,
+                ...(m.id === value ? styles.modelDropdownItemActive : {}),
+              }}
+              onClick={() => { onChange(m.id); setOpen(false); }}
+            >
+              <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+              {m.id === value && (
+                <span className="codicon codicon-check" style={{ fontSize: 12, color: 'var(--brand-teal)' }} />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -2459,6 +2454,7 @@ export function App() {
   const messagesRef = useRef<HTMLDivElement>(null);
   const userScrolledUpRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isInputFocused, setIsInputFocused] = useState(false);
   const entryIdRef = useRef(persisted.current?.entryCounter ?? 0);
   const nextEntryId = useCallback(() => `entry-${entryIdRef.current++}`, []);
 
@@ -3510,56 +3506,94 @@ export function App() {
       <style>{globalCSS}</style>
 
       {authRequired ? (
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 20,
-            padding: '0 24px',
-            textAlign: 'center',
-          }}
-        >
-          <span
-            className="codicon codicon-hubot"
-            style={{ fontSize: 48, opacity: 0.6, color: 'var(--vscode-foreground)' }}
-          />
-          <div>
-            <div
-              style={{
-                fontSize: 18,
-                fontWeight: 600,
-                color: 'var(--vscode-foreground)',
-                marginBottom: 6,
-              }}
-            >
-              {l10n.t('Welcome to ReInvention AI')}
-            </div>
-            <div style={{ fontSize: 12, opacity: 0.6, color: 'var(--vscode-foreground)' }}>
-              {l10n.t('Sign in to access your AI assistant and models.')}
-            </div>
+        <div className="lock-screen">
+          {/* Inter font stack is specified in CSS; remote font loads are blocked by the VS Code webview CSP. */}
+
+          {/* ── Top header bar: Accenture logo + REINVENTION.AI ── */}
+          <div className="lock-header">
+            {/* Accenture purple > chevron — exact Canvas brand path */}
+            <svg className="lock-header-chevron" width="16" height="20" viewBox="0 0 27 31" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M1 20.7374L15.4253 15.3514L1 9.81148V2.27109L25.7072 12.2737V18.4291L1 28.4316V20.7374Z" fill="#A100FF"/>
+            </svg>
+            <span className="lock-header-divider" />
+            <span className="lock-header-logo-icon">
+              {/* Orbit icon — exact Canvas SVG structure, viewBox cropped from full 264×30 logo */}
+              <svg width="27" height="27" viewBox="60 2 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="orbit-ring" x1="60.6271" y1="15.9378" x2="84.7869" y2="10.4011" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#46AFB8"/>
+                    <stop offset="1" stopColor="#D9A439"/>
+                  </linearGradient>
+                  <linearGradient id="orbit-center" x1="68.1767" y1="17.9511" x2="78.2433" y2="12.9178" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#46AFB8"/>
+                    <stop offset="1" stopColor="#D9A439"/>
+                  </linearGradient>
+                </defs>
+                {/* Element 1: outer segmented ring — 4 filled donut-arc subpaths, gaps at cardinal axes */}
+                <path fill="url(#orbit-ring)" d="
+                  M84.762 15.955 A12.1 12.1 0 0 1 73.762 26.955 L73.640 25.559 A10.7 10.7 0 0 0 83.366 15.833 Z
+                  M71.652 26.954 A12.1 12.1 0 0 1 60.653 15.954 L62.048 15.833 A10.7 10.7 0 0 0 71.775 25.559 Z
+                  M60.653 13.846 A12.1 12.1 0 0 1 71.652 2.846 L71.775 4.241 A10.7 10.7 0 0 0 62.048 13.967 Z
+                  M73.762 2.846 A12.1 12.1 0 0 1 84.762 13.845 L83.366 13.967 A10.7 10.7 0 0 0 73.640 4.241 Z"/>
+                {/* Element 2: center dot + inner ring — evenodd compound: ring (r5.2) + hole (r4.2) + dot (r3.0) */}
+                <path fill="url(#orbit-center)" fillRule="evenodd" d="
+                  M77.907 14.9 A5.2 5.2 0 1 0 67.507 14.9 A5.2 5.2 0 1 0 77.907 14.9 Z
+                  M76.907 14.9 A4.2 4.2 0 1 0 68.507 14.9 A4.2 4.2 0 1 0 76.907 14.9 Z
+                  M75.707 14.9 A3.0 3.0 0 1 0 69.707 14.9 A3.0 3.0 0 1 0 75.707 14.9 Z"/>
+              </svg>
+            </span>
+            <span className="lock-header-brand"><strong>RE</strong>INVENTION.AI</span>
           </div>
-          <button
-            onClick={() => vscode.postMessage({ type: 'requestIhModels' })}
-            style={{
-              background: 'var(--vscode-button-background)',
-              color: 'var(--vscode-button-foreground)',
-              border: 'none',
-              borderRadius: 6,
-              padding: '8px 24px',
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <span className="codicon codicon-sign-in" />
-            {l10n.t('Sign In')}
-          </button>
+
+          {/* ── Main: branding left + card right ── */}
+          <div className="lock-main">
+            {/* Content group — branding + card wrapped together so glow stays bounded */}
+            <div className="lock-content-group">
+            {/* Left branding */}
+            <div className="lock-branding">
+              <div className="lock-badge-wrap">
+                <div className="lock-badge">{l10n.t('AI-DRIVEN')}</div>
+                {/* Exact Canvas sparkle stars — two 4-pointed diamond shapes */}
+                <span className="lock-sparkle" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    {/* Small star — bottom-left of viewBox */}
+                    <path d="M8.66602 17.3332L9.71196 19.4251C10.0659 20.133 10.2429 20.487 10.4794 20.7938C10.6892 21.066 10.9332 21.31 11.2054 21.5198C11.5122 21.7562 11.8662 21.9332 12.5741 22.2872L14.666 23.3332L12.5741 24.3791C11.8662 24.7331 11.5122 24.9101 11.2054 25.1465C10.9332 25.3564 10.6892 25.6004 10.4794 25.8726C10.2429 26.1793 10.0659 26.5333 9.71196 27.2413L8.66602 29.3332L7.62007 27.2413C7.26609 26.5333 7.08909 26.1793 6.85264 25.8726C6.64283 25.6004 6.39881 25.3564 6.12661 25.1465C5.81986 24.9101 5.46588 24.7331 4.7579 24.3791L2.66602 23.3332L4.7579 22.2872C5.46588 21.9332 5.81986 21.7562 6.12661 21.5198C6.39881 21.31 6.64283 21.066 6.85264 20.7938C7.08909 20.487 7.26609 20.133 7.62007 19.4251Z" fill="#D9A439"/>
+                    {/* Large star — top-right of viewBox */}
+                    <path d="M19.9993 2.6665L21.5708 6.7524C21.9469 7.73004 22.1349 8.21885 22.4272 8.63003C22.6864 8.99444 23.0047 9.31283 23.3692 9.57195C23.7803 9.86432 24.2692 10.0523 25.2468 10.4283L29.3327 11.9998L25.2468 13.5713C24.2692 13.9473 23.7803 14.1354 23.3692 14.4277C23.0047 14.6868 22.6864 15.0052 22.4272 15.3696C22.1349 15.7808 21.9469 16.2696 21.5708 17.2473L19.9994 21.3332L18.4279 17.2473C18.0518 16.2696 17.8638 15.7808 17.5715 15.3696C17.3123 15.0052 16.994 14.6868 16.6295 14.4277C16.2184 14.1354 15.7295 13.9473 14.7519 13.5713L10.666 11.9998L14.7519 10.4283C15.7295 10.0523 16.2184 9.86432 16.6295 9.57195C16.994 9.31283 17.3123 8.99444 17.5715 8.63003C17.8638 8.21885 18.0518 7.73004 18.4279 6.75239Z" fill="#D9A439"/>
+                  </svg>
+                </span>
+              </div>
+              <div className="lock-wordmark">{l10n.t('Reinvention')}</div>
+              <div className="lock-tagline">{l10n.t('Reinvent Smarter with AI')}</div>
+            </div>
+
+            {/* Right card */}
+            <div className="lock-card-wrapper">
+              <div className="lock-card-glow" />
+              <div className="lock-card-border">
+                <div className="lock-card">
+                  <div className="lock-card-title">{l10n.t('Get Started with AI')}</div>
+                  <button
+                    className="lock-sign-in-btn"
+                    onClick={() => vscode.postMessage({ type: 'requestIhModels' })}
+                  >
+                    <span className="codicon codicon-sign-in" />
+                    {l10n.t('Sign In')}
+                  </button>
+                  <p className="lock-help">
+                    {l10n.t('Having trouble signing in?')}{' '}
+                    <a href="mailto:riai.demo.support@accenture.com?subject=Reinvention.ai%20support">
+                      {l10n.t('Contact IT Support')}
+                    </a>
+                  </p>
+                </div>
+              </div>
+            </div>
+            </div>{/* /lock-content-group */}
+          </div>{/* /lock-main */}
+
+          {/* Footer — bottom right */}
+          <div className="lock-footer">{l10n.t('\u00a9 2026 Accenture. All rights reserved')}</div>
         </div>
       ) : (
         <>
@@ -3663,7 +3697,27 @@ export function App() {
                 </button>
               </div>
             )}
-            <div style={styles.inputWrapper}>
+            <div style={{
+              ...styles.inputWrapper,
+              border: (isInputFocused || input.trim().length > 0)
+                ? '1px solid transparent'
+                : styles.inputWrapper.border,
+              background: (isInputFocused || input.trim().length > 0)
+                ? 'linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box'
+                : 'var(--c-bg-white)',
+            }}>
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onFocus={() => setIsInputFocused(true)}
+                onBlur={() => setIsInputFocused(false)}
+                placeholder={chatMode === 'ask' ? l10n.t('Ask a question…') : l10n.t('Ask anything…')}
+                disabled={streaming}
+                rows={1}
+                style={styles.textarea}
+              />
               {/* Attach file button — opens file picker */}
               <button
                 onClick={() => fileInputRef.current?.click()}
@@ -3678,18 +3732,8 @@ export function App() {
                 title={l10n.t('Attach a text file')}
                 aria-label={l10n.t('Attach a text file')}
               >
-                <span className="codicon codicon-add" style={{ fontSize: 14 }} />
+                <span className="codicon codicon-add attach-icon" style={{ fontSize: 16 }} />
               </button>
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={chatMode === 'ask' ? l10n.t('Ask a question…') : l10n.t('Ask anything…')}
-                disabled={streaming}
-                rows={1}
-                style={styles.textarea}
-              />
               {streaming ? (
                 <button
                   onClick={handleStop}
@@ -3740,7 +3784,7 @@ export function App() {
                   }}
                   title={l10n.t('Send message')}
                 >
-                  <span className="codicon codicon-send" />
+                  <span className="codicon codicon-send" style={{ fontSize: 16 }} />
                 </button>
               )}
             </div>
@@ -3808,15 +3852,18 @@ const styles: Record<string, CSSProperties> = {
     flexDirection: 'column',
     height: '100vh',
     overflow: 'hidden',
-    fontFamily: 'var(--vscode-font-family)',
-    fontSize: 'var(--vscode-font-size)',
-    color: 'var(--vscode-foreground)',
+    minWidth: 240,
+    fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontSize: 14,
+    color: 'var(--c-text-primary)',
     lineHeight: 1.6,
+    background: 'var(--c-bg-default)',
   },
   messages: {
     flex: 1,
     overflowY: 'auto',
-    padding: '12px 16px 8px',
+    padding: '20px 16px 8px',
+    background: 'var(--c-bg-default)',
   },
   empty: {
     display: 'flex',
@@ -3835,10 +3882,12 @@ const styles: Record<string, CSSProperties> = {
   },
   userBubbleInner: {
     maxWidth: '80%',
-    background: 'var(--vscode-notificationsInfoIcon-foreground)',
-    color: 'var(--vscode-button-foreground)',
-    borderRadius: '16px 16px 4px 16px',
-    padding: '5px 10px',
+    background: 'var(--c-bg-muted)',
+    color: 'var(--c-text-primary)',
+    borderRadius: '16px 16px var(--c-radius-md) 16px',
+    padding: '8px 12px',
+    fontSize: 14,
+    border: '1px solid var(--c-border-default)',
   },
   userAttachmentBadge: {
     display: 'flex',
@@ -3854,6 +3903,8 @@ const styles: Record<string, CSSProperties> = {
   },
   assistantBubble: {
     marginBottom: 16,
+    color: 'var(--c-text-primary)',
+    padding: '4px 0',
   },
   roleLabel: {
     fontSize: 12,
@@ -3873,18 +3924,18 @@ const styles: Record<string, CSSProperties> = {
   },
   thinkingBlock: {
     marginBottom: 16,
-    border: '1px solid var(--vscode-panel-border)',
-    borderLeft:
-      '3px solid var(--vscode-debugIcon-pauseForeground, var(--vscode-textLink-foreground))',
-    borderRadius: 6,
+    border: '1px solid var(--c-border-default)',
+    borderLeft: '3px solid var(--brand-teal)',
+    borderRadius: 'var(--c-radius-md)',
     overflow: 'hidden',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   thinkingBlockHeader: {
     display: 'flex',
     alignItems: 'center',
     padding: '8px 12px',
     fontSize: 12,
-    background: 'var(--vscode-sideBar-background)',
+    background: 'var(--c-bg-muted)',
     cursor: 'pointer',
     userSelect: 'none' as const,
   },
@@ -3905,7 +3956,8 @@ const styles: Record<string, CSSProperties> = {
     padding: '8px 14px 4px',
     maxHeight: 300,
     overflowY: 'auto' as const,
-    borderTop: '1px solid var(--vscode-panel-border)',
+    borderTop: '1px solid var(--c-border-default)',
+    background: 'var(--c-bg-white)',
   },
   thinkingTimelineItem: {
     display: 'flex',
@@ -3924,20 +3976,20 @@ const styles: Record<string, CSSProperties> = {
     width: 6,
     height: 6,
     borderRadius: '50%',
-    background: 'var(--vscode-textLink-foreground)',
+    background: 'var(--brand-teal)',
     flexShrink: 0,
     opacity: 0.55,
   },
   thinkingTimelineDotActive: {
     opacity: 1,
-    boxShadow: '0 0 0 2px color-mix(in srgb, var(--vscode-textLink-foreground) 25%, transparent)',
+    boxShadow: '0 0 0 2px rgba(70,175,184,0.25)',
   },
   thinkingTimelineLine: {
     width: 1,
     flexGrow: 1,
     minHeight: 10,
     marginTop: 2,
-    background: 'var(--vscode-panel-border)',
+    background: 'var(--c-border-default)',
     opacity: 0.6,
   },
   thinkingTimelineText: {
@@ -3961,21 +4013,23 @@ const styles: Record<string, CSSProperties> = {
   },
   toolGroupBlock: {
     marginBottom: 16,
-    border: '2px solid var(--vscode-panel-border)',
-    borderRadius: 6,
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 'var(--c-radius-md)',
     overflow: 'hidden',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   toolGroupHeader: {
     display: 'flex',
     alignItems: 'center',
     padding: '10px 14px',
     fontSize: 13,
-    fontWeight: 700,
-    background: 'var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background))',
+    fontWeight: 600,
+    background: 'var(--c-bg-muted)',
     cursor: 'pointer',
     userSelect: 'none' as const,
     letterSpacing: '0.02em',
-    borderBottom: '2px solid var(--vscode-panel-border)',
+    borderBottom: '1px solid var(--c-border-default)',
+    color: 'var(--c-text-primary)',
   },
   toolGroupName: {
     fontFamily: 'var(--vscode-editor-font-family)',
@@ -3985,18 +4039,20 @@ const styles: Record<string, CSSProperties> = {
   },
   toolBlock: {
     marginBottom: 16,
-    border: '1px solid var(--vscode-panel-border)',
-    borderRadius: 6,
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 'var(--c-radius-md)',
     overflow: 'hidden',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   toolHeader: {
     display: 'flex',
     alignItems: 'center',
     padding: '8px 12px',
     fontSize: 12,
-    background: 'var(--vscode-sideBar-background)',
+    background: 'var(--c-bg-muted)',
     cursor: 'pointer',
     userSelect: 'none' as const,
+    color: 'var(--c-text-primary)',
   },
   toolName: {
     fontFamily: 'var(--vscode-editor-font-family)',
@@ -4042,12 +4098,13 @@ const styles: Record<string, CSSProperties> = {
     padding: '8px 10px',
     fontSize: 12,
     fontFamily: 'var(--vscode-editor-font-family)',
-    background: 'var(--vscode-textCodeBlock-background)',
+    background: 'var(--c-bg-panel)',
+    color: 'var(--c-text-secondary)',
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-all',
     maxHeight: 200,
     overflowY: 'auto',
-    borderTop: '1px solid var(--vscode-panel-border)',
+    borderTop: '1px solid var(--c-border-default)',
   },
   errorBlock: {
     display: 'flex',
@@ -4069,25 +4126,19 @@ const styles: Record<string, CSSProperties> = {
     alignItems: 'center',
     padding: '8px 0',
     marginBottom: 12,
+    gap: 8,
   },
   thinkingLabel: {
-    fontSize: 12,
-    opacity: 0.5,
+    fontSize: 13,
+    fontWeight: 500,
+    background: 'linear-gradient(90deg, var(--c-text-primary) 0%, #aaa 47.6%, var(--c-text-primary) 94.23%)',
+    backgroundSize: '200% auto',
+    WebkitBackgroundClip: 'text',
+    WebkitTextFillColor: 'transparent',
+    backgroundClip: 'text',
+    animation: 'shimmer 2s linear infinite',
   },
-  thinkingDots: {
-    display: 'flex',
-    gap: 3,
-    marginLeft: 2,
-    alignItems: 'center',
-  },
-  thinkingDot: {
-    width: 3,
-    height: 3,
-    borderRadius: '50%',
-    background: 'var(--vscode-foreground)',
-    opacity: 0.4,
-    animation: 'pulse 1s ease-in-out infinite',
-  },
+
   toolDetails: {
     borderTop: '1px solid var(--vscode-panel-border)',
     padding: '8px 8px 4px',
@@ -4121,10 +4172,11 @@ const styles: Record<string, CSSProperties> = {
   journeyCard: {
     marginBottom: 16,
     padding: '10px 12px',
-    borderRadius: 6,
-    border: '1px solid var(--vscode-panel-border)',
-    borderLeft: '3px solid var(--vscode-textLink-foreground)',
-    background: 'var(--vscode-sideBar-background)',
+    borderRadius: 'var(--c-radius-md)',
+    border: '1px solid var(--c-border-default)',
+    borderLeft: '3px solid var(--brand-teal)',
+    background: 'var(--c-bg-white)',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   journeyCardHeader: {
     display: 'flex',
@@ -4136,7 +4188,7 @@ const styles: Record<string, CSSProperties> = {
     fontWeight: 600,
     textTransform: 'uppercase' as const,
     letterSpacing: '0.05em',
-    color: 'var(--vscode-textLink-foreground)',
+    color: 'var(--brand-teal)',
   },
   journeyCardLabel: {
     fontSize: 13,
@@ -4161,15 +4213,18 @@ const styles: Record<string, CSSProperties> = {
   },
   inputArea: {
     padding: '8px 12px 12px',
+    background: 'var(--c-bg-default)',
+    borderTop: '1px solid var(--c-border-default)',
   },
   inputWrapper: {
     display: 'flex',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: 8,
-    background: 'var(--vscode-input-background)',
-    border: '1px solid var(--vscode-input-border, var(--vscode-panel-border))',
-    borderRadius: 10,
+    background: 'var(--c-bg-white)',
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 15,
     padding: '10px 12px',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   textarea: {
     flex: 1,
@@ -4181,34 +4236,38 @@ const styles: Record<string, CSSProperties> = {
     fontFamily: 'var(--vscode-font-family)',
     fontSize: 'var(--vscode-font-size)',
     lineHeight: 1.5,
-    padding: '2px 0',
+    padding: 0,
     maxHeight: 200,
   },
   sendButton: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 28,
-    height: 28,
+    width: 34,
+    height: 34,
     flexShrink: 0,
-    background: 'var(--vscode-button-background)',
-    color: 'var(--vscode-button-foreground)',
+    background: 'var(--gradient-chat-send)',
+    color: '#ffffff',
     border: 'none',
-    borderRadius: 6,
+    borderRadius: '50%',
     cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(70,175,184,0.35)',
+    transition: 'opacity 150ms ease-in-out',
   },
   attachButton: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 24,
-    height: 24,
+    width: 34,
+    height: 34,
     flexShrink: 0,
-    background: 'transparent',
+    background: 'rgba(128,128,128,0.18)',
     border: 'none',
-    borderRadius: 4,
+    borderRadius: '50%',
     cursor: 'pointer',
     padding: 0,
+    color: 'var(--vscode-foreground)',
+    opacity: 0.85,
   },
   attachmentPill: {
     display: 'flex',
@@ -4239,6 +4298,8 @@ const styles: Record<string, CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     padding: '6px 4px 0',
+    flexWrap: 'nowrap' as const,
+    minWidth: 0,
   },
   clientBadge: {
     display: 'inline-flex',
@@ -4262,35 +4323,35 @@ const styles: Record<string, CSSProperties> = {
   toolbarSeparator: {
     width: 1,
     height: 14,
-    background: 'var(--vscode-panel-border)',
+    background: 'var(--c-border-default)',
     margin: '0 6px',
     flexShrink: 0,
   },
   modeToggle: {
     display: 'inline-flex',
     alignItems: 'center',
-    borderRadius: 4,
-    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: 'var(--c-radius-sm)',
+    border: '1px solid var(--c-border-default)',
     overflow: 'hidden',
     flexShrink: 0,
+    background: 'var(--c-bg-panel)',
   },
   modeToggleBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     padding: '2px 8px',
     fontSize: 11,
-    fontFamily: 'var(--vscode-font-family)',
     background: 'transparent',
-    color: 'var(--vscode-foreground)',
+    color: 'var(--c-text-muted)',
     border: 'none',
     cursor: 'pointer',
-    opacity: 0.55,
-    transition: 'background 0.15s, opacity 0.15s',
+    opacity: 0.7,
+    transition: 'background 150ms ease-in-out, opacity 150ms ease-in-out',
     whiteSpace: 'nowrap' as const,
   },
   modeToggleBtnActive: {
-    background: 'var(--vscode-button-background)',
-    color: 'var(--vscode-button-foreground)',
+    background: 'var(--brand-gradient)',
+    color: '#ffffff',
     opacity: 1,
   },
   modelSwitcher: {
@@ -4320,28 +4381,88 @@ const styles: Record<string, CSSProperties> = {
     padding: 0,
     opacity: 0.7,
   },
+  modelTrigger: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '3px 8px 3px 7px',
+    borderRadius: 8,
+    border: '1px solid var(--c-border-default)',
+    background: 'var(--c-bg-panel)',
+    color: 'var(--vscode-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 11,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap' as const,
+    transition: 'border-color 0.15s, box-shadow 0.15s',
+    boxShadow: 'none',
+  },
+  modelTriggerLabel: {
+    fontSize: 11,
+    fontWeight: 500,
+    opacity: 0.85,
+    letterSpacing: '0.01em',
+  },
+  modelDropdown: {
+    position: 'absolute' as const,
+    bottom: 'calc(100% + 6px)',
+    right: 0,
+    minWidth: 180,
+    maxWidth: 'calc(100vw - 16px)',
+    background: 'var(--vscode-editorWidget-background, var(--c-bg-white))',
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 12,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08)',
+    padding: '6px',
+    zIndex: 9999,
+    overflow: 'hidden',
+  },
+  modelDropdownItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    width: '100%',
+    padding: '7px 10px',
+    borderRadius: 8,
+    border: '1px solid transparent',
+    background: 'transparent',
+    color: 'var(--vscode-foreground)',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 13,
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    transition: 'background 0.1s',
+    overflow: 'hidden',
+    whiteSpace: 'nowrap' as const,
+  },
+  modelDropdownItemActive: {
+    background: 'linear-gradient(var(--c-bg-hover), var(--c-bg-hover)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box',
+    border: '1px solid transparent',
+    fontWeight: 600,
+  },
   elicitCard: {
     marginBottom: 16,
-    borderRadius: 6,
-    border: '1px solid var(--vscode-panel-border)',
-    borderLeft:
-      '3px solid var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder))',
-    background: 'var(--vscode-sideBar-background)',
+    borderRadius: 'var(--c-radius-md)',
+    border: '1px solid var(--c-border-default)',
+    borderLeft: '3px solid var(--brand-teal)',
+    background: 'var(--c-bg-white)',
     overflow: 'hidden',
+    boxShadow: 'var(--c-shadow-sm)',
   },
   elicitHeader: {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
     padding: '8px 10px',
-    borderBottom: '1px solid var(--vscode-panel-border)',
+    borderBottom: '1px solid var(--c-border-default)',
+    background: 'var(--c-bg-muted)',
   },
   elicitTitle: {
     fontSize: 11,
     fontWeight: 600,
     textTransform: 'uppercase' as const,
     letterSpacing: '0.05em',
-    color: 'var(--vscode-notificationsInfoIcon-foreground, var(--vscode-focusBorder))',
+    color: 'var(--brand-teal)',
     flex: 1,
   },
   elicitDismiss: {
@@ -4469,22 +4590,20 @@ const styles: Record<string, CSSProperties> = {
   elicitSubmit: {
     padding: '4px 14px',
     fontSize: 12,
-    fontFamily: 'var(--vscode-font-family)',
-    background: 'var(--vscode-button-background)',
-    color: 'var(--vscode-button-foreground)',
+    background: 'var(--brand-gradient)',
+    color: '#ffffff',
     border: 'none',
-    borderRadius: 4,
+    borderRadius: 'var(--c-radius-sm)',
     cursor: 'pointer',
     fontWeight: 500,
   },
   elicitDecline: {
     padding: '4px 14px',
     fontSize: 12,
-    fontFamily: 'var(--vscode-font-family)',
-    background: 'var(--vscode-button-secondaryBackground, transparent)',
-    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
-    border: '1px solid var(--vscode-panel-border)',
-    borderRadius: 4,
+    background: 'transparent',
+    color: 'var(--c-text-secondary)',
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 'var(--c-radius-sm)',
     cursor: 'pointer',
     fontWeight: 500,
   },
@@ -4556,10 +4675,10 @@ const styles: Record<string, CSSProperties> = {
     padding: '28px 24px 24px',
     maxWidth: 320,
     width: '90%',
-    borderRadius: 10,
-    background: 'var(--vscode-editorWidget-background, var(--vscode-editor-background))',
-    border: '1px solid var(--vscode-panel-border)',
-    boxShadow: '0 8px 32px var(--vscode-widget-shadow, rgba(0,0,0,0.4))',
+    borderRadius: 'var(--c-radius-lg)',
+    background: 'var(--c-bg-white)',
+    border: '1px solid var(--c-border-default)',
+    boxShadow: 'var(--c-shadow-md)',
     textAlign: 'center' as const,
   },
   idleDialogIcon: {
@@ -4595,20 +4714,20 @@ const styles: Record<string, CSSProperties> = {
     flexWrap: 'wrap' as const,
   },
   idleStayButton: {
-    background: 'var(--vscode-button-background)',
-    color: 'var(--vscode-button-foreground)',
+    background: 'var(--brand-gradient)',
+    color: '#ffffff',
     border: 'none',
-    borderRadius: 6,
+    borderRadius: 'var(--c-radius-md)',
     padding: '8px 20px',
     fontSize: 13,
     fontWeight: 600,
     cursor: 'pointer',
   },
   idleSignOutButton: {
-    background: 'var(--vscode-button-secondaryBackground, var(--vscode-editor-background))',
-    color: 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))',
-    border: '1px solid var(--vscode-panel-border)',
-    borderRadius: 6,
+    background: 'transparent',
+    color: 'var(--c-text-secondary)',
+    border: '1px solid var(--c-border-default)',
+    borderRadius: 'var(--c-radius-md)',
     padding: '8px 20px',
     fontSize: 13,
     fontWeight: 500,
@@ -4619,6 +4738,337 @@ const styles: Record<string, CSSProperties> = {
 const globalCSS = `
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 
+  /* ── Canvas brand tokens (exact from LoginPage.tsx + tokens.scss) ───────── */
+  :root {
+    /* ── Brand tokens ── */
+    --brand-teal:            #46afb8;
+    --brand-gold:            #d9a439;
+    --brand-gradient:        linear-gradient(57.68deg, #46afb8 5.05%, #d9a439 97.15%);
+    --brand-gradient-border: linear-gradient(135deg, hsl(175 55% 60%), hsl(150 35% 58%) 50%, hsl(40 60% 58%));
+    --gradient-chat-send:    linear-gradient(135deg, hsl(175,45%,55%), hsl(40,60%,60%));
+    /* ── Canvas UI tokens (light mode) ── */
+    --c-bg-default:       #fcfcfc;
+    --c-bg-muted:         #f5f8f8;
+    --c-bg-panel:         #f3f4f4;
+    --c-bg-white:         #ffffff;
+    --c-bg-hover:         #f5f5f5;
+    --c-text-primary:     #1e163c;
+    --c-text-secondary:   #74777a;
+    --c-text-muted:       #74777a;
+    --c-text-tertiary:    #9ca3af;
+    --c-border-default:   #dfe7e8;
+    --c-border-light:     #eaeaea;
+    --c-shadow-sm:        0 1px 2px rgba(0,0,0,0.05);
+    --c-shadow-md:        0 4px 6px rgba(0,0,0,0.1);
+    --c-shadow-card:      0 4px 12px rgba(0,0,0,0.08);
+    --c-radius-sm:        4px;
+    --c-radius-md:        8px;
+    --c-radius-lg:        12px;
+    --c-radius-xl:        16px;
+    /* ── Lock screen tokens ── */
+    --lock-page-bg:        #fbfdfc;
+    --lock-card-inner-bg:  rgba(255,255,255,0.88);
+    --lock-text-primary:   #1e163c;
+    --lock-text-secondary: #74777a;
+    --lock-footer:         rgba(0,0,0,0.32);
+  }
+  body.vscode-dark, body.vscode-high-contrast {
+    /* ── Canvas dark mode tokens ── */
+    --c-bg-default:       #14141f;
+    --c-bg-muted:         #1a1a27;
+    --c-bg-panel:         #1f1f2e;
+    --c-bg-white:         #14141f;
+    --c-bg-hover:         #1f1f2e;
+    --c-text-primary:     #ffffff;
+    --c-text-secondary:   #a7adb4;
+    --c-text-muted:       #a7adb4;
+    --c-text-tertiary:    #6b7280;
+    --c-border-default:   #2a3137;
+    --c-border-light:     #353945;
+    --c-shadow-sm:        0 1px 2px rgba(0,0,0,0.25);
+    --c-shadow-md:        0 4px 6px rgba(0,0,0,0.4);
+    --c-shadow-card:      0 4px 12px rgba(0,0,0,0.35);
+    /* ── Lock screen dark tokens ── */
+    --lock-page-bg:        #14141f;
+    --lock-card-inner-bg:  rgba(26,26,39,0.88);
+    --lock-text-primary:   #ffffff;
+    --lock-text-secondary: #a7adb4;
+    --lock-footer:         rgba(255,255,255,0.28);
+  }
+
+  /* Attach (+) button icon: white in dark mode */
+  body.vscode-dark .attach-icon,
+  body.vscode-high-contrast .attach-icon {
+    color: #ffffff !important;
+  }
+
+  /* ── Lock screen — full column layout ─────────────────────────────────── */
+  .lock-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background-color: var(--lock-page-bg);
+    background-image: linear-gradient(180deg, var(--lock-page-bg) 0%, #efece5 100%);
+    position: relative;
+    overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    /* fluid base: scales with viewport width, clamped to sane range */
+    font-size: clamp(9px, 2.4vw, 15px);
+  }
+  body.vscode-dark .lock-screen,
+  body.vscode-high-contrast .lock-screen {
+    background-image: linear-gradient(180deg, #14141f 0%, #1a1a2e 100%);
+  }
+
+  /* ── Header bar: Accenture > | ◎ REINVENTION.AI ───────────────────────── */
+  .lock-header {
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 2vw, 12px);
+    padding: clamp(10px, 2.5vh, 18px) clamp(12px, 3.5vw, 24px) clamp(6px, 1.5vh, 12px);
+    flex-shrink: 0;
+  }
+  .lock-header-chevron {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .lock-header-divider {
+    width: 1px;
+    height: clamp(16px, 2.5vw, 27px);
+    background: rgba(86,111,113,0.7);
+    flex-shrink: 0;
+  }
+  body.vscode-dark .lock-header-divider,
+  body.vscode-high-contrast .lock-header-divider {
+    background: rgba(86,111,113,0.5);
+  }
+  .lock-header-logo-icon {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .lock-header-brand {
+    font-size: clamp(12px, 1.8vw, 20px);
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    color: var(--lock-text-primary);
+  }
+  .lock-header-brand strong {
+    font-weight: 800;
+  }
+
+  /* ── Main area — centered stack: branding over card ────────────────────── */
+  .lock-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: clamp(8px, 2.5vh, 24px) clamp(12px, 4vw, 24px) clamp(20px, 5vh, 36px);
+    transform: translateY(clamp(-80px, -5vh, -30px));
+    min-height: 0;
+  }
+  /* Tight wrapper that auto-sizes to content — glow ::before is bounded by this */
+  .lock-content-group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(16px, 3.2vh, 28px);
+    z-index: 1;
+  }
+  /* Glow spotlight — anchored to content block, not the full-height flex container */
+  .lock-content-group::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 500px;
+    height: 380px;
+    background-image:
+      radial-gradient(at 63% 42%, rgba(217,164,57,0.30) 0%, rgba(217,164,57,0) 55%),
+      radial-gradient(at 37% 58%, rgba(70,175,184,0.28) 0%, rgba(70,175,184,0) 55%);
+    filter: blur(28px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  body.vscode-dark .lock-content-group::before,
+  body.vscode-high-contrast .lock-content-group::before {
+    background-image:
+      radial-gradient(at 63% 42%, rgba(217,164,57,0.13) 0%, rgba(217,164,57,0) 55%),
+      radial-gradient(at 37% 58%, rgba(70,175,184,0.13) 0%, rgba(70,175,184,0) 55%);
+  }
+  /* Keep consistent centering on narrow panels */
+  @media (max-width: 320px) {
+    .lock-main {
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(clamp(-40px, -3vh, -10px));
+    }
+    .lock-branding {
+      width: auto;
+      text-align: center;
+    }
+    .lock-badge-wrap {
+      display: flex;
+      justify-content: center;
+    }
+  }
+
+  /* Branding */
+  .lock-branding {
+    flex: 0 0 auto;
+    width: min(100%, clamp(220px, 45vw, 380px));
+    text-align: center;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* AI-DRIVEN badge + sparkle wrapper */
+  .lock-badge-wrap {
+    position: relative;
+    display: inline-block;
+    margin-bottom: clamp(10px, 2.5vh, 18px);
+    padding-top: 8px;
+  }
+  /* Gold dual-star sparkle — exact Canvas token positioning */
+  .lock-sparkle {
+    position: absolute;
+    top: -8px;
+    right: -16px;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+  }
+  .lock-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(22px, 3.2vw, 36px);
+    border-radius: 18px;
+    font-size: clamp(10px, 1.4vw, 17px);
+    font-weight: 400;
+    letter-spacing: 1.8px;
+    padding: 0 clamp(10px, 2vw, 18px);
+    background: var(--brand-gradient);
+    color: #fbfdfc;
+    text-transform: uppercase;
+  }
+  .lock-wordmark {
+    display: block;
+    font-size: clamp(24px, 6vw, 42px);
+    font-weight: 200;
+    letter-spacing: -1.5px;
+    line-height: 1.1;
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: clamp(5px, 1.2vh, 9px);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  .lock-tagline {
+    font-size: clamp(10px, 1.5vw, 16px);
+    font-weight: 300;
+    letter-spacing: -0.3px;
+    color: var(--lock-text-primary);
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  /* Right: card */
+  .lock-card-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    max-width: clamp(180px, 48vw, 300px);
+    z-index: 1;
+  }
+  .lock-card-glow {
+    position: absolute;
+    inset: -14px;
+    border-radius: 28px;
+    background: linear-gradient(135deg,
+      hsl(175 55% 60% / 0.35),
+      hsl(150 35% 58% / 0.35),
+      hsl(40  60% 58% / 0.35));
+    filter: blur(22px);
+    pointer-events: none;
+  }
+  .lock-card-border {
+    border-radius: 22px;
+    padding: 1px;
+    background: var(--brand-gradient-border);
+  }
+  .lock-card {
+    border-radius: 21px;
+    padding: clamp(16px, 3.5vw, 30px) clamp(14px, 3vw, 27px) clamp(14px, 3vw, 27px);
+    background: var(--lock-card-inner-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 20px 6px rgba(255,255,255,0.08);
+    text-align: center;
+  }
+  .lock-card-title {
+    font-size: clamp(14px, 2.2vw, 22px);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    color: var(--lock-text-primary);
+    margin-bottom: clamp(14px, 3vw, 24px);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    text-align: left;
+  }
+  .lock-sign-in-btn {
+    width: 100%;
+    height: clamp(38px, 5.5vw, 60px);
+    background: var(--brand-gradient);
+    color: #ffffff;
+    border: none;
+    border-radius: clamp(8px, 1.2vw, 12px);
+    font-size: clamp(13px, 1.8vw, 21px);
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(6px, 1vw, 10px);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    transition: opacity 0.15s ease;
+  }
+  .lock-sign-in-btn:hover { opacity: 0.88; }
+  /* Help text */
+  .lock-help {
+    margin: clamp(10px, 2vw, 18px) 0 0;
+    font-size: clamp(10px, 1.3vw, 15px);
+    color: var(--lock-text-secondary);
+    text-align: center;
+    line-height: 1.5;
+    white-space: normal;
+  }
+  .lock-help a {
+    color: var(--brand-teal);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .lock-help a:hover { text-decoration: underline; }
+  /* Footer — bottom RIGHT aligned */
+  .lock-footer {
+    position: absolute;
+    bottom: clamp(8px, 1.5vh, 15px);
+    right: clamp(10px, 2.5vw, 21px);
+    font-size: clamp(9px, 1.2vw, 15px);
+    color: var(--lock-footer);
+    letter-spacing: 0.02em;
+  }
+
   @keyframes pulse {
     0%, 100% { opacity: 0.2; }
     50% { opacity: 0.6; }
@@ -4627,6 +5077,38 @@ const globalCSS = `
   @keyframes blink {
     0%, 100% { opacity: 0.7; }
     50% { opacity: 0; }
+  }
+
+  /* ── Canvas chat thinking shimmer ── */
+  @keyframes shimmer {
+    to { background-position: 200% center; }
+  }
+  /* ── Canvas rotate spinner ── */
+  @keyframes rotateLoader {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  /* ── Canvas card pop-in (phase cards) ── */
+  @keyframes cardPopIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0)   scale(1); }
+  }
+
+  /* ── Canvas thinking shimmer text ── */
+  .canvas-thinking-shimmer {
+    background: linear-gradient(90deg, var(--c-text-primary) 0%, #aaa 47.6%, var(--c-text-primary) 94.23%);
+    background-size: 200% auto;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 2s linear infinite;
+  }
+
+  /* ── Canvas dot pattern (board/messages bg) ── */
+  .canvas-dot-bg {
+    background-color: var(--c-bg-muted);
+    background-image: radial-gradient(circle, rgba(156,163,175,0.4) 1px, transparent 1px);
+    background-size: 16px 16px;
   }
 
   .markdown-body pre {

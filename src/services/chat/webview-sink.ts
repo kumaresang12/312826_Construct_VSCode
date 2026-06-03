@@ -109,6 +109,7 @@ export function createWebviewSink(
   onStepCompleted?: OnStepCompletedCallback,
   onConversationTitle?: (title: string, workflowId?: string) => void,
   onStepStarted?: OnStepStartedCallback,
+  onJourneyThinking?: () => void,
 ): EventSink {
   return {
     emit(event) {
@@ -139,6 +140,10 @@ export function createWebviewSink(
           if (typeof title === 'string' && title.length > 0) {
             onConversationTitle?.(title, typeof workflowId === 'string' ? workflowId : undefined);
           }
+        }
+        // Notify host to show OrbitLoader on any open board panels during thinking/planning.
+        if (ev.eventStatus === 'Thinking' || ev.eventStatus === 'Planning') {
+          onJourneyThinking?.();
         }
       }
 
