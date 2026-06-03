@@ -2293,7 +2293,7 @@ function ModeToggle({
           className="codicon codicon-comment-discussion"
           style={{ fontSize: 11, marginRight: 4 }}
         />
-        Ask
+        {l10n.t('Ask')}
       </button>
       <button
         style={{
@@ -2304,7 +2304,7 @@ function ModeToggle({
         title={l10n.t('Agent Mode — full tool loop and workflow orchestration')}
       >
         <span className="codicon codicon-tools" style={{ fontSize: 11, marginRight: 4 }} />
-        Agent
+        {l10n.t('Agent')}
       </button>
     </div>
   );
