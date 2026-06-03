@@ -125,9 +125,12 @@ const STATUS_LABEL: Record<ActivityStatus, () => string> = {
 };
 
 function StatusChip({ status }: { status: ActivityStatus }) {
+  const label = Object.prototype.hasOwnProperty.call(STATUS_LABEL, status)
+    ? STATUS_LABEL[status]()
+    : status;
   return (
     <span className={`board-status board-status--${status.replace(/_/g, '-')}`}>
-      {(STATUS_LABEL[status] ?? (() => status))()}
+      {label}
     </span>
   );
 }
