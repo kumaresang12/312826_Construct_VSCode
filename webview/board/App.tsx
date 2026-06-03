@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
+import { OrbitLoader } from './OrbitLoader';
 
 // ---------------------------------------------------------------------------
 // Types  (mirroring board-schema.ts — kept inline to avoid host-side imports)
@@ -303,8 +304,19 @@ function SubPhaseColumn({
 // Phase row (collapsible)
 // ---------------------------------------------------------------------------
 
+// Canvas-matching phase accent colours — cycles for each phase row
+const PHASE_ACCENT_COLORS = ['#46afb8', '#f59e0b', '#8b5cf6', '#ec4899'];
+const PHASE_ACCENT_HOVER  = ['#80cbc4', '#fbbf24', '#a78bfa', '#f472b6'];
+const PHASE_ACCENT_SHADOW = [
+  'rgba(70,175,184,0.25)',
+  'rgba(245,158,11,0.25)',
+  'rgba(139,92,246,0.25)',
+  'rgba(236,72,153,0.25)',
+];
+
 function PhaseRow({
   phase,
+  phaseIndex,
   defaultOpen,
   onAddStep,
   onRemoveStep,
@@ -314,6 +326,7 @@ function PhaseRow({
   onAddPhaseAfter,
 }: {
   phase: BoardPhase;
+  phaseIndex: number;
   defaultOpen: boolean;
   onAddStep: (phaseName: string, subPhaseName: string) => void;
   onRemoveStep: (phaseName: string, subPhaseName: string, activity: BoardActivity) => void;
@@ -324,6 +337,11 @@ function PhaseRow({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const toggle = useCallback(() => setOpen((v) => !v), []);
+
+  const colorIdx = phaseIndex % PHASE_ACCENT_COLORS.length;
+  const accentColor = PHASE_ACCENT_COLORS[colorIdx];
+  const accentHover = PHASE_ACCENT_HOVER[colorIdx];
+  const accentShadow = PHASE_ACCENT_SHADOW[colorIdx];
 
   const allActivities = phase.subPhases.flatMap((s) => s.activities);
   const totalActivities = allActivities.length;
@@ -363,7 +381,16 @@ function PhaseRow({
   const totalAgents = uniqueAgentNames.size;
 
   return (
-    <div className={`board-phase${open ? ' board-phase--open' : ''}`}>
+    <div
+      className={`board-phase${open ? ' board-phase--open' : ''}`}
+      style={
+        {
+          '--phase-accent': accentColor,
+          '--phase-accent-hover': accentHover,
+          '--phase-accent-shadow': accentShadow,
+        } as React.CSSProperties
+      }
+    >
       <div className="board-phase__header-row">
         <button className="board-phase__header" onClick={toggle} aria-expanded={open}>
           <span
@@ -436,6 +463,7 @@ function PhaseRow({
 
 export function App() {
   const [board, setBoard] = useState<BoardDocument | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<AddStepDraft | null>(null);
   const [deleteDraft, setDeleteDraft] = useState<DeleteStepDraft | null>(null);
@@ -647,14 +675,22 @@ export function App() {
         message?: string;
       };
       const isBoardTarget = msg.target === 'board' || msg.target === undefined;
+      if (msg.type === 'boardLoading' && isBoardTarget) {
+        setIsLoading(true);
+        setError(null);
+        setExecutionBlockedInfo(null);
+        return;
+      }
       if (msg.type === 'update' && isBoardTarget && msg.content) {
         try {
           const parsed = JSON.parse(msg.content) as BoardDocument;
           setBoard(parsed);
+          setIsLoading(false);
           setError(null);
           // Clear any backend-reported blocked state on board refresh.
           setExecutionBlockedInfo(null);
         } catch {
+          setIsLoading(false);
           setError('Failed to parse board file.');
         }
       }
@@ -685,13 +721,8 @@ export function App() {
     return <div className="board-error">{error}</div>;
   }
 
-  if (!board) {
-    return (
-      <div className="board-empty">
-        <span className="codicon codicon-loading board-empty__icon" />
-        <span>Loading board…</span>
-      </div>
-    );
+  if (!board || isLoading || board.workflowId === '__loading__') {
+    return <OrbitLoader />;
   }
 
   return (
@@ -779,6 +810,7 @@ export function App() {
               <React.Fragment key={phase.id}>
                 <PhaseRow
                   phase={phase}
+                  phaseIndex={i}
                   defaultOpen={i === 0}
                   onAddStep={openAddStep}
                   onRemoveStep={removeStep}
