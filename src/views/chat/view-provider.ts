@@ -122,7 +122,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.view) {
       return;
     }
-    this.view.webview.html = await getWebviewHtml(this.view.webview, this.extensionUri, 'chat');
+    this.view.webview.html = await getWebviewHtml(this.view.webview, this.extensionUri, 'chat', vscode.l10n.bundle);
     this.view.webview.onDidReceiveMessage((msg: unknown) => {
       dispatchChatMessage(
         msg,
@@ -169,7 +169,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   // Await S3 upload — if it fails, abort the turn and show an error.
                   if (attachment) {
                     if (!project?.auxiliaryServiceUrl) {
-                      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
+                      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured in your .construct file.'));
                       return;
                     }
                     const aslUrl = project.auxiliaryServiceUrl;
@@ -180,7 +180,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                       // S3 upload failed — fall back to inline content so the turn
                       // still fires using the file already held in memory locally.
                       void vscode.window.showWarningMessage(
-                        `Storage upload failed for '${attachment.filename}' — using local copy instead.`
+                        vscode.l10n.t("Storage upload failed for '{0}' — using local copy instead.", attachment.filename)
                       );
                       const inlineAttachment = {
                         filename: attachment.filename,
@@ -203,7 +203,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   }
                 } else {
                   void vscode.window.showWarningMessage(
-                    'Please select a client engagement from the chat to continue.'
+                    vscode.l10n.t('Please select a client engagement from the chat to continue.')
                   );
                 }
               });
@@ -292,7 +292,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   private updateViewState(): void {
     if (this.view) {
-      this.view.title = 'Chat';
+      this.view.title = vscode.l10n.t('Chat');
     }
     void vscode.commands.executeCommand(
       'setContext',
@@ -324,7 +324,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   async showSessionPicker(): Promise<void> {
     const items = this.getCoordinator().getSessionsForPicker();
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: 'Switch to chat session',
+      placeHolder: vscode.l10n.t('Switch to chat session'),
     });
     if (picked) {
       this.switchSession(picked.sessionId);
@@ -453,11 +453,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       });
 
       const destUri = vscode.Uri.file(destPath);
+      const openFolderLabel = vscode.l10n.t('Open Folder');
       void vscode.window.showInformationMessage(
-        `PPT saved to slide-deck/${path.basename(destPath)}`,
-        'Open Folder'
+        vscode.l10n.t('PPT saved to slide-deck/{0}', path.basename(destPath)),
+        openFolderLabel
       ).then((choice) => {
-        if (choice === 'Open Folder') {
+        if (choice === openFolderLabel) {
           void vscode.commands.executeCommand('revealFileInOS', destUri);
         }
       });
@@ -522,7 +523,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
     // Push authRequired so the webview reverts to the welcome/sign-in screen.
     this.post({ type: 'authRequired' });
-    vscode.window.showInformationMessage('Construct: Signed out successfully.');
+    vscode.window.showInformationMessage(vscode.l10n.t('Construct: Signed out successfully.'));
   }
 
   /**
@@ -649,7 +650,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
     // Fetch client list from ASL.
     if (!project?.auxiliaryServiceUrl) {
-      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
+      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured in your .construct file.'));
       return;
     }
     const aslUrl = project.auxiliaryServiceUrl;

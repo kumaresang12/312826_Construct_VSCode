@@ -50,7 +50,7 @@ async function setupHomeWebview(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento
 ): Promise<void> {
-  webview.html = await getWebviewHtml(webview, extensionUri, 'home');
+  webview.html = await getWebviewHtml(webview, extensionUri, 'home', vscode.l10n.bundle);
 
   const handlers: Record<
     string,

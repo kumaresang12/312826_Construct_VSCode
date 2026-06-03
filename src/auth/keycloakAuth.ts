@@ -352,7 +352,7 @@ export class KeycloakAuthProvider {
     } catch (err) {
       // Non-fatal — IH still functions without client scope, just without context filtering
       const msg = err instanceof Error ? err.message : String(err);
-      void vscode.window.showWarningMessage(`Construct: Could not fetch scope token — ${msg}`);
+      void vscode.window.showWarningMessage(vscode.l10n.t('Construct: Could not fetch scope token — {0}', msg));
     }
   }
 

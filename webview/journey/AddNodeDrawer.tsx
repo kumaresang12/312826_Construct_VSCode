@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import * as l10n from "@vscode/l10n";
 import { vscode } from "../shared/vscode";
 
 interface AddNodeDrawerProps {
@@ -40,7 +41,7 @@ export function AddNodeDrawer({ sourceNodeId, onClose }: AddNodeDrawerProps) {
       <div style={s.drawer}>
         <div style={s.header}>
           <span className="codicon codicon-add" style={{ fontSize: 14 }} />
-          <span style={s.headerTitle}>Add Step</span>
+          <span style={s.headerTitle}>{l10n.t('Add Step')}</span>
           <button type="button" style={s.closeBtn} onClick={onClose} title="Close">
             <span className="codicon codicon-close" />
           </button>
@@ -48,12 +49,12 @@ export function AddNodeDrawer({ sourceNodeId, onClose }: AddNodeDrawerProps) {
 
         <div style={s.body}>
           <div style={s.field}>
-            <label style={s.label}>Label</label>
+            <label style={s.label}>{l10n.t('Label')}</label>
             <input
               style={s.input}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Node label…"
+              placeholder={l10n.t('Node label…')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSubmit();
@@ -63,12 +64,12 @@ export function AddNodeDrawer({ sourceNodeId, onClose }: AddNodeDrawerProps) {
           </div>
 
           <div style={s.field}>
-            <label style={s.label}>Description (optional)</label>
+            <label style={s.label}>{l10n.t('Description (optional)')}</label>
             <textarea
               style={s.textarea}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description…"
+              placeholder={l10n.t('Brief description…')}
               rows={2}
               onKeyDown={(e) => {
                 if (e.key === "Escape") onClose();
@@ -83,14 +84,14 @@ export function AddNodeDrawer({ sourceNodeId, onClose }: AddNodeDrawerProps) {
         </div>
 
         <div style={s.footer}>
-          <button type="button" style={s.cancelBtn} onClick={onClose}>Cancel</button>
+          <button type="button" style={s.cancelBtn} onClick={onClose}>{l10n.t('Cancel')}</button>
           <button
             type="button"
             style={{ ...s.addBtn, opacity: label.trim() ? 1 : 0.4 }}
             disabled={!label.trim()}
             onClick={handleSubmit}
           >
-            Add Step
+            {l10n.t('Add Step')}
           </button>
         </div>
       </div>

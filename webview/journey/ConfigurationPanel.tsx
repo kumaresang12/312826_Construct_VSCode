@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import * as l10n from '@vscode/l10n';
 import { vscode } from '../shared/vscode';
 import type {
   AgentMapping,
@@ -61,40 +62,40 @@ function OverviewTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: 
   return (
     <div className="config-tab-content">
       <div className="config-field">
-        <label className="config-field__label">Step Name</label>
+        <label className="config-field__label">{l10n.t('Step Name')}</label>
         <input
           className="config-field__input"
           value={stepName}
           onChange={(e) => setStepName(e.target.value)}
-          placeholder="Step name…"
+          placeholder={l10n.t('Step name…')}
         />
       </div>
       <div className="config-field">
-        <label className="config-field__label">Description</label>
+        <label className="config-field__label">{l10n.t('Description')}</label>
         <textarea
           className="config-field__textarea"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Brief description…"
+          placeholder={l10n.t('Brief description…')}
           rows={3}
         />
       </div>
       <div className="config-field">
-        <label className="config-field__label">Step Type</label>
+        <label className="config-field__label">{l10n.t('Step Type')}</label>
         <input
           className="config-field__input"
           value={stepType}
           onChange={(e) => setStepType(e.target.value)}
-          placeholder="e.g. Research, Analysis…"
+          placeholder={l10n.t('e.g. Research, Analysis…')}
         />
       </div>
       <div className="config-field">
-        <label className="config-field__label">Map Step</label>
+        <label className="config-field__label">{l10n.t('Map Step')}</label>
         <input
           className="config-field__input"
           value={mapStep}
           onChange={(e) => setMapStep(e.target.value)}
-          placeholder="Link to another step…"
+          placeholder={l10n.t('Link to another step…')}
         />
       </div>
       <div className="config-field__actions">
@@ -168,7 +169,7 @@ function AgentListView({
             <button
               className="config-btn config-btn--ghost"
               onClick={() => onViewDetail(mapping)}
-              title="View details"
+              title={l10n.t('View details')}
             >
               <span className="codicon codicon-eye" />
             </button>
@@ -177,7 +178,7 @@ function AgentListView({
       ) : (
         <div className="agent-empty">
           <span className="codicon codicon-hubot agent-empty__icon" />
-          <p className="agent-empty__text">No agent mapped to this step.</p>
+          <p className="agent-empty__text">{l10n.t('No agent mapped to this step.')}</p>
           <button
             className="config-btn config-btn--secondary"
             onClick={() => vscode.postMessage({ type: 'exploreExtensionsRequest', nodeId })}
@@ -232,7 +233,7 @@ function AgentListView({
                 <button
                   className="config-btn config-btn--secondary agent-card__use-btn"
                   onClick={() => handleUseAlternate(alt.agentId)}
-                  title="Use this agent for this step"
+                  title={l10n.t('Use this agent for this step')}
                 >
                   <span className="codicon codicon-arrow-swap" />
                   Use This Agent
@@ -313,7 +314,7 @@ function AgentDetailView({
       {subTab === 'profile' && (
         <div className="agent-profile">
           <div className="config-field">
-            <label className="config-field__label">About</label>
+            <label className="config-field__label">{l10n.t('About')}</label>
             <p className="agent-profile__about">{agent.about ?? 'No description available.'}</p>
           </div>
         </div>
@@ -322,21 +323,21 @@ function AgentDetailView({
       {subTab === 'model' && (
         <div className="agent-model">
           <div className="config-field">
-            <label className="config-field__label">Provider</label>
+            <label className="config-field__label">{l10n.t('Provider')}</label>
             <input
               className="config-field__input"
               value={provider}
               onChange={(e) => setProvider(e.target.value)}
-              placeholder="e.g. Google, OpenAI…"
+              placeholder={l10n.t('e.g. Google, OpenAI…')}
             />
           </div>
           <div className="config-field">
-            <label className="config-field__label">Actual Model</label>
+            <label className="config-field__label">{l10n.t('Actual Model')}</label>
             <input
               className="config-field__input"
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              placeholder="e.g. Gemini, GPT-4…"
+              placeholder={l10n.t('e.g. Gemini, GPT-4…')}
             />
           </div>
           <div className="config-field__actions">
@@ -418,7 +419,7 @@ function ToolsTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
       ) : (
         <div className="agent-empty">
           <span className="codicon codicon-tools agent-empty__icon" />
-          <p className="agent-empty__text">No tool mapped to this step.</p>
+          <p className="agent-empty__text">{l10n.t('No tool mapped to this step.')}</p>
           <button
             className="config-btn config-btn--secondary"
             onClick={() => vscode.postMessage({ type: 'exploreExtensionsRequest', nodeId })}
@@ -462,12 +463,12 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
     <div className="config-tab-content">
       <div className="users-add">
         <div className="config-field">
-          <label className="config-field__label">Add Users</label>
+          <label className="config-field__label">{l10n.t('Add Users')}</label>
           <input
             className="config-field__input"
             value={userName}
             onChange={(e) => setUserName(e.target.value)}
-            placeholder="Add email, names…"
+            placeholder={l10n.t('Add email, names…')}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 handleAdd();
@@ -476,12 +477,12 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
           />
         </div>
         <div className="config-field">
-          <label className="config-field__label">Role</label>
+          <label className="config-field__label">{l10n.t('Role')}</label>
           <input
             className="config-field__input"
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            placeholder="e.g. Owner, Contributor…"
+            placeholder={l10n.t('e.g. Owner, Contributor…')}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 handleAdd();
@@ -511,7 +512,7 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
               <button
                 className="config-btn config-btn--ghost user-remove"
                 onClick={() => handleRemove(u.name)}
-                title="Remove user"
+                title={l10n.t('Remove user')}
               >
                 <span className="codicon codicon-close" />
               </button>
@@ -521,7 +522,7 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
       ) : (
         <div className="users-empty">
           <span className="codicon codicon-person users-empty__icon" />
-          <p className="users-empty__text">No users assigned.</p>
+          <p className="users-empty__text">{l10n.t('No users assigned.')}</p>
         </div>
       )}
     </div>
@@ -536,7 +537,7 @@ function HistoryTab({ data }: { data: Record<string, unknown> }) {
       <div className="config-tab-content">
         <div className="history-empty">
           <span className="codicon codicon-history history-empty__icon" />
-          <p className="history-empty__text">No activity yet.</p>
+          <p className="history-empty__text">{l10n.t('No activity yet.')}</p>
         </div>
       </div>
     );
@@ -604,7 +605,7 @@ export function ConfigurationPanel({
         <div className="configuration-panel__header-left">
           <span className="codicon codicon-settings-gear configuration-panel__icon" />
           <div className="configuration-panel__titles">
-            <span className="configuration-panel__title">Configuration</span>
+            <span className="configuration-panel__title">{l10n.t('Configuration')}</span>
             <span className="configuration-panel__subtitle">{label}</span>
           </div>
         </div>
@@ -615,7 +616,7 @@ export function ConfigurationPanel({
           >
             Explore Extensions
           </button>
-          <button className="config-btn config-btn--ghost" onClick={onClose} title="Close">
+          <button className="config-btn config-btn--ghost" onClick={onClose} title={l10n.t('Close')}>
             <span className="codicon codicon-close" />
           </button>
         </div>

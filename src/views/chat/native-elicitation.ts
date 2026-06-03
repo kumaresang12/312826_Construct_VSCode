@@ -73,7 +73,7 @@ export async function showNativeElicitation(
   if (selectionsField) {
     const optionItems = extractOptionItems(selectionsField);
     if (optionItems.length > 0) {
-      const title = (selectionsField['title'] as string | undefined) ?? 'Select all that apply';
+      const title = (selectionsField['title'] as string | undefined) ?? vscode.l10n.t('Select all that apply');
       const picked = await vscode.window.showQuickPick(optionItems, {
         title: message,
         placeHolder: title,
@@ -95,12 +95,12 @@ export async function showNativeElicitation(
   if (additionalField) {
     const prompt =
       (additionalField['title'] as string | undefined) ??
-      'Additional input (optional)';
+      vscode.l10n.t('Additional input (optional)');
 
     const freeText = await vscode.window.showInputBox({
       title: message,
       prompt,
-      placeHolder: 'Type additional context, or press Enter to skip…',
+      placeHolder: vscode.l10n.t('Type additional context, or press Enter to skip…'),
       ignoreFocusOut: true,
     });
 

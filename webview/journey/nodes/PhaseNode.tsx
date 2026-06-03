@@ -1,5 +1,6 @@
 import type { NodeProps } from '@xyflow/react';
 import { Handle, Position } from '@xyflow/react';
+import * as l10n from '@vscode/l10n';
 import { useNodeClickAction, usePhaseAddAction, usePhaseRemoveAction } from '../hooks';
 import { StatusBadge } from '../StatusBadge';
 
@@ -34,8 +35,8 @@ export function PhaseNode({ data }: NodeProps) {
           <button
             type="button"
             className="journey-phase-node__remove-btn"
-            aria-label={`Remove phase "${d.stepName ?? 'Phase'}"`}
-            title={`Remove phase "${d.stepName ?? 'Phase'}"`}
+            aria-label={l10n.t('Remove phase "{0}"', d.stepName ?? 'Phase')}
+            title={l10n.t('Remove phase "{0}"', d.stepName ?? 'Phase')}
             onClick={(e) => {
               e.stopPropagation();
               handleRemovePhase();
@@ -46,8 +47,8 @@ export function PhaseNode({ data }: NodeProps) {
           <button
             type="button"
             className="journey-phase-node__add-btn"
-            aria-label={`Add phase after "${d.stepName ?? 'Phase'}"`}
-            title={`Add phase after "${d.stepName ?? 'Phase'}"`}
+            aria-label={l10n.t('Add phase after "{0}"', d.stepName ?? 'Phase')}
+            title={l10n.t('Add phase after "{0}"', d.stepName ?? 'Phase')}
             onClick={(e) => {
               e.stopPropagation();
               handleAddPhase();

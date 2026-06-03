@@ -11,6 +11,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as l10n from '@vscode/l10n';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
 
@@ -161,7 +162,7 @@ function ActivityCard({
         <div className="board-activity__header-right">
           <button
             className="board-activity__icon-btn"
-            title="Modify step"
+            title={l10n.t('Modify step')}
             onClick={(e) => {
               e.stopPropagation();
               onModify(activity);
@@ -172,7 +173,7 @@ function ActivityCard({
           </button>
           <button
             className="board-activity__icon-btn"
-            title="Configure step"
+            title={l10n.t('Configure step')}
             onClick={(e) => {
               e.stopPropagation();
               onConfigure(activity);
@@ -183,7 +184,7 @@ function ActivityCard({
           </button>
           <button
             className="board-activity__icon-btn"
-            title="Remove step"
+            title={l10n.t('Remove step')}
             onClick={(e) => {
               e.stopPropagation();
               onRemove(activity);
@@ -210,7 +211,7 @@ function ActivityCard({
           {activity.agent?.agentName && (
             <div className="board-activity__meta-row">
               <span className="codicon codicon-robot board-activity__meta-icon" />
-              <span className="board-activity__meta-label">Agent</span>
+              <span className="board-activity__meta-label">{l10n.t('Agent')}</span>
               <span className="board-activity__meta-value">
                 {activity.agent.agentName}
                 {activity.agent.agentType && (
@@ -223,7 +224,7 @@ function ActivityCard({
           {activity.toolName && (
             <div className="board-activity__meta-row">
               <span className="codicon codicon-tools board-activity__meta-icon" />
-              <span className="board-activity__meta-label">Tool</span>
+              <span className="board-activity__meta-label">{l10n.t('Tool')}</span>
               <span className="board-activity__meta-value">{activity.toolName}</span>
             </div>
           )}
@@ -273,7 +274,7 @@ function SubPhaseColumn({
         <span className="board-subphase__count">{subPhase.activities.length}</span>
         <button
           className="board-subphase__add-btn"
-          title="Add step"
+          title={l10n.t('Add step')}
           aria-label={`Add step in ${subPhase.name}`}
           onClick={() => onAddStep(phaseName, subPhase.name)}
         >
@@ -282,7 +283,7 @@ function SubPhaseColumn({
       </div>
       <div className="board-subphase__cards">
         {subPhase.activities.length === 0 ? (
-          <div className="board-subphase__empty">No activities</div>
+          <div className="board-subphase__empty">{l10n.t('No activities')}</div>
         ) : (
           subPhase.activities.map((act) => (
             <ActivityCard
@@ -407,7 +408,7 @@ function PhaseRow({
       {open && (
         <div className="board-phase__body">
           {phase.subPhases.length === 0 ? (
-            <div className="board-phase__empty">No sub-phases</div>
+            <div className="board-phase__empty">{l10n.t('No sub-phases')}</div>
           ) : (
             <div className="board-phase__columns">
               {phase.subPhases.map((sub, i) => (
@@ -689,7 +690,7 @@ export function App() {
     return (
       <div className="board-empty">
         <span className="codicon codicon-loading board-empty__icon" />
-        <span>Loading board…</span>
+        <span>{l10n.t('Loading board…')}</span>
       </div>
     );
   }
@@ -764,7 +765,7 @@ export function App() {
           <button
             className="board-blocked-banner__dismiss"
             onClick={() => setExecutionBlockedInfo(null)}
-            aria-label="Dismiss"
+            aria-label={l10n.t('Dismiss')}
           >
             <span className="codicon codicon-close" />
           </button>
@@ -772,7 +773,7 @@ export function App() {
       )}
       <div className="board-phases">
         {board.phases.length === 0 ? (
-          <div className="board-empty">No phases in this board.</div>
+          <div className="board-empty">{l10n.t('No phases in this board.')}</div>
         ) : (
           <>
             {board.phases.map((phase, i) => (
@@ -815,11 +816,11 @@ export function App() {
       {deleteDraft && (
         <div className="board-modal__backdrop" onClick={closeDeleteStep}>
           <div className="board-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="board-modal__title">Remove Step</div>
+            <div className="board-modal__title">{l10n.t('Remove Step')}</div>
             <div className="board-modal__context">
               {deleteDraft.phaseName} · {deleteDraft.subPhaseName}
             </div>
-            <div className="board-modal__label">Step Name</div>
+            <div className="board-modal__label">{l10n.t('Step Name')}</div>
             <div className="board-modal__delete-stepname">{deleteDraft.activity.name}</div>
             <div className="board-modal__actions">
               <button
@@ -842,8 +843,8 @@ export function App() {
       {deletePhaseDraft && (
         <div className="board-modal__backdrop" onClick={closeDeletePhase}>
           <div className="board-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="board-modal__title">Remove Phase</div>
-            <div className="board-modal__label">Phase Name</div>
+            <div className="board-modal__title">{l10n.t('Remove Phase')}</div>
+            <div className="board-modal__label">{l10n.t('Phase Name')}</div>
             <div className="board-modal__delete-stepname">{deletePhaseDraft.phaseName}</div>
             <p className="board-modal__warning">
               All sub-phases and steps inside this phase will also be removed.
@@ -869,7 +870,7 @@ export function App() {
       {addPhaseDraft && (
         <div className="board-modal__backdrop" onClick={closeAddPhase}>
           <div className="board-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="board-modal__title">Add Phase</div>
+            <div className="board-modal__title">{l10n.t('Add Phase')}</div>
             <div className="board-modal__context">
               {addPhaseDraft.insertAfterPhaseName === null
                 ? 'Inserting at the beginning'
@@ -888,7 +889,7 @@ export function App() {
               onChange={(e) =>
                 setAddPhaseDraft((prev) => (prev ? { ...prev, phaseName: e.target.value } : prev))
               }
-              placeholder="e.g. Phase 4: Scale & Optimise"
+              placeholder={l10n.t('e.g. Phase 4: Scale & Optimise')}
               autoFocus
             />
 
@@ -905,7 +906,7 @@ export function App() {
                 )
               }
               rows={4}
-              placeholder="Describe the goal of this phase"
+              placeholder={l10n.t('Describe the goal of this phase')}
             />
 
             <div className="board-modal__actions">
@@ -930,7 +931,7 @@ export function App() {
       {modifyDraft && (
         <div className="board-modal__backdrop" onClick={closeModifyStep}>
           <div className="board-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="board-modal__title">Modify Step</div>
+            <div className="board-modal__title">{l10n.t('Modify Step')}</div>
             <div className="board-modal__context">
               {modifyDraft.phaseName} · {modifyDraft.subPhaseName} · <strong>{modifyDraft.activity.name}</strong>
             </div>
@@ -948,7 +949,7 @@ export function App() {
                 )
               }
               rows={5}
-              placeholder="e.g. Also validate null values and log errors to the audit trail"
+              placeholder={l10n.t('e.g. Also validate null values and log errors to the audit trail')}
               autoFocus
             />
 
@@ -1035,7 +1036,7 @@ export function App() {
       {draft && (
         <div className="board-modal__backdrop" onClick={closeAddStep}>
           <div className="board-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="board-modal__title">Add Step</div>
+            <div className="board-modal__title">{l10n.t('Add Step')}</div>
             <div className="board-modal__context">
               {draft.phaseName} · {draft.subPhaseName}
             </div>
@@ -1050,7 +1051,7 @@ export function App() {
               onChange={(e) =>
                 setDraft((prev) => (prev ? { ...prev, stepName: e.target.value } : prev))
               }
-              placeholder="e.g. Excel Data Integration"
+              placeholder={l10n.t('e.g. Excel Data Integration')}
             />
 
             <label className="board-modal__label" htmlFor="board-step-desc">
@@ -1064,7 +1065,7 @@ export function App() {
                 setDraft((prev) => (prev ? { ...prev, stepDescription: e.target.value } : prev))
               }
               rows={5}
-              placeholder="Describe what this step should do"
+              placeholder={l10n.t('Describe what this step should do')}
             />
 
             <div className="board-modal__actions">
