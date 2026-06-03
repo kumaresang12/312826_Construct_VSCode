@@ -3506,11 +3506,7 @@ export function App() {
 
       {authRequired ? (
         <div className="lock-screen">
-          {/* Inter font — Canvas brand font stack */}
-          <link
-            rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap"
-          />
+          {/* Inter font stack is specified in CSS; remote font loads are blocked by the VS Code webview CSP. */}
 
           {/* ── Top header bar: Accenture logo + REINVENTION.AI ── */}
           <div className="lock-header">

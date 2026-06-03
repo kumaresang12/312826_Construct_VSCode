@@ -383,11 +383,13 @@ function PhaseRow({
   return (
     <div
       className={`board-phase${open ? ' board-phase--open' : ''}`}
-      style={{
-        ['--phase-accent' as string]: accentColor,
-        ['--phase-accent-hover' as string]: accentHover,
-        ['--phase-accent-shadow' as string]: accentShadow,
-      }}
+      style={
+        {
+          '--phase-accent': accentColor,
+          '--phase-accent-hover': accentHover,
+          '--phase-accent-shadow': accentShadow,
+        } as React.CSSProperties
+      }
     >
       <div className="board-phase__header-row">
         <button className="board-phase__header" onClick={toggle} aria-expanded={open}>
@@ -675,6 +677,8 @@ export function App() {
       const isBoardTarget = msg.target === 'board' || msg.target === undefined;
       if (msg.type === 'boardLoading' && isBoardTarget) {
         setIsLoading(true);
+        setError(null);
+        setExecutionBlockedInfo(null);
         return;
       }
       if (msg.type === 'update' && isBoardTarget && msg.content) {

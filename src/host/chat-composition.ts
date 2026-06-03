@@ -843,12 +843,19 @@ export function createChatComposition(
       createdAt: new Date().toISOString(),
       phases: [],
     };
-    const uri = vscode.Uri.joinPath(workspaceFolder, 'board-loading.board');
+    const loadingFileName = `.__loading-${Date.now()}.board`;
+    const uri = vscode.Uri.joinPath(workspaceFolder, loadingFileName);
     loadingBoardUri = uri;
 
     void (async () => {
       try {
         await writeTextDocumentAndSave(uri, JSON.stringify(placeholder, null, 2));
+        // Guard against race: if onExecutionPayloadReady already cleared loadingBoardUri,
+        // the real board is ready — clean up this file and skip opening the placeholder.
+        if (loadingBoardUri !== uri) {
+          await vscode.workspace.fs.delete(uri, { useTrash: false }).then(undefined, () => undefined);
+          return;
+        }
         await vscode.commands.executeCommand('vscode.openWith', uri, 'construct.board');
         logChannel.appendLine('[Construct] Opened loading board placeholder for OrbitLoader');
       } catch (err) {
