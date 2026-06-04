@@ -182,7 +182,7 @@ export class ExtensionsViewProvider implements vscode.WebviewViewProvider {
     } catch {
       this.webviewView?.webview.postMessage({
         type: "assetsError",
-        message: "Could not load marketplace assets.",
+        message: vscode.l10n.t('Could not load marketplace assets.'),
       });
     }
   }
@@ -218,5 +218,5 @@ async function setupExtensionsWebview(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
 ): Promise<void> {
-  webview.html = await getWebviewHtml(webview, extensionUri, "extensions");
+  webview.html = await getWebviewHtml(webview, extensionUri, "extensions", vscode.l10n.bundle);
 }

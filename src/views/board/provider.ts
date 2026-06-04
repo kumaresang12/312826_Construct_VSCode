@@ -22,7 +22,8 @@ import { getNonce } from '../webview-html';
  */
 async function getBoardCombinedHtml(
   webview: vscode.Webview,
-  extensionUri: vscode.Uri
+  extensionUri: vscode.Uri,
+  l10nBundle?: Readonly<Record<string, string>>,
 ): Promise<string> {
   const nonce = getNonce();
 
@@ -164,6 +165,7 @@ async function getBoardCombinedHtml(
       switchTo('board');
     })();
   </script>
+  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null).replace(/</g, '\\u003c')};</script>
   <script nonce="${nonce}" src="${boardScript}"></script>
   <script nonce="${nonce}" src="${journeyScript}"></script>
 </body>
@@ -362,7 +364,7 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       BoardEditorProvider.activeWebviews.delete(webviewPanel.webview);
     });
 
-    webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri);
+    webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri, vscode.l10n.bundle);
 
     /** Derive the companion .journey file URI from the .board URI.
      * Board files are named `board-{prefix}.board` (optionally versioned as
