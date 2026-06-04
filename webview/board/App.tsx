@@ -745,7 +745,7 @@ export function App() {
             title={
               unmappedActivities.length > 0
                 ? l10n.t('Assign an agent or tool to all steps before execution')
-                : l10n.t('Execute workflow')
+                : l10n.t('Execute')
             }
             onClick={() =>
               vscode.postMessage({
@@ -756,7 +756,7 @@ export function App() {
             }
           >
             <span className="codicon codicon-run" />
-            {l10n.t('Execute workflow')}
+            {l10n.t('Execute')}
           </button>
         </div>
         {board.description && <p className="board-header__description">{board.description}</p>}
