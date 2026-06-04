@@ -279,7 +279,7 @@ function SubPhaseColumn({
         <button
           className="board-subphase__add-btn"
           title={l10n.t('Add step')}
-          aria-label={`Add step in ${subPhase.name}`}
+          aria-label={l10n.t('Add step in "{0}"', subPhase.name)}
           onClick={() => onAddStep(phaseName, subPhase.name)}
         >
           <span className="codicon codicon-add" />
@@ -756,7 +756,7 @@ export function App() {
             }
           >
             <span className="codicon codicon-run" />
-            Execute
+            {l10n.t('Execute workflow')}
           </button>
         </div>
         {board.description && <p className="board-header__description">{board.description}</p>}
@@ -783,7 +783,7 @@ export function App() {
             {l10n.t('Assign an agent or tool to all steps before execution.')}
           </span>
           <span className="board-unmapped-banner__steps">
-            Unmapped: {unmappedActivities.map((a) => a.name).join(', ')}
+            {l10n.t('Unmapped:')} {unmappedActivities.map((a) => a.name).join(', ')}
           </span>
         </div>
       )}

@@ -82,7 +82,7 @@ export async function getWebviewHtml(
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   ${cssUri ? `<link href="${cssUri}" rel="stylesheet">` : ""}
-  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null)};</script>
+  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null).replace(/</g, '\\u003c')};</script>
 </head>
 <body>
   <div id="root"></div>

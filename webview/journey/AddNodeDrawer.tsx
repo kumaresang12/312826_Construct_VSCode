@@ -42,7 +42,7 @@ export function AddNodeDrawer({ sourceNodeId, onClose }: AddNodeDrawerProps) {
         <div style={s.header}>
           <span className="codicon codicon-add" style={{ fontSize: 14 }} />
           <span style={s.headerTitle}>{l10n.t('Add Step')}</span>
-          <button type="button" style={s.closeBtn} onClick={onClose} title="Close">
+          <button type="button" style={s.closeBtn} onClick={onClose} title={l10n.t('Close')}>
             <span className="codicon codicon-close" />
           </button>
         </div>

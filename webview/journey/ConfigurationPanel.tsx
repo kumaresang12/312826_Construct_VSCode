@@ -614,7 +614,7 @@ export function ConfigurationPanel({
             className="config-btn config-btn--secondary"
             onClick={() => vscode.postMessage({ type: 'exploreExtensionsRequest', nodeId })}
           >
-            Explore Extensions
+            {l10n.t('Explore Extensions')}
           </button>
           <button className="config-btn config-btn--ghost" onClick={onClose} title={l10n.t('Close')}>
             <span className="codicon codicon-close" />

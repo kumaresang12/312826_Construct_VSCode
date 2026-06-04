@@ -165,7 +165,7 @@ async function getBoardCombinedHtml(
       switchTo('board');
     })();
   </script>
-  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null)};</script>
+  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null).replace(/</g, '\\u003c')};</script>
   <script nonce="${nonce}" src="${boardScript}"></script>
   <script nonce="${nonce}" src="${journeyScript}"></script>
 </body>

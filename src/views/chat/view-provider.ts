@@ -170,7 +170,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   // Await S3 upload — if it fails, abort the turn and show an error.
                   if (attachment) {
                     if (!project?.auxiliaryServiceUrl) {
-                      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured in your .construct file.'));
+                      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured. Please set the Auxiliary Service URL in Construct settings.'));
                       return;
                     }
                     const aslUrl = project.auxiliaryServiceUrl;
@@ -652,7 +652,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
     // Fetch client list from ASL.
     if (!project?.auxiliaryServiceUrl) {
-      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured in your .construct file.'));
+      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured. Please set the Auxiliary Service URL in Construct settings.'));
       return;
     }
     const aslUrl = project.auxiliaryServiceUrl;

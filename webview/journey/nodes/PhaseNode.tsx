@@ -35,8 +35,8 @@ export function PhaseNode({ data }: NodeProps) {
           <button
             type="button"
             className="journey-phase-node__remove-btn"
-            aria-label={l10n.t('Remove phase "{0}"', d.stepName ?? 'Phase')}
-            title={l10n.t('Remove phase "{0}"', d.stepName ?? 'Phase')}
+            aria-label={l10n.t('Remove phase "{0}"', d.stepName ?? l10n.t('Phase'))}
+            title={l10n.t('Remove phase "{0}"', d.stepName ?? l10n.t('Phase'))}
             onClick={(e) => {
               e.stopPropagation();
               handleRemovePhase();
@@ -47,8 +47,8 @@ export function PhaseNode({ data }: NodeProps) {
           <button
             type="button"
             className="journey-phase-node__add-btn"
-            aria-label={l10n.t('Add phase after "{0}"', d.stepName ?? 'Phase')}
-            title={l10n.t('Add phase after "{0}"', d.stepName ?? 'Phase')}
+            aria-label={l10n.t('Add phase after "{0}"', d.stepName ?? l10n.t('Phase'))}
+            title={l10n.t('Add phase after "{0}"', d.stepName ?? l10n.t('Phase'))}
             onClick={(e) => {
               e.stopPropagation();
               handleAddPhase();
