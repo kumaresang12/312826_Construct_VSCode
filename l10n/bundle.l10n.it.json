@@ -171,5 +171,8 @@
   "e.g. Owner, Contributor…": "es. Proprietario, Collaboratore…",
   "e.g. Phase 4: Scale & Optimise": "es. Fase 4: Scalare e ottimizzare",
   "e.g. Research, Analysis…": "es. Ricerca, Analisi…",
-  "hub-...": "hub-..."
+  "just now": "proprio ora",
+  "{0}d ago": "{0} gg fa",
+  "{0}h ago": "{0} ore fa",
+  "{0}m ago": "{0} min fa"
 }

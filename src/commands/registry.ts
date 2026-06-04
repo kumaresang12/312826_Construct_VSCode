@@ -76,7 +76,7 @@ export function registerCommands(
       const value = await vscode.window.showInputBox({
         password: true,
         prompt: vscode.l10n.t('Enter your Hub key'),
-        placeHolder: vscode.l10n.t('hub-...'),
+        placeHolder: 'hub-...',
       });
       if (value !== undefined && value.trim()) {
         await context.secrets.store(HUB_KEY_SECRET, value.trim());

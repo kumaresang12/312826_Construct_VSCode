@@ -176,7 +176,7 @@
     }
   },
   "scripts": {
-    "compile": "npm run check-types && node esbuild.js",
+    "compile": "npm run check-types && npm run validate-bundles && node esbuild.js",
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
@@ -187,6 +187,7 @@
     "pretest": "npm run compile-tests",
     "test": "vscode-test",
     "lint": "eslint src",
+    "validate-bundles": "node scripts/validate-bundles.js",
     "create-extension": "vsce package --no-dependencies --allow-missing-repository",
     "package:vsix": "pnpm run create-extension"
   },

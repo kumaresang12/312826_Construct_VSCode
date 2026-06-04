@@ -32,6 +32,7 @@
   "Assistant": "Asystent",
   "Attach a text file": "Załącz plik tekstowy",
   "Attach file": "Dołącz plik",
+  "Auxiliary service URL not configured. Please set the Auxiliary Service URL in Construct settings.": "Adres URL usługi pomocniczej nie jest skonfigurowany. Ustaw adres URL usługi pomocniczej w ustawieniach Construct.",
   "Auxiliary service URL not configured. Please use the 'Construct: Set Hub Key' command.": "Adres URL usługi pomocniczej nie jest skonfigurowany. Użyj polecenia \"Construct: Ustaw klucz Hub\".",
   "Brief description…": "Krótki opis…",
   "Cancel": "Anuluj",
@@ -170,5 +171,8 @@
   "e.g. Owner, Contributor…": "np. Właściciel, Współpracownik…",
   "e.g. Phase 4: Scale & Optimise": "np. Faza 4: Skalowanie i optymalizacja",
   "e.g. Research, Analysis…": "np. Badania, Analiza…",
-  "hub-...": "hub-..."
+  "just now": "przed chwilą",
+  "{0}d ago": "{0} dni temu",
+  "{0}h ago": "{0} godz. temu",
+  "{0}m ago": "{0} min temu"
 }
