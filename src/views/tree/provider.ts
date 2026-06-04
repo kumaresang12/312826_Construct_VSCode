@@ -49,7 +49,7 @@ export class FileTreeProvider implements vscode.TreeDataProvider<vscode.Uri> {
     item.resourceUri = element;
     item.command = {
       command: "vscode.open",
-      title: "Open",
+      title: vscode.l10n.t('Open'),
       arguments: [element],
     };
     return item;
