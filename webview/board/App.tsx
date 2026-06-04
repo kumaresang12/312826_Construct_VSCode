@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as l10n from '@vscode/l10n';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
+import { LOADING_BOARD_WORKFLOW_ID } from '../../shared/chat-protocol';
 import { OrbitLoader } from './OrbitLoader';
 
 // ---------------------------------------------------------------------------
@@ -725,7 +726,7 @@ export function App() {
     return <div className="board-error">{error}</div>;
   }
 
-  if (!board || isLoading || board.workflowId === '__loading__') {
+  if (!board || isLoading || board.workflowId === LOADING_BOARD_WORKFLOW_ID) {
     return <OrbitLoader />;
   }
 

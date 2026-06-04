@@ -15,8 +15,65 @@ import React, { useEffect, useRef } from 'react';
 
 // ─── Stage cycling ───────────────────────────────────────────────────────────
 
-const STAGES = ['Thinking & Analyzing', 'Building your idea', 'Working out the details'];
+const STAGES = ['Thinking & Analyzing', 'Building Your Idea', 'Working Out The Details'];
 const STAGE_DUR = 240; // frames per stage (~4s at 60fps)
+
+// ─── Animation tuning constants ──────────────────────────────────────────────
+
+/** Duration of the label-fade-out CSS transition (ms) before the new text is swapped in. */
+const LABEL_FADE_MS = 350;
+/** Stagger interval between successive pulse-ring emissions at a stage transition (ms). */
+const PULSE_STAGGER_MS = 90;
+/** Number of pulse rings emitted per stage transition. */
+const PULSE_BURST_COUNT = 5;
+/** Starting radius of a pulse ring when it is first emitted (canvas px). */
+const PULSE_RING_INIT_R = 32;
+/** Alpha of the first (brightest) pulse ring in a burst. */
+const PULSE_RING_ALPHA_LEAD = 0.45;
+/** Alpha of the subsequent pulse rings in a burst. */
+const PULSE_RING_ALPHA_TRAIL = 0.32;
+/** Stroke width of the first (thicker) pulse ring in a burst. */
+const PULSE_RING_THICK_LEAD = 1.8;
+/** Per-frame outward expansion of a pulse ring (canvas px/frame). */
+const PULSE_RING_EXPAND = 2.6;
+/** Per-frame alpha decay multiplier for pulse rings (< 1 = fade out). */
+const PULSE_RING_DECAY = 0.92;
+/** Alpha below which a pulse ring is considered invisible and removed. */
+const PULSE_RING_ALPHA_MIN = 0.01;
+/** Per-frame alpha of the periodic background heartbeat rings. */
+const HEARTBEAT_ALPHA = 0.18;
+/** Frame interval at which background heartbeat rings are emitted. */
+const HEARTBEAT_INTERVAL = 10;
+/** Frame interval at which floating fade dots are spawned. */
+const FLOAT_DOT_INTERVAL = 14;
+/** Maximum alpha for floating fade dots at full opacity. */
+const FLOAT_DOT_ALPHA_MAX = 0.22;
+/** Minimum radius (canvas px) of the band in which floating dots spawn. */
+const FLOAT_DOT_R_MIN = 68;
+/** Width of the radial band (canvas px) in which floating dots spawn. */
+const FLOAT_DOT_R_BAND = 97; // dots spawn between FLOAT_DOT_R_MIN and FLOAT_DOT_R_MIN + FLOAT_DOT_R_BAND
+/** Minimum base size (canvas px) of a floating dot. */
+const FLOAT_DOT_SIZE_MIN = 1.5;
+/** Angular width (radians) of the trailing tail behind the sweeping arc tip. */
+const ARC_TAIL_WIDTH = 0.18;
+/** Segment fill ratio used when drawing dashed spoke segments (0–1). */
+const SPOKE_SEGMENT_FILL = 0.55;
+/** Number of segments per spoke for the dashed fade effect. */
+const SPOKE_SEGMENTS = 12;
+/** Number of traveling particles along each spoke. */
+const SPOKE_PARTICLE_COUNT = 4;
+/** Period (frames) over which spoke particles complete one full traversal. */
+const SPOKE_PARTICLE_PERIOD = 40;
+/** Rotation speed of the outer dot ring (radians/frame, clockwise). */
+const DOT_RING_OUTER_SPEED = +0.004;
+/** Rotation speed of the middle dot ring (radians/frame, counter-clockwise). */
+const DOT_RING_MID_SPEED = -0.006;
+/** Rotation speed of the inner dot ring (radians/frame, clockwise). */
+const DOT_RING_INNER_SPEED = +0.009;
+/** Inner tick-mark inset from the ring radius (canvas px). */
+const TICK_INSET = 5;
+/** Outer tick-mark protrusion beyond the ring radius (canvas px). */
+const TICK_PROTRUDE = 3;
 
 // ─── Icon SVGs (inline, 22×22) ───────────────────────────────────────────────
 
@@ -80,7 +137,7 @@ function drawRing(
   ctx.lineWidth = lineWidth;
   ctx.setLineDash([dashLen, gapLen]);
   ctx.beginPath();
-  ctx.arc(260, 260, r, 0, Math.PI * 2);
+  ctx.arc(CANVAS_CX, CANVAS_CY, r, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -102,8 +159,8 @@ function drawRotatingDotRing(
   ctx.fillStyle = `rgb(${C[0]},${C[1]},${C[2]})`;
   for (let i = 0; i < count; i++) {
     const a = angle0 + (i / count) * Math.PI * 2;
-    const x = 260 + r * Math.cos(a);
-    const y = 260 + r * Math.sin(a);
+    const x = CANVAS_CX + r * Math.cos(a);
+    const y = CANVAS_CY + r * Math.sin(a);
     ctx.beginPath();
     ctx.arc(x, y, dotR, 0, Math.PI * 2);
     ctx.fill();
@@ -125,10 +182,10 @@ function drawTickMarks(
   ctx.setLineDash([]);
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
-    const x1 = 260 + (r - 5) * Math.cos(a);
-    const y1 = 260 + (r - 5) * Math.sin(a);
-    const x2 = 260 + (r + 3) * Math.cos(a);
-    const y2 = 260 + (r + 3) * Math.sin(a);
+    const x1 = CANVAS_CX + (r - TICK_INSET) * Math.cos(a);
+    const y1 = CANVAS_CY + (r - TICK_INSET) * Math.sin(a);
+    const x2 = CANVAS_CX + (r + TICK_PROTRUDE) * Math.cos(a);
+    const y2 = CANVAS_CY + (r + TICK_PROTRUDE) * Math.sin(a);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -136,6 +193,11 @@ function drawTickMarks(
   }
   ctx.restore();
 }
+
+// ─── Canvas geometry ────────────────────────────────────────────────────────
+/** Canvas element is 520×520; center is always half of that. */
+const CANVAS_CX = 260;
+const CANVAS_CY = 260;
 
 // ─── Angles for the 3 icon nodes (equilateral triangle on orbit) ─────────────
 const ORBIT_R = 185;
@@ -145,9 +207,13 @@ const ICON_ANGLES = [
   -Math.PI / 2 + (4 * Math.PI) / 3, // lower-right (−90° + 240°)
 ];
 
-// ─── Component ───────────────────────────────────────────────────────────────
+// ─── Animation hook ───────────────────────────────────────────────────────────
 
-export function OrbitLoader() {
+/**
+ * Encapsulates all RAF/canvas drawing logic for the OrbitLoader animation.
+ * Returns refs that must be attached to the corresponding DOM elements in JSX.
+ */
+function useOrbitAnimation() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const icon0Ref = useRef<HTMLDivElement>(null);
   const icon1Ref = useRef<HTMLDivElement>(null);
@@ -179,9 +245,9 @@ export function OrbitLoader() {
     // Place icon nodes on the orbit
     function placeIcons() {
       ICON_ANGLES.forEach((a, i) => {
-        // Canvas is 520px but CSS box is 260px → divide by 2
-        const x = (260 + ORBIT_R * Math.cos(a)) / 2;
-        const y = (260 + ORBIT_R * Math.sin(a)) / 2;
+        // Canvas is 520px but CSS box is 260px (= CANVAS_CX) → divide by 2
+        const x = (CANVAS_CX + ORBIT_R * Math.cos(a)) / 2;
+        const y = (CANVAS_CY + ORBIT_R * Math.sin(a)) / 2;
         iconEls[i].style.left = x + 'px';
         iconEls[i].style.top = y + 'px';
       });
@@ -199,13 +265,17 @@ export function OrbitLoader() {
       setTimeout(() => {
         labelEl.textContent = STAGES[idx];
         labelEl.classList.remove('jfl-label--out');
-      }, 350);
+      }, LABEL_FADE_MS);
 
-      // Emit 5 staggered pulse rings
-      for (let k = 0; k < 5; k++) {
+      // Emit staggered pulse rings
+      for (let k = 0; k < PULSE_BURST_COUNT; k++) {
         setTimeout(() => {
-          stateRef.current.pulseRings.push({ r: 32, alpha: k === 0 ? 0.45 : 0.32, thick: k === 0 ? 1.8 : 1 });
-        }, k * 90);
+          stateRef.current.pulseRings.push({
+            r: PULSE_RING_INIT_R,
+            alpha: k === 0 ? PULSE_RING_ALPHA_LEAD : PULSE_RING_ALPHA_TRAIL,
+            thick: k === 0 ? PULSE_RING_THICK_LEAD : 1,
+          });
+        }, k * PULSE_STAGGER_MS);
       }
     }
     triggerStage(0);
@@ -220,7 +290,7 @@ export function OrbitLoader() {
     function drawBg() {
       const s = stateRef.current;
       const C = getDrawColor(isDark());
-      gctx.clearRect(0, 0, 520, 520);
+      gctx.clearRect(0, 0, CANVAS_CX * 2, CANVAS_CY * 2);
 
       // 1. Static dashed rings
       drawRing(gctx, 185, 5, 9, 0.30, 1.2, C);
@@ -229,9 +299,9 @@ export function OrbitLoader() {
       drawRing(gctx, 203, 2, 14, 0.10, 0.7, C);
 
       // 2. Rotating dot rings
-      drawRotatingDotRing(gctx, 185, 24, +0.004, 0, 2.2, 0.42, s.frame, C);
-      drawRotatingDotRing(gctx, 120, 16, -0.006, Math.PI / 8, 1.6, 0.28, s.frame, C);
-      drawRotatingDotRing(gctx,  76, 10, +0.009, 0, 1.3, 0.20, s.frame, C);
+      drawRotatingDotRing(gctx, 185, 24, DOT_RING_OUTER_SPEED, 0, 2.2, 0.42, s.frame, C);
+      drawRotatingDotRing(gctx, 120, 16, DOT_RING_MID_SPEED, Math.PI / 8, 1.6, 0.28, s.frame, C);
+      drawRotatingDotRing(gctx,  76, 10, DOT_RING_INNER_SPEED, 0, 1.3, 0.20, s.frame, C);
 
       // 3. Tick marks on outer ring
       gctx.save();
@@ -244,18 +314,18 @@ export function OrbitLoader() {
 
       // 4. Sweeping arc (0→360° over STAGE_DUR frames)
       const arcAngle = ((s.frame % STAGE_DUR) / STAGE_DUR) * Math.PI * 2 - Math.PI / 2;
-      const arcStart = arcAngle - 0.18;
+      const arcStart = arcAngle - ARC_TAIL_WIDTH;
       gctx.save();
       gctx.globalAlpha = 0.55;
       gctx.strokeStyle = `rgb(${C[0]},${C[1]},${C[2]})`;
       gctx.lineWidth = 1.5;
       gctx.setLineDash([]);
       gctx.beginPath();
-      gctx.arc(260, 260, 185, arcStart, arcAngle);
+      gctx.arc(CANVAS_CX, CANVAS_CY, 185, arcStart, arcAngle);
       gctx.stroke();
       // Arc tip glow dot
-      const tipX = 260 + 185 * Math.cos(arcAngle);
-      const tipY = 260 + 185 * Math.sin(arcAngle);
+      const tipX = CANVAS_CX + 185 * Math.cos(arcAngle);
+      const tipY = CANVAS_CY + 185 * Math.sin(arcAngle);
       gctx.globalAlpha = 0.95;
       gctx.fillStyle = `rgb(${C[0]},${C[1]},${C[2]})`;
       gctx.beginPath();
@@ -270,27 +340,26 @@ export function OrbitLoader() {
       // 5. Spokes to each icon node
       ICON_ANGLES.forEach((a, i) => {
         const active = i === s.stageIdx;
-        const x2 = 260 + ORBIT_R * Math.cos(a);
-        const y2 = 260 + ORBIT_R * Math.sin(a);
-        const segs = 12;
+        const x2 = CANVAS_CX + ORBIT_R * Math.cos(a);
+        const y2 = CANVAS_CY + ORBIT_R * Math.sin(a);
         gctx.save();
         gctx.strokeStyle = `rgb(${C[0]},${C[1]},${C[2]})`;
         gctx.lineWidth = active ? 1.5 : 0.8;
         gctx.setLineDash([4, 4]);
-        for (let seg = 0; seg < segs; seg++) {
-          const t0 = seg / segs;
-          const t1 = (seg + 0.55) / segs;
+        for (let seg = 0; seg < SPOKE_SEGMENTS; seg++) {
+          const t0 = seg / SPOKE_SEGMENTS;
+          const t1 = (seg + SPOKE_SEGMENT_FILL) / SPOKE_SEGMENTS;
           gctx.globalAlpha = (active ? 0.28 : 0.10) * (1 - t0 * 0.5);
           gctx.beginPath();
-          gctx.moveTo(260 + (x2 - 260) * t0, 260 + (y2 - 260) * t0);
-          gctx.lineTo(260 + (x2 - 260) * t1, 260 + (y2 - 260) * t1);
+          gctx.moveTo(CANVAS_CX + (x2 - CANVAS_CX) * t0, CANVAS_CY + (y2 - CANVAS_CY) * t0);
+          gctx.lineTo(CANVAS_CX + (x2 - CANVAS_CX) * t1, CANVAS_CY + (y2 - CANVAS_CY) * t1);
           gctx.stroke();
         }
         // Traveling particles along active spoke
-        for (let p = 0; p < 4; p++) {
-          const t = ((s.frame / 40 + p * 0.25) % 1);
-          const px = 260 + (x2 - 260) * t;
-          const py = 260 + (y2 - 260) * t;
+        for (let p = 0; p < SPOKE_PARTICLE_COUNT; p++) {
+          const t = ((s.frame / SPOKE_PARTICLE_PERIOD + p / SPOKE_PARTICLE_COUNT) % 1);
+          const px = CANVAS_CX + (x2 - CANVAS_CX) * t;
+          const py = CANVAS_CY + (y2 - CANVAS_CY) * t;
           const pr = active ? 2.2 : 1.2;
           const pa = active ? 0.5 : 0.2;
           gctx.globalAlpha = pa;
@@ -304,7 +373,7 @@ export function OrbitLoader() {
       });
 
       // 6. Expanding pulse rings
-      s.pulseRings = s.pulseRings.filter(ring => ring.alpha > 0.01);
+      s.pulseRings = s.pulseRings.filter(ring => ring.alpha > PULSE_RING_ALPHA_MIN);
       s.pulseRings.forEach(ring => {
         gctx.save();
         gctx.globalAlpha = ring.alpha;
@@ -312,25 +381,25 @@ export function OrbitLoader() {
         gctx.lineWidth = ring.thick;
         gctx.setLineDash([]);
         gctx.beginPath();
-        gctx.arc(260, 260, ring.r, 0, Math.PI * 2);
+        gctx.arc(CANVAS_CX, CANVAS_CY, ring.r, 0, Math.PI * 2);
         gctx.stroke();
         gctx.restore();
-        ring.r += 2.6;
-        ring.alpha *= 0.92;
+        ring.r += PULSE_RING_EXPAND;
+        ring.alpha *= PULSE_RING_DECAY;
       });
 
       // 7. Floating fading dots
-      if (s.frame % 14 === 0) {
+      if (s.frame % FLOAT_DOT_INTERVAL === 0) {
         const a = Math.random() * Math.PI * 2;
-        const r = 68 + Math.random() * (165 - 68);
-        s.floatingDots.push({ angle: a, r, life: 0, maxLife: 60 + Math.random() * 60, size: 1.5 + Math.random() });
+        const r = FLOAT_DOT_R_MIN + Math.random() * FLOAT_DOT_R_BAND;
+        s.floatingDots.push({ angle: a, r, life: 0, maxLife: 60 + Math.random() * 60, size: FLOAT_DOT_SIZE_MIN + Math.random() });
       }
       s.floatingDots = s.floatingDots.filter(d => d.life < d.maxLife);
       s.floatingDots.forEach(d => {
         const progress = d.life / d.maxLife;
-        const alpha = (1 - progress) * 0.22;
-        const x = 260 + d.r * Math.cos(d.angle);
-        const y = 260 + d.r * Math.sin(d.angle);
+        const alpha = (1 - progress) * FLOAT_DOT_ALPHA_MAX;
+        const x = CANVAS_CX + d.r * Math.cos(d.angle);
+        const y = CANVAS_CY + d.r * Math.sin(d.angle);
         gctx.save();
         gctx.globalAlpha = alpha;
         gctx.fillStyle = `rgb(${C[0]},${C[1]},${C[2]})`;
@@ -349,10 +418,10 @@ export function OrbitLoader() {
       if (s.frame % STAGE_DUR === 0) {
         triggerStage((s.stageIdx + 1) % 3);
       }
-      if (s.frame % 10 === 0) {
-        s.pulseRings.push({ r: 30, alpha: 0.18, thick: 1 });
+      if (s.frame % HEARTBEAT_INTERVAL === 0) {
+        s.pulseRings.push({ r: PULSE_RING_INIT_R, alpha: HEARTBEAT_ALPHA, thick: 1 });
       }
-      if (s.frame % 14 === 0) {
+      if (s.frame % FLOAT_DOT_INTERVAL === 0) {
         // handled inside drawBg
       }
 
@@ -366,6 +435,15 @@ export function OrbitLoader() {
       cancelAnimationFrame(rafRef.current);
     };
   }, []);
+
+  return { canvasRef, icon0Ref, icon1Ref, icon2Ref, labelRef, pip0Ref, pip1Ref, pip2Ref };
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+export function OrbitLoader() {
+  const { canvasRef, icon0Ref, icon1Ref, icon2Ref, labelRef, pip0Ref, pip1Ref, pip2Ref } =
+    useOrbitAnimation();
 
   return (
     <div className="jfl-scene">
