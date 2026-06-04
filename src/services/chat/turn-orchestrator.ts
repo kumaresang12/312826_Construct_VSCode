@@ -90,6 +90,11 @@ export interface TurnOrchestratorDeps {
    * Used by the host to name generated artifact files descriptively.
    */
   onConversationTitle?: (title: string, workflowId?: string) => void;
+  /**
+   * Optional callback invoked when a journeyLifecycle Thinking or Planning event fires.
+   * Used by the host to broadcast a boardLoading signal to open board panels.
+   */
+  onJourneyThinking?: () => void;
 }
 
 /** Resolved tools and metadata ready for a brain turn. */
@@ -302,6 +307,7 @@ export async function executeChatTurn(
     deps.onConversationTitle,
     deps.onStepStarted,
     deps.onStepFailed,
+    deps.onJourneyThinking,
   );
 
   const refresher =

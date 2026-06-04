@@ -209,6 +209,25 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** View type registered in package.json contributes.customEditors. */
   public static readonly viewType = 'construct.board';
 
+  /** All currently active board webview instances, for broadcasting messages. */
+  private static readonly activeWebviews = new Set<vscode.Webview>();
+
+  /**
+   * Broadcasts a `boardLoading` message to all open board panels.
+   * Called by the host when a new journey generation starts so panels
+   * immediately switch to the OrbitLoader animation.
+   */
+  public static broadcastLoading(): void {
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'boardLoading' });
+    }
+  }
+
+  /** Returns true when at least one board panel is currently open. */
+  public static get hasActiveBoards(): boolean {
+    return BoardEditorProvider.activeWebviews.size > 0;
+  }
+
   /** All currently open board webview panels — used to broadcast execution state. */
   private readonly _activePanels = new Set<vscode.WebviewPanel>();
 
@@ -349,6 +368,12 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       enableScripts: true,
       localResourceRoots: [this.extensionUri],
     };
+
+    // Track this webview so the host can broadcast messages (e.g. boardLoading).
+    BoardEditorProvider.activeWebviews.add(webviewPanel.webview);
+    webviewPanel.onDidDispose(() => {
+      BoardEditorProvider.activeWebviews.delete(webviewPanel.webview);
+    });
 
     webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri);
 

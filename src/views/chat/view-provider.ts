@@ -100,6 +100,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onStepFailed?: OnStepFailedCallback,
+    private readonly onJourneyThinking?: () => void,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -283,6 +284,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
         onStepFailed: this.onStepFailed,
+        onJourneyThinking: this.onJourneyThinking,
         post: (msg) => this.post(msg),
         showView: () => this.view?.show?.(true),
         conversationStore,
