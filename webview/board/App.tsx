@@ -11,6 +11,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as l10n from '@vscode/l10n';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
 import { OrbitLoader } from './OrbitLoader';
@@ -750,6 +751,55 @@ export function App() {
     return () => window.removeEventListener('message', handler);
   }, [openAddPhase]);
 
+  // Localized helpers for the execute button (keep per-state labels + icons)
+  const getExecuteTitle = () => {
+    if (unmappedActivities.length > 0) {
+      return l10n.t('Assign an agent or tool to all steps before execution');
+    }
+    switch (executeButtonState) {
+      case 'running':
+        return l10n.t('Pause the workflow');
+      case 'paused':
+        return l10n.t('Resume the workflow');
+      case 'complete':
+        return l10n.t('Re-run the workflow from the beginning');
+      case 'failed':
+        return l10n.t('One or more steps failed — click to retry');
+      default:
+        return l10n.t('Execute workflow');
+    }
+  };
+
+  const getExecuteLabel = () => {
+    switch (executeButtonState) {
+      case 'running':
+        return l10n.t('Pause');
+      case 'paused':
+        return l10n.t('Resume');
+      case 'complete':
+        return l10n.t('Re-Run');
+      case 'failed':
+        return l10n.t('Retry');
+      default:
+        return l10n.t('Execute');
+    }
+  };
+
+  const getExecuteIcon = () => {
+    switch (executeButtonState) {
+      case 'running':
+        return <span className="codicon codicon-debug-pause" />;
+      case 'paused':
+        return <span className="codicon codicon-play" />;
+      case 'complete':
+        return <span className="codicon codicon-refresh" />;
+      case 'failed':
+        return <span className="codicon codicon-warning" />;
+      default:
+        return <span className="codicon codicon-run" />;
+    }
+  };
+
   if (error) {
     return <div className="board-error">{error}</div>;
   }
@@ -768,51 +818,24 @@ export function App() {
 
           {/* Toggle is rendered by the plain-JS bar in the HTML (#construct-toggle-bar) */}
 
-          <button
-            className={`board-execute-btn board-execute-btn--${executeButtonState}${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}
-            disabled={unmappedActivities.length > 0}
-            title={
-              unmappedActivities.length > 0
-                ? 'Assign an agent or tool to all steps before execution'
-                : executeButtonState === 'running'
-                  ? 'Pause the workflow'
-                  : executeButtonState === 'paused'
-                    ? 'Resume the workflow'
-                    : executeButtonState === 'complete'
-                      ? 'Re-run the workflow from the beginning'
-                      : executeButtonState === 'failed'
-                        ? 'One or more steps failed — click to retry'
-                        : 'Execute workflow'
-            }
-            onClick={() => {
-              if (executeButtonState === 'running') {
-                setIsPaused(true);
-                vscode.postMessage({
-                  type: 'stopRequest',
-                  workflowId: board.workflowId,
-                  planVersion: board.planVersion,
-                });
-              } else {
-                setIsPaused(false);
-                vscode.postMessage({
-                  type: 'executeRequest',
-                  workflowId: board.workflowId,
-                  planVersion: board.planVersion,
-                });
-              }
-            }}
-          >
-            {executeButtonState === 'running' && <span className="codicon codicon-debug-pause" />}
-            {executeButtonState === 'paused' && <span className="codicon codicon-play" />}
-            {executeButtonState === 'complete' && <span className="codicon codicon-refresh" />}
-            {executeButtonState === 'failed' && <span className="codicon codicon-warning" />}
-            {executeButtonState === 'idle' && <span className="codicon codicon-run" />}
-            {executeButtonState === 'idle' && 'Execute'}
-            {executeButtonState === 'running' && 'Pause'}
-            {executeButtonState === 'paused' && 'Resume'}
-            {executeButtonState === 'complete' && 'Re-Run'}
-            {executeButtonState === 'failed' && 'Retry'}
-          </button>
+            <button
+              className={`board-execute-btn board-execute-btn--${executeButtonState}${unmappedActivities.length > 0 ? ' board-execute-btn--disabled' : ''}`}
+              disabled={unmappedActivities.length > 0}
+              title={getExecuteTitle()}
+              onClick={() => {
+                if (unmappedActivities.length > 0) return;
+                if (executeButtonState === 'running') {
+                  setIsPaused(true);
+                  vscode.postMessage({ type: 'stopRequest', workflowId: board.workflowId, planVersion: board.planVersion });
+                } else {
+                  setIsPaused(false);
+                  vscode.postMessage({ type: 'executeRequest', workflowId: board.workflowId, planVersion: board.planVersion });
+                }
+              }}
+            >
+              {getExecuteIcon()}
+              {getExecuteLabel()}
+            </button>
         </div>
         {board.description && <p className="board-header__description">{board.description}</p>}
         <div className="board-header__meta">

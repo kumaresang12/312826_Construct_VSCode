@@ -13,6 +13,7 @@ import * as https from 'https';
 import * as http from 'http';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import * as l10n from '@vscode/l10n';
 import type { KeycloakAuthProvider } from '../../auth/keycloakAuth';
 import type { ModelPort } from '../../brain/ports';
 import type { ChatTool } from '../../chat/types';
@@ -467,14 +468,14 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     });
 
     const destUri = vscode.Uri.file(destPath);
-    void vscode.window
-      .showInformationMessage(`PPT saved to slide-deck/${path.basename(destPath)}`, 'Open Folder')
-      .then((choice) => {
-        if (choice === 'Open Folder') {
-          void vscode.commands.executeCommand('revealFileInOS', destUri);
-        }
-      });
-  }
+      const openFolderLabel = l10n.t('Open Folder');
+      void vscode.window
+        .showInformationMessage(l10n.t('PPT saved to slide-deck/{0}', path.basename(destPath)), openFolderLabel)
+        .then((choice) => {
+          if (choice === openFolderLabel) {
+            void vscode.commands.executeCommand('revealFileInOS', destUri);
+          }
+        });
 
   /**
    * Refreshes the Keycloak session in response to the webview idle-session manager.
