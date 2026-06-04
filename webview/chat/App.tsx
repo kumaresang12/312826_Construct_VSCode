@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 import { vscode } from '../shared/vscode';
+import * as l10n from '@vscode/l10n';
 
 // ── Error Boundary ─────────────────────────────────────────────────────────────
 // Catches render errors in the message list so a single bad entry can't blank
@@ -239,7 +240,7 @@ function UserMessage({
 }) {
   return (
     <div style={styles.userBubble}>
-      <div style={styles.roleLabel}>You</div>
+      <div style={styles.roleLabel}>{l10n.t('You')}</div>
       <div style={styles.userBubbleInner}>
         {attachmentFilename && (
           <div style={styles.userAttachmentBadge}>
@@ -263,7 +264,7 @@ function AssistantMessage({ content }: { content: string }) {
   const formattedContent = prettifyJourneyPlanText(content);
   return (
     <div style={styles.assistantBubble}>
-      <div style={styles.roleLabel}>Assistant</div>
+      <div style={styles.roleLabel}>{l10n.t('Assistant')}</div>
       <div
         className="markdown-body"
         style={styles.markdown}
@@ -614,7 +615,7 @@ function ToolBlock({
               vscode.postMessage({ type: 'cancelTurn' });
             }}
             style={styles.toolCancel}
-            title="Cancel"
+            title={l10n.t('Cancel')}
           >
             <span className="codicon codicon-close" />
           </button>
@@ -644,7 +645,7 @@ function ToolBlock({
         <div style={styles.toolDetails}>
           {status === 'running' && typeof progress === 'number' && (
             <div style={styles.toolSection}>
-              <div style={styles.toolSectionLabel}>Progress</div>
+              <div style={styles.toolSectionLabel}>{l10n.t('Progress')}</div>
               <div style={styles.toolProgress}>
                 {total && total > 0
                   ? `${Math.round((progress / total) * 100)}% (${progress}/${total})`
@@ -654,13 +655,13 @@ function ToolBlock({
           )}
           {input && Object.keys(input).length > 0 && (
             <div style={styles.toolSection}>
-              <div style={styles.toolSectionLabel}>Input</div>
+              <div style={styles.toolSectionLabel}>{l10n.t('Input')}</div>
               <pre style={styles.toolResult}>{JSON.stringify(input, null, 2)}</pre>
             </div>
           )}
           {result && (
             <div style={styles.toolSection}>
-              <div style={styles.toolSectionLabel}>Result</div>
+              <div style={styles.toolSectionLabel}>{l10n.t('Result')}</div>
               <pre style={styles.toolResult}>{result}</pre>
             </div>
           )}
@@ -996,7 +997,7 @@ function ContextGatheringCard({
                     />
                   )}
                   {opt.label}
-                  {showSpinner && <span style={{ fontSize: 11, opacity: 0.7 }}>Generating…</span>}
+                  {showSpinner && <span style={{ fontSize: 11, opacity: 0.7 }}>{l10n.t('Generating…')}</span>}
                 </button>
               );
             })}
@@ -1130,7 +1131,7 @@ const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => R
           style={{ fontSize: 20, flexShrink: 0, color: 'var(--vscode-charts-green)' }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Presentation Ready</div>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{l10n.t('Presentation Ready')}</div>
           <button
             onClick={() =>
               vscode.postMessage({
@@ -1149,7 +1150,7 @@ const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => R
               cursor: 'pointer',
             }}
           >
-            Download PPT
+            {l10n.t('Download PPT')}
           </button>
         </div>
       </div>
@@ -1328,7 +1329,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-hubot" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Map agent</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Map agent')}</div>
             <div style={styles.journeyCardLabel}>{agentDisplay}</div>
           </div>
         </div>
@@ -1366,7 +1367,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-person-add" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Add user</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Add user')}</div>
             <div style={styles.journeyCardLabel}>
               {props.userName}
               {roleStr}
@@ -1387,7 +1388,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-person" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Remove user</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Remove user')}</div>
             <div style={styles.journeyCardLabel}>{props.userName}</div>
           </div>
         </div>
@@ -1406,7 +1407,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-tools" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Map tool</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Map tool')}</div>
             <div style={styles.journeyCardLabel}>{toolDisplay}</div>
           </div>
         </div>
@@ -1425,7 +1426,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-close" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Remove tool mapping</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Remove tool mapping')}</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
@@ -1443,7 +1444,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-arrow-swap" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Override step agent</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Override step agent')}</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
@@ -1457,7 +1458,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-circle-slash" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Remove agent mapping</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Remove agent mapping')}</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
@@ -1471,7 +1472,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-run" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Execute workflow</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Execute workflow')}</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
@@ -1505,7 +1506,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-add" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Add phase</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Add phase')}</div>
             <div style={styles.journeyCardLabel}>{props.label}</div>
           </div>
         </div>
@@ -1524,7 +1525,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-trash" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Remove phase</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Remove phase')}</div>
             <div style={styles.journeyCardLabel}>{props.label}</div>
           </div>
         </div>
@@ -1538,7 +1539,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-edit" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Modify step</div>
+            <div style={styles.journeyCardTitle}>{l10n.t('Modify step')}</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
@@ -1737,7 +1738,7 @@ function ElicitationField({
             disabled={disabled}
             style={styles.elicitSelect}
           >
-            <option value="">Select...</option>
+            <option value="">{l10n.t('Select...')}</option>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -1788,7 +1789,7 @@ function ElicitationField({
                 onClick={() => onInferContext(name)}
                 disabled={inferring}
                 style={styles.inferButton}
-                title="Populate from journey and plan data"
+                title={l10n.t('Populate from journey and plan data')}
               >
                 {inferring ? (
                   <span
@@ -1798,7 +1799,7 @@ function ElicitationField({
                 ) : (
                   <span className="codicon codicon-sparkle" style={{ fontSize: 12 }} />
                 )}
-                <span>{inferring ? 'Loading...' : 'Infer from Context'}</span>
+                <span>{inferring ? l10n.t('Loading...') : l10n.t('Infer from Context')}</span>
               </button>
             )}
           </div>
@@ -1931,12 +1932,12 @@ function ElicitationForm({
   const actionLabel =
     submittedAction === 'accept'
       ? isApproval
-        ? 'Approved'
-        : 'Submitted'
+        ? l10n.t('Approved')
+        : l10n.t('Submitted')
       : submittedAction === 'decline'
-        ? 'Declined'
+        ? l10n.t('Declined')
         : submittedAction === 'cancel'
-          ? 'Dismissed'
+          ? l10n.t('Dismissed')
           : undefined;
 
   return (
@@ -1947,10 +1948,10 @@ function ElicitationForm({
           style={{ fontSize: 14, flexShrink: 0 }}
         />
         <span style={styles.elicitTitle}>
-          {isApproval ? 'Approval requested' : 'Input requested'}
+          {isApproval ? l10n.t('Approval requested') : l10n.t('Input requested')}
         </span>
         {!disabled && (
-          <button onClick={handleCancel} style={styles.elicitDismiss} title="Dismiss">
+          <button onClick={handleCancel} style={styles.elicitDismiss} title={l10n.t('Dismiss')}>
             <span className="codicon codicon-close" />
           </button>
         )}
@@ -1986,10 +1987,10 @@ function ElicitationForm({
         ) : (
           <>
             <button onClick={handleSubmit} style={styles.elicitSubmit}>
-              {isApproval ? 'Approve' : 'Submit'}
+              {isApproval ? l10n.t('Approve') : l10n.t('Submit')}
             </button>
             <button onClick={handleDecline} style={styles.elicitDecline}>
-              Decline
+              {l10n.t('Decline')}
             </button>
           </>
         )}
@@ -2075,9 +2076,9 @@ function ToolSelectionCard({
           className={`codicon ${disabled ? 'codicon-check' : 'codicon-split-horizontal'}`}
           style={{ fontSize: 14, flexShrink: 0 }}
         />
-        <span style={styles.elicitTitle}>Tool selection</span>
+        <span style={styles.elicitTitle}>{l10n.t('Tool selection')}</span>
         {!disabled && (
-          <button onClick={handleDismiss} style={styles.elicitDismiss} title="Dismiss">
+          <button onClick={handleDismiss} style={styles.elicitDismiss} title={l10n.t('Dismiss')}>
             <span className="codicon codicon-close" />
           </button>
         )}
@@ -2230,7 +2231,7 @@ function ThinkingBlockEntry({
           />
         )}
         <span style={styles.thinkingBlockLabel}>
-          {isStreaming ? `${streamingLabel}…` : 'Thought process'}
+          {isStreaming ? `${streamingLabel}…` : l10n.t('Thought process')}
         </span>
         {startedAt != null && (
           <span style={styles.thinkingBlockDuration}>
@@ -2304,13 +2305,13 @@ function ModeToggle({
           ...(mode === 'ask' ? styles.modeToggleBtnActive : {}),
         }}
         onClick={() => onChange('ask')}
-        title="Ask Mode — Q&A only, no tools or workflow"
+        title={l10n.t('Ask Mode — Q&A only, no tools or workflow')}
       >
         <span
           className="codicon codicon-comment-discussion"
           style={{ fontSize: 11, marginRight: 4 }}
         />
-        Ask
+        {l10n.t('Ask')}
       </button>
       <button
         style={{
@@ -2318,10 +2319,10 @@ function ModeToggle({
           ...(mode === 'agent' ? styles.modeToggleBtnActive : {}),
         }}
         onClick={() => onChange('agent')}
-        title="Agent Mode — full tool loop and workflow orchestration"
+        title={l10n.t('Agent Mode — full tool loop and workflow orchestration')}
       >
         <span className="codicon codicon-tools" style={{ fontSize: 11, marginRight: 4 }} />
-        Agent
+        {l10n.t('Agent')}
       </button>
     </div>
   );
@@ -2362,7 +2363,7 @@ function ModelSwitcher({
       <button
         onClick={() => setOpen((v) => !v)}
         style={styles.modelTrigger}
-        title="Select model"
+        title={l10n.t('Select model')}
       >
         <span className="codicon codicon-hubot" style={{ fontSize: 12, opacity: 0.7 }} />
         <span style={styles.modelTriggerLabel}>{selectedLabel}</span>
@@ -3569,7 +3570,7 @@ export function App() {
             {/* Left branding */}
             <div className="lock-branding">
               <div className="lock-badge-wrap">
-                <div className="lock-badge">AI-DRIVEN</div>
+                <div className="lock-badge">{l10n.t('AI-DRIVEN')}</div>
                 {/* Exact Canvas sparkle stars — two 4-pointed diamond shapes */}
                 <span className="lock-sparkle" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -3580,8 +3581,8 @@ export function App() {
                   </svg>
                 </span>
               </div>
-              <div className="lock-wordmark">Reinvention</div>
-              <div className="lock-tagline">Reinvent Smarter with AI</div>
+              <div className="lock-wordmark">{l10n.t('Reinvention')}</div>
+              <div className="lock-tagline">{l10n.t('Reinvent Smarter with AI')}</div>
             </div>
 
             {/* Right card */}
@@ -3589,18 +3590,18 @@ export function App() {
               <div className="lock-card-glow" />
               <div className="lock-card-border">
                 <div className="lock-card">
-                  <div className="lock-card-title">Get Started with AI</div>
+                  <div className="lock-card-title">{l10n.t('Get Started with AI')}</div>
                   <button
                     className="lock-sign-in-btn"
                     onClick={() => vscode.postMessage({ type: 'requestIhModels' })}
                   >
                     <span className="codicon codicon-sign-in" />
-                    Sign In
+                    {l10n.t('Sign In')}
                   </button>
                   <p className="lock-help">
-                    Having trouble signing in?{' '}
+                    {l10n.t('Having trouble signing in?')}{' '}
                     <a href="mailto:riai.demo.support@accenture.com?subject=Reinvention.ai%20support">
-                      Contact IT Support
+                      {l10n.t('Contact IT Support')}
                     </a>
                   </p>
                 </div>
@@ -3610,7 +3611,7 @@ export function App() {
           </div>{/* /lock-main */}
 
           {/* Footer — bottom right */}
-          <div className="lock-footer">&#169; 2026 Accenture. All rights reserved</div>
+          <div className="lock-footer">{l10n.t('\u00a9 2026 Accenture. All rights reserved')}</div>
         </div>
       ) : (
         <>
@@ -3621,7 +3622,7 @@ export function App() {
                   className="codicon codicon-comment-discussion"
                   style={{ fontSize: 32, marginBottom: 8, opacity: 0.3 }}
                 />
-                <span style={{ opacity: 0.5 }}>Start a conversation</span>
+                <span style={{ opacity: 0.5 }}>{l10n.t('Start a conversation')}</span>
               </div>
             )}
 
@@ -3646,7 +3647,7 @@ export function App() {
                 }
                 const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
                 if (!['txt', 'md', 'markdown'].includes(ext)) {
-                  setAttachmentError('Only .txt and .md files are supported.');
+                  setAttachmentError(l10n.t('Only .txt and .md files are supported.'));
                   e.target.value = '';
                   return;
                 }
@@ -3683,7 +3684,7 @@ export function App() {
                   <span
                     className="codicon codicon-loading codicon-modifier-spin"
                     style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
-                    aria-label="Uploading…"
+                    aria-label={l10n.t('Uploading…')}
                   />
                 ) : (
                   <span
@@ -3707,8 +3708,8 @@ export function App() {
                     setAttachmentUploading(false);
                   }}
                   style={styles.attachmentRemove}
-                  title="Remove attachment"
-                  aria-label="Remove attachment"
+                  title={l10n.t('Remove attachment')}
+                  aria-label={l10n.t('Remove attachment')}
                 >
                   <span className="codicon codicon-close" style={{ fontSize: 10 }} />
                 </button>
@@ -3730,7 +3731,7 @@ export function App() {
                 onKeyDown={handleKeyDown}
                 onFocus={() => setIsInputFocused(true)}
                 onBlur={() => setIsInputFocused(false)}
-                placeholder={chatMode === 'ask' ? 'Ask a question…' : 'Ask anything…'}
+                placeholder={chatMode === 'ask' ? l10n.t('Ask a question…') : l10n.t('Ask anything…')}
                 disabled={streaming}
                 rows={1}
                 style={styles.textarea}
@@ -3746,8 +3747,8 @@ export function App() {
                     ? 'var(--vscode-textLink-foreground)'
                     : 'var(--vscode-foreground)',
                 }}
-                title="Attach a text file"
-                aria-label="Attach a text file"
+                title={l10n.t('Attach a text file')}
+                aria-label={l10n.t('Attach a text file')}
               >
                 <span className="codicon codicon-add attach-icon" style={{ fontSize: 16 }} />
               </button>
@@ -3771,7 +3772,7 @@ export function App() {
                     cursor: stopping ? 'default' : 'pointer',
                     opacity: stopping ? 0.5 : 1,
                   }}
-                  title="Stop generation"
+                  title={l10n.t('Stop generation')}
                 >
                   <svg
                     width="18"
@@ -3799,7 +3800,7 @@ export function App() {
                     ...styles.sendButton,
                     opacity: !input.trim() && !attachment ? 0.4 : 1,
                   }}
-                  title="Send message"
+                  title={l10n.t('Send message')}
                 >
                   <span className="codicon codicon-send" style={{ fontSize: 16 }} />
                 </button>
@@ -3808,7 +3809,7 @@ export function App() {
             <div style={styles.inputToolbar}>
               {activeClientName && (
                 <>
-                  <div style={styles.clientBadge} title={`Client engagement: ${activeClientName}`}>
+                  <div style={styles.clientBadge} title={l10n.t('Client engagement: {0}', activeClientName)}>
                     <span
                       className="codicon codicon-organization"
                       style={{ fontSize: 11, marginRight: 4, flexShrink: 0 }}
@@ -3841,17 +3842,17 @@ export function App() {
             <div style={styles.idleDialogIcon}>
               <span className="codicon codicon-warning" />
             </div>
-            <div style={styles.idleDialogTitle}>Session expiring soon</div>
+            <div style={styles.idleDialogTitle}>{l10n.t('Session expiring soon')}</div>
             <div style={styles.idleDialogBody}>
-              You've been inactive. Your session will sign out in
+              {l10n.t("You've been inactive. Your session will sign out in")}
             </div>
             <div style={styles.idleDialogCountdown}>{idleCountdown}s</div>
             <div style={styles.idleDialogActions}>
               <button style={styles.idleStayButton} onClick={handleStaySignedIn}>
-                Stay Signed In
+                {l10n.t('Stay Signed In')}
               </button>
               <button style={styles.idleSignOutButton} onClick={handleIdleSignOut}>
-                Sign Out
+                {l10n.t('Sign Out')}
               </button>
             </div>
           </div>

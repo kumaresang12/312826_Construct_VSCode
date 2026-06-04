@@ -77,22 +77,22 @@ export function registerCommands(
     vscode.commands.registerCommand('construct.setApiKey', async () => {
       const value = await vscode.window.showInputBox({
         password: true,
-        prompt: 'Enter your Hub key',
+        prompt: vscode.l10n.t('Enter your Hub key'),
         placeHolder: 'hub-...',
       });
       if (value !== undefined && value.trim()) {
         await context.secrets.store(HUB_KEY_SECRET, value.trim());
-        vscode.window.showInformationMessage('Hub key saved.');
+        vscode.window.showInformationMessage(vscode.l10n.t('Hub key saved.'));
       }
     }),
 
     vscode.commands.registerCommand('construct.setFeatureFlags', async () => {
-      vscode.window.showInformationMessage('No feature flags to configure.');
+      vscode.window.showInformationMessage(vscode.l10n.t('No feature flags to configure.'));
     }),
 
     vscode.commands.registerCommand('construct.signIn', () => {
       void keycloakAuth.login().catch((err: Error) => {
-        void vscode.window.showErrorMessage(`Construct: Sign in failed — ${err.message}`);
+        void vscode.window.showErrorMessage(vscode.l10n.t('Construct: Sign in failed — {0}', err.message));
       });
     }),
 

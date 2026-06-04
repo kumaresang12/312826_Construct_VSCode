@@ -26,7 +26,7 @@ import { JourneyEditorProvider } from './views/journey/provider';
 import { FileTreeProvider } from './views/tree/provider';
 
 /** Output channel name for MCP connection and server logs. */
-const MCP_LOG_CHANNEL = 'Construct MCP';
+const MCP_LOG_CHANNEL = vscode.l10n.t('Construct MCP');
 
 /**
  * Registers the journey editor provider for `.journey` files.
@@ -250,7 +250,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (error) {
         logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);
         void vscode.window.showErrorMessage(
-          `Construct: Failed to read .construct project file — it may be corrupted. ${toErrorMessage(error)}`
+          vscode.l10n.t('Construct: Failed to read .construct project file — it may be corrupted. {0}', toErrorMessage(error))
         );
       }
     })();

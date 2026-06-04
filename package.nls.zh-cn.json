@@ -1,0 +1,18 @@
+{
+  "construct.activityBar.chat": "聊天",
+  "construct.activityBar.extensions": "扩展",
+  "construct.view.files": "文件",
+  "construct.view.chat": "聊天",
+  "construct.view.extensions": "扩展",
+  "construct.command.createProject": "Construct：创建项目",
+  "construct.command.openHome": "Construct：打开主页",
+  "construct.command.setHubKey": "Construct：设置 Hub 密钥",
+  "construct.command.openExtensions": "Construct：打开扩展",
+  "construct.command.openChat": "Construct：打开聊天",
+  "construct.command.newChat": "新建对话",
+  "construct.command.switchSession": "切换聊天会话",
+  "construct.command.setFeatureFlags": "Construct：设置功能标志",
+  "construct.command.signIn": "Construct：登录",
+  "construct.command.signOut": "Construct：退出登录",
+  "construct.command.resetBinding": "Construct：重置客户端绑定"
+}
