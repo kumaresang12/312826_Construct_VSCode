@@ -22,12 +22,12 @@ export function StepNode({ data }: NodeProps) {
     <div className="journey-step-node" onClick={handleClick}>
       <Handle type="target" position={Position.Left} id="left" />
       <Handle type="target" position={Position.Top} id="top" className="journey-handle-vertical" />
-      <div className="journey-step-node__remove-btn" onClick={(e) => { e.stopPropagation(); handleRemove(); }}>
-        <span className="codicon codicon-trash" />
-      </div>
-      <div className="journey-step-node__add-btn" onClick={(e) => { e.stopPropagation(); handleAdd(); }}>
-        <span className="codicon codicon-add" />
-      </div>
+      <button type="button" className="journey-step-node__remove-btn" aria-label="Remove step" onClick={(e) => { e.stopPropagation(); handleRemove(); }}>
+        <span className="codicon codicon-trash" aria-hidden="true" />
+      </button>
+      <button type="button" className="journey-step-node__add-btn" aria-label="Add step" onClick={(e) => { e.stopPropagation(); handleAdd(); }}>
+        <span className="codicon codicon-add" aria-hidden="true" />
+      </button>
 
       <div className="journey-step-node__content">
         <span className="codicon codicon-layers journey-step-node__icon" />

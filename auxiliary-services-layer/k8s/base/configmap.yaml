@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: construct-asl-config
+  namespace: construct
+  labels:
+    app: construct-asl
+data:
+  APP_NAME: "construct-asl"
+  ENVIRONMENT: "${ENVIRONMENT}"
+  DEBUG: "${APP_DEBUG}"
+  VERSION: "${IMAGE_TAG}"
+  APP_RELOAD: "false"
+  SERVER_HOST: "0.0.0.0"
+  SERVER_PORT: "8001"
+  LOG_LEVEL: "${LOG_LEVEL}"
+  # Keycloak configuration
+  KEYCLOAK_ENABLED: "true"
+  KEYCLOAK_URL: "${KEYCLOAK_URL}"
+  ALLOWED_REDIRECT_URIS: "vscode://accenture.construct/auth/callback,code-oss://accenture.construct/auth/callback"
+  KEYCLOAK_REALM: "${KEYCLOAK_REALM}"
+  KEYCLOAK_TOKEN_AUDIENCE: "${KEYCLOAK_CLIENT_AUDIENCE}"
+  KEYCLOAK_CLIENT_ID: "${KEYCLOAK_CLIENT_ID}"
+  KEYCLOAK_PKCE_CLIENT_ID: "${KEYCLOAK_PKCE_CLIENT_ID}"
+  KEYCLOAK_VERIFY_SSL: "true"
+  TOKEN_EXCHANGE_AUDIENCES: "${IH_AUDIENCE}"
+  # Integration Hub configuration
+  IH_URL: "${IH_URL}"
+  IH_TENANT_ID: "${IH_TENANT_ID}"
+  IH_AUDIENCE: "${IH_AUDIENCE}"
+  # Enterprise Memory configuration
+  EM_API_URL: "${EM_API_URL}"
+  EM_AUDIENCE: "${EM_AUDIENCE}"
+  # AWS/S3 configuration
+  AWS_REGION: "${AWS_REGION}"
+  S3_BUCKET_NAME: "${S3_BUCKET_NAME}"
+  S3_KEY_PREFIX: "construct-uploads"
+  # Tools configuration
+  TOOLS_REGION: "${TOOLS_REGION}"
+  TOOLS_SERVICE_URL: "${TOOLS_SERVICE_URL}"
+  # Signing key
+  ASL_SIGNING_KEY_KID: "${ASL_SIGNING_KEY_KID}"

@@ -27,6 +27,7 @@ import { getCachedModels } from '../transport/models';
 import { createOpenAICompatModelPort } from '../transport/openai-compat-model';
 import { UserDeclinedError } from '../util/errors';
 import { writeTextDocumentAndSave } from '../util/write-text-document';
+import { BoardEditorProvider } from '../views/board/provider';
 import { ChatViewProvider } from '../views/chat/view-provider';
 import {
   createMcpCallbacks,
@@ -399,6 +400,10 @@ export function createChatComposition(
   // Track the most recently created .board file URI for live status updates
   let currentBoardUri: vscode.Uri | undefined;
 
+  // Placeholder board URI created during journey thinking so OrbitLoader shows immediately.
+  // Cleaned up when the real board is opened in onExecutionPayloadReady.
+  let loadingBoardUri: vscode.Uri | undefined;
+
   // Human-readable journey title derived from the backend's conversation_title event.
   // Scoped to a specific workflowId to prevent cross-session file name collisions.
   let currentJourneySlug: string | undefined;
@@ -446,6 +451,10 @@ export function createChatComposition(
     if (!workspaceFolder) {
       return;
     }
+
+    // Immediately signal all open board panels to show the loading animation
+    // so users see OrbitLoader while we build and write the new files.
+    BoardEditorProvider.broadcastLoading();
 
     // Store the workflow ID for step outputs.
     currentWorkflowId = workflowId;
@@ -634,6 +643,31 @@ export function createChatComposition(
       currentBoardUri = boardUri;
       await vscode.commands.executeCommand('vscode.openWith', boardUri, 'construct.board');
       logChannel.appendLine(`[Construct] Created board file: ${boardFileName}`);
+
+      // Clean up the loading placeholder tab (opened during onJourneyThinking).
+      if (loadingBoardUri) {
+        const uriToDelete = loadingBoardUri;
+        loadingBoardUri = undefined;
+        try {
+          // Close the placeholder tab if it is still open.
+          for (const tabGroup of vscode.window.tabGroups.all) {
+            for (const tab of tabGroup.tabs) {
+              const input = tab.input;
+              if (
+                input instanceof vscode.TabInputCustom &&
+                input.uri.fsPath === uriToDelete.fsPath
+              ) {
+                await vscode.window.tabGroups.close(tab);
+              }
+            }
+          }
+          // Delete the placeholder file from disk.
+          await vscode.workspace.fs.delete(uriToDelete, { useTrash: false });
+          logChannel.appendLine('[Construct] Removed loading board placeholder');
+        } catch {
+          // Ignore — placeholder cleanup is best-effort.
+        }
+      }
     } catch (err) {
       logChannel.appendLine(
         `[Construct] Failed to create .board: ${err instanceof Error ? err.message : String(err)}`
@@ -781,6 +815,58 @@ export function createChatComposition(
     );
   };
 
+  /**
+   * Called when the backend fires a Thinking or Planning lifecycle event.
+   *
+   * - If a board panel is already open (re-plan flow), broadcasts `boardLoading`
+   *   so the existing panel switches to OrbitLoader immediately.
+   * - If no board is open yet (fresh journey), creates a placeholder `.board` file
+   *   and opens it so the user sees OrbitLoader in the board column straight away.
+   *   The placeholder is replaced and its tab closed when the real board is ready.
+   */
+  const onJourneyThinking = (): void => {
+    if (BoardEditorProvider.hasActiveBoards) {
+      // Re-plan path: board already visible — just show the loading animation.
+      BoardEditorProvider.broadcastLoading();
+      return;
+    }
+
+    // New journey path: no board panel open yet.
+    if (!workspaceFolder || loadingBoardUri) {
+      return; // no workspace, or placeholder already created
+    }
+
+    const placeholder = {
+      version: 1 as const,
+      workflowId: '__loading__',
+      title: 'Generating your journey…',
+      createdAt: new Date().toISOString(),
+      phases: [],
+    };
+    const loadingFileName = `.__loading-${Date.now()}.board`;
+    const uri = vscode.Uri.joinPath(workspaceFolder, loadingFileName);
+    loadingBoardUri = uri;
+
+    void (async () => {
+      try {
+        await writeTextDocumentAndSave(uri, JSON.stringify(placeholder, null, 2));
+        // Guard against race: if onExecutionPayloadReady already cleared loadingBoardUri,
+        // the real board is ready — clean up this file and skip opening the placeholder.
+        if (loadingBoardUri !== uri) {
+          await vscode.workspace.fs.delete(uri, { useTrash: false }).then(undefined, () => undefined);
+          return;
+        }
+        await vscode.commands.executeCommand('vscode.openWith', uri, 'construct.board');
+        logChannel.appendLine('[Construct] Opened loading board placeholder for OrbitLoader');
+      } catch (err) {
+        logChannel.appendLine(
+          `[Construct] Failed to open loading board: ${err instanceof Error ? err.message : String(err)}`
+        );
+        loadingBoardUri = undefined;
+      }
+    })();
+  };
+
   const chatViewProvider = new ChatViewProvider(
     extensionUri,
     getModelPort,
@@ -798,6 +884,7 @@ export function createChatComposition(
     keycloakAuth,
     onConversationTitle,
     onStepStarted,
+    onJourneyThinking,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher };

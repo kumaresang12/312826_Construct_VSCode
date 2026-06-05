@@ -120,7 +120,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const syncAuthMode = vscode.workspace
     .getConfiguration('construct')
     .get<string>('authMode', 'keycloak');
-  configureHubFetch(syncAuthMode === 'keycloak' ? 'keycloak' : 'apiKey', keycloakAuth);
+  configureHubFetch(syncAuthMode === 'keycloak' ? 'keycloak' : 'apiKey', keycloakAuth, context.secrets);
 
   const getClient = async () =>
     resolveWorkspaceClient(context, workspaceFolder, CLIENT_PURPOSE_CHAT, keycloakAuth);
@@ -199,7 +199,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
         configureHubFetch(
           authMode === 'keycloak' ? 'keycloak' : 'apiKey',
-          authMode === 'keycloak' ? keycloakAuth : undefined
+          authMode === 'keycloak' ? keycloakAuth : undefined,
+          context.secrets
         );
 
         // In Keycloak mode, token validation and login are deferred to the

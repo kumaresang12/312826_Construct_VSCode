@@ -1,21 +1,17 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: canvas-asl
-  namespace: canvas
+  name: construct-asl
+  namespace: construct
   labels:
-    app: canvas-asl
+    app: construct-asl
   annotations:
-    
     nginx.ingress.kubernetes.io/rewrite-target: /$2
-    # Use regex-based path matching
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: "10m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
-
-    # Rate limiting
     nginx.ingress.kubernetes.io/limit-rps: "100"
     nginx.ingress.kubernetes.io/limit-connections: "50"
 spec:
@@ -23,10 +19,10 @@ spec:
   rules:
     - http:
         paths:
-          - path: /riai/canvas-auxiliary-services(/|$)(.*)
+          - path: /riai/construct-auxiliary-services(/|$)(.*)
             pathType: ImplementationSpecific
             backend:
               service:
-                name: canvas-asl
+                name: construct-asl
                 port:
                   number: 8001

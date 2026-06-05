@@ -8,9 +8,12 @@ body,
   padding: 0;
   width: 100%;
   height: 100%;
-  background: var(--vscode-editor-background);
+  /* Canvas dot-pattern fills the full viewport */
+  background-color: var(--vscode-editor-background);
+  background-image: radial-gradient(circle, rgba(156,163,175,0.35) 1px, transparent 1px);
+  background-size: 16px 16px;
   color: var(--vscode-editor-foreground);
-  font-family: var(--vscode-font-family);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: var(--vscode-font-size, 13px);
   box-sizing: border-box;
 }
@@ -24,12 +27,20 @@ body,
 /* ── Palette ─────────────────────────────────────────────────────────────── */
 
 :root {
-  --board-phase-accent: #4db6ac;
+  --board-phase-accent: #46afb8;
   --board-subphase-accent: #7986cb;
-  --board-card-bg: var(--vscode-editorWidget-background);
-  --board-card-border: var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.3));
+  --board-card-bg: #ffffff;
+  --board-card-border: rgba(200, 200, 200, 0.55);
   --board-muted: var(--vscode-descriptionForeground);
   --board-subphase-lane-max-h: clamp(500px, 88vh, 1100px);
+
+  /* Canvas surface tokens (flip in dark mode) */
+  --c-surface-card: #ffffff;
+  --c-surface-muted: #f9fafb;
+  --c-surface-phase: var(--vscode-editor-background);
+  --c-border-subtle: rgba(200, 200, 200, 0.45);
+  --c-border-card: rgba(180, 180, 180, 0.75);
+  --c-shadow-card: 0 1px 4px rgba(0, 0, 0, 0.07);
 
   --board-status-not-started-bg: rgba(158, 158, 158, 0.15);
   --board-status-not-started-fg: #9e9e9e;
@@ -50,7 +61,8 @@ body,
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--vscode-editor-background);
+  /* transparent so the html/body dot pattern shows through */
+  background: transparent;
 }
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
@@ -381,19 +393,19 @@ body,
 /* ── Phase row ───────────────────────────────────────────────────────────── */
 
 .board-phase {
-  border: 1px solid var(--board-card-border);
-  border-left: 4px solid var(--board-phase-accent);
+  border: 1px solid color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 25%, var(--board-card-border));
+  border-left: 4px solid var(--phase-accent, var(--board-phase-accent));
   border-radius: 8px;
   overflow: hidden;
-  background: var(--board-card-bg);
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 7%, var(--board-card-bg));
   transition:
     border-left-color 0.15s,
     box-shadow 0.15s;
 }
 
 .board-phase:hover {
-  border-left-color: #80cbc4;
-  box-shadow: 0 0 0 1px rgba(77, 182, 172, 0.3);
+  border-left-color: var(--phase-accent-hover, #80cbc4);
+  box-shadow: 0 0 0 1px var(--phase-accent-shadow, rgba(77, 182, 172, 0.3));
 }
 
 .board-phase__header {
@@ -425,7 +437,7 @@ body,
 
 .board-phase__icon {
   font-size: 22px;
-  color: var(--board-phase-accent);
+  color: var(--phase-accent, var(--board-phase-accent));
   flex-shrink: 0;
 }
 
@@ -462,6 +474,8 @@ body,
   max-height: clamp(500px, 88vh, 1250px);
   overflow-y: auto;
   overflow-x: hidden;
+  /* Subtle per-phase tinted wash — matches Canvas expanded phase body */
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 6%, var(--c-surface-phase));
 }
 
 .board-phase__body::-webkit-scrollbar {
@@ -473,7 +487,7 @@ body,
 }
 
 .board-phase__body::-webkit-scrollbar-thumb {
-  background: rgba(77, 182, 172, 0.35);
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 50%, transparent);
   border-radius: 999px;
 }
 
@@ -496,18 +510,19 @@ body,
   flex-direction: column;
   gap: 0;
   max-height: none;
-  background: var(--vscode-editor-background);
-  border: 1px solid var(--board-card-border);
+  background: var(--c-surface-card);
+  border: 1px solid color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 25%, var(--c-border-subtle));
   border-radius: 10px;
   margin-right: 18px;
+  box-shadow: var(--c-shadow-card);
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
 }
 
 .board-subphase:hover {
-  border-color: var(--board-subphase-accent);
-  box-shadow: 0 0 0 1px rgba(121, 134, 203, 0.25);
+  border-color: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 25%, transparent);
 }
 
 .board-subphase:last-child {
@@ -519,34 +534,35 @@ body,
   align-items: center;
   gap: 10px;
   padding: 15px 18px;
-  border-bottom: 1px solid var(--board-card-border);
-  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  border-bottom: 1px solid color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 15%, var(--c-border-subtle));
+  /* Card surface header — accent color carried only by text/badge, matching Canvas */
+  background: var(--c-surface-card);
   border-radius: 10px 10px 0 0;
 }
 
 .board-subphase__number {
   flex-shrink: 0;
-  font-size: 0.85em;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: rgba(121, 134, 203, 0.18);
-  color: var(--board-subphase-accent);
-  border-radius: 4px;
-  padding: 3px 10px;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 12%, transparent);
+  color: var(--phase-accent, var(--board-phase-accent));
+  border: 1px solid color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 30%, transparent);
+  border-radius: 6px;
+  padding: 3px 8px;
   white-space: nowrap;
 }
 
 .board-subphase__icon {
   font-size: 18px;
-  color: var(--board-subphase-accent);
+  color: var(--phase-accent, var(--board-phase-accent));
   flex-shrink: 0;
 }
 
 .board-subphase__name {
   font-size: 1em;
   font-weight: 600;
-  color: var(--board-subphase-accent);
+  color: var(--phase-accent, var(--board-phase-accent));
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
@@ -556,8 +572,8 @@ body,
 .board-subphase__count {
   flex-shrink: 0;
   font-size: 0.9em;
-  background: var(--board-subphase-accent);
-  color: #fff;
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 18%, transparent);
+  color: var(--phase-accent, var(--board-phase-accent));
   border-radius: 10px;
   padding: 3px 10px;
   font-weight: 600;
@@ -570,7 +586,7 @@ body,
   border: none;
   border-radius: 5px;
   background: transparent;
-  color: var(--board-subphase-accent);
+  color: var(--phase-accent, var(--board-phase-accent));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -579,8 +595,7 @@ body,
 }
 
 .board-subphase__add-btn:hover {
-  color: #9aa5ff;
-  background: rgba(121, 134, 203, 0.1);
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 12%, transparent);
 }
 
 .board-subphase__add-btn .codicon {
@@ -590,9 +605,12 @@ body,
 .board-subphase__cards {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 12px;
   padding: 15px;
   overflow: visible;
+  background: var(--c-surface-muted);
+  border-radius: 0 0 10px 10px;
 }
 
 @media (max-width: 900px) {
@@ -612,22 +630,23 @@ body,
 /* ── Activity card ───────────────────────────────────────────────────────── */
 
 .board-activity {
-  background: var(--board-card-bg);
-  border: 1px solid var(--board-card-border);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 5%, var(--c-surface-card));
+  border: 1px solid var(--c-border-card);
+  border-radius: 8px;
   overflow: hidden;
+  box-shadow: var(--c-shadow-card);
   transition:
     box-shadow 0.15s,
     border-color 0.15s;
 }
 
 .board-activity:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  border-color: rgba(77, 182, 172, 0.4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-color: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 40%, transparent);
 }
 
 .board-activity--expanded {
-  border-color: var(--board-phase-accent);
+  border-color: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 60%, transparent);
 }
 
 .board-activity__header {
@@ -687,9 +706,9 @@ body,
 
 .board-activity__body {
   padding: 0 18px 18px;
-  border-top: 1px solid var(--board-card-border);
+  border-top: 1px solid var(--c-border-subtle);
   margin-top: 0;
-  background: var(--vscode-editor-background);
+  background: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 5%, var(--c-surface-card));
 }
 
 .board-activity__description {
@@ -1427,6 +1446,194 @@ body,
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
   font-weight: 600;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ORBIT LOADER  (shown while board data is loading)
+   Mirrors Canvas JourneyFlowEmptyState
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Full-screen centering wrapper */
+.jfl-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100vh;
+  min-height: 400px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Blurred teal + gold radial glow — sits behind canvas */
+.jfl-halo {
+  position: absolute;
+  width: 480px;
+  height: 480px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 36% 30%,
+      rgba(70, 175, 184, 0.22) 0%,
+      transparent 40%),
+    radial-gradient(circle at 64% 72%,
+      rgba(245, 158, 11, 0.18) 0%,
+      transparent 44%);
+  filter: blur(22px);
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+/* Container for canvas + positioned icon nodes */
+.jfl-orbit-wrap {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  flex-shrink: 0;
+}
+
+/* The canvas is 520×520 physical but rendered at 260×260 CSS (2× retina) */
+.jfl-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 260px;
+  height: 260px;
+  pointer-events: none;
+}
+
+/* Icon node circles on the orbit */
+.jfl-icon-node {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--c-surface-card, #ffffff);
+  border: 1px solid rgba(116, 119, 122, 0.35);
+  color: rgba(116, 119, 122, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  transition: border-color 200ms, color 200ms, transform 200ms;
+}
+
+.jfl-icon-node--active {
+  border-color: rgba(116, 119, 122, 0.85);
+  color: rgba(116, 119, 122, 0.85);
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+body.vscode-dark .jfl-icon-node,
+body.vscode-high-contrast .jfl-icon-node {
+  background: var(--c-surface-card, #1f1f2e);
+  border-color: rgba(167, 173, 180, 0.35);
+  color: rgba(167, 173, 180, 0.45);
+}
+
+body.vscode-dark .jfl-icon-node--active,
+body.vscode-high-contrast .jfl-icon-node--active {
+  border-color: rgba(167, 173, 180, 0.85);
+  color: rgba(167, 173, 180, 0.85);
+}
+
+/* Center bot node */
+.jfl-center-node {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: var(--c-surface-card, #ffffff);
+  border: 1.5px solid rgba(116, 119, 122, 0.7);
+  color: rgba(116, 119, 122, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  animation: jfl-center-pulse 2.2s ease-in-out infinite;
+}
+
+body.vscode-dark .jfl-center-node,
+body.vscode-high-contrast .jfl-center-node {
+  background: var(--c-surface-card, #1f1f2e);
+  border-color: rgba(167, 173, 180, 0.7);
+  color: rgba(167, 173, 180, 0.7);
+}
+
+@keyframes jfl-center-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1);    }
+  50%       { transform: translate(-50%, -50%) scale(1.05); }
+}
+
+/* Stage label + pip dots */
+.jfl-label-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.jfl-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vscode-foreground, #1e163c);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+
+.jfl-label--out {
+  opacity: 0;
+  transform: translateY(-7px);
+}
+
+.jfl-pips {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.jfl-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--vscode-foreground, #74777a) 36%, transparent);
+  transition: transform 200ms, background 200ms;
+}
+
+.jfl-pip--on {
+  background: var(--vscode-foreground, #74777a);
+  transform: scale(1.5);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DARK MODE  —  body.vscode-dark / body.vscode-high-contrast
+   Mirrors Canvas token flip table: only surfaces, borders, and shadows
+   change. Phase accent colors and status badge colors stay constant.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+body.vscode-dark,
+body.vscode-high-contrast {
+  /* Canvas dark surface tokens */
+  --c-surface-card: #1f1f2e;       /* sub-phase columns, activity cards  */
+  --c-surface-muted: #191c28;      /* cards container (between cards)    */
+  --c-surface-phase: #14141f;      /* phase body tinted wash base        */
+  --c-border-subtle: rgba(255, 255, 255, 0.07);
+  --c-border-card: rgba(255, 255, 255, 0.10);
+  --c-shadow-card: 0 4px 12px rgba(0, 0, 0, 0.4);
+
+  /* Keep board-card-bg / border in sync for modal + phase card */
+  --board-card-bg: #1f1f2e;
+  --board-card-border: rgba(255, 255, 255, 0.10);
+  --board-muted: #a7adb4;
+
+  /* Dot pattern — lighter dots for dark bg */
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .agent-card__justification {

@@ -2,7 +2,7 @@
  * Dynamic model fetcher.
  *
  * Fetches the available model list from the Integration Hub's
- * `GET /models` endpoint and caches it in memory.
+ * `GET /v1/models` endpoint and caches it in memory.
  * Falls back to compile-time defaults when the Hub is unreachable.
  *
  * @module transport/models
@@ -30,7 +30,7 @@ let cached: readonly ModelInfo[] | undefined;
  * Returns the cached value on subsequent calls unless the cache is cleared.
  */
 export async function fetchAvailableModels(backendUrl: string): Promise<readonly ModelInfo[]> {
-  if (cached) {
+  if (cached !== undefined) {
     return cached;
   }
 
