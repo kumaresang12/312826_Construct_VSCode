@@ -110,6 +110,7 @@ export function createWebviewSink(
   onConversationTitle?: (title: string, workflowId?: string) => void,
   onStepStarted?: OnStepStartedCallback,
   onJourneyThinking?: () => void,
+  onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
 ): EventSink {
   return {
     emit(event) {
@@ -150,6 +151,7 @@ export function createWebviewSink(
       if (event.type === 'executionBlocked') {
         const ev = event as Extract<BrainEvent, { type: 'executionBlocked' }>;
         post({ type: 'executionBlocked', unmappedSteps: ev.unmappedSteps, message: ev.message });
+        onExecutionBlocked?.(ev.unmappedSteps, ev.message);
         return;
       }
 

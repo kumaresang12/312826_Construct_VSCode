@@ -41,6 +41,7 @@ type SSEChunk =
   | { kind: 'contextGathering'; fields: ContextGatheringField[] }
   | { kind: 'stepCompleted'; stepNumber: number; output: string }
   | { kind: 'stepStarted'; stepNumber: number; stepName?: string }
+  | { kind: 'executionBlocked'; unmappedSteps: string[]; message: string }
 ;
 
 /**
@@ -571,6 +572,22 @@ function parseSSEData(raw: string): SSEChunk | null {
         }
       }
 
+      // Backend blocked execution because one or more steps have no agent/tool mapped.
+      if (event.eventName === 'execution_blocked') {
+        const dataObj =
+          typeof event.data === 'object' && event.data !== null
+            ? (event.data as Record<string, unknown>)
+            : {};
+        const unmappedSteps = Array.isArray(dataObj.unmapped_steps)
+          ? (dataObj.unmapped_steps as string[])
+          : [];
+        const message =
+          typeof event.eventMessage === 'string' && event.eventMessage.length > 0
+            ? event.eventMessage
+            : 'Execution blocked: unmapped steps detected.';
+        return { kind: 'executionBlocked', unmappedSteps, message };
+      }
+
       return null;
     }
 
@@ -795,6 +812,8 @@ export function createOpenAICompatModelPort(
           });
         } else if (chunk.kind === 'stepStarted') {
           emit({ type: 'stepStarted', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
+        } else if (chunk.kind === 'executionBlocked') {
+          emit({ type: 'executionBlocked', unmappedSteps: chunk.unmappedSteps, message: chunk.message });
         }
       };
 
