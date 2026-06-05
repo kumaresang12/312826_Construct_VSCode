@@ -98,6 +98,10 @@ class Config(BaseModel):
     server: ServerConfig
     skill: SkillConfig
     runtime: RuntimeConfig
+    runtime_secrets: dict[str, str] = Field(
+        default_factory=dict, 
+        description="Runtime secrets (LLM_MODEL, AWS credentials, etc.)"
+    )
     tools: list[Tool] = Field(default_factory=list, description="Optional tool definitions")
 
 

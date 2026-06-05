@@ -19,6 +19,7 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
     - domain: valid Python identifier
     - port: available port number
     - systemPrompt: complete prompt text
+    - runtime_secrets: optional dict with LLM model and provider credentials
     
     This function performs simple 1:1 field mapping with no generation logic.
     
@@ -68,6 +69,7 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
             "runtime": {
                 "system_prompt": agent_card["systemPrompt"],
             },
+            "runtime_secrets": agent_card.get("runtime_secrets", {}),
             "tools": agent_card.get("tools", []),
         }
         

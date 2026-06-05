@@ -17,13 +17,19 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-type Step = 'identity' | 'instructions' | 'intelligence';
+type Step = 'identity' | 'instructions' | 'model' | 'intelligence';
 
 interface AgentConfig {
   name: string;
   description: string;
   icon: string;
   instructions: string;
+  runtimeSecrets: {
+    LLM_MODEL: string;
+    AWS_ACCESS_KEY_ID: string;
+    AWS_SECRET_ACCESS_KEY: string;
+    AWS_REGION_NAME: string;
+  };
   skills: Array<{
     name: string;
     description: string;
@@ -68,6 +74,12 @@ const App: React.FC = () => {
     description: '',
     icon: '🤖',
     instructions: '',
+    runtimeSecrets: {
+      LLM_MODEL: 'bedrock/anthropic.claude-3-sonnet-20240229-v1:0',
+      AWS_ACCESS_KEY_ID: '',
+      AWS_SECRET_ACCESS_KEY: '',
+      AWS_REGION_NAME: 'us-east-1',
+    },
     skills: [{
       name: '',
       description: '',
@@ -92,6 +104,19 @@ const App: React.FC = () => {
       if (!config.instructions.trim()) {
         newErrors.instructions = 'Agent instructions are required';
       }
+    } else if (step === 'model') {
+      if (!config.runtimeSecrets.LLM_MODEL.trim()) {
+        newErrors.llmModel = 'Model name is required';
+      }
+      if (!config.runtimeSecrets.AWS_ACCESS_KEY_ID.trim()) {
+        newErrors.awsAccessKey = 'AWS Access Key ID is required';
+      }
+      if (!config.runtimeSecrets.AWS_SECRET_ACCESS_KEY.trim()) {
+        newErrors.awsSecretKey = 'AWS Secret Access Key is required';
+      }
+      if (!config.runtimeSecrets.AWS_REGION_NAME.trim()) {
+        newErrors.awsRegion = 'AWS Region is required';
+      }
     } else if (step === 'intelligence') {
       config.skills.forEach((skill, index) => {
         if (!skill.name.trim()) {
@@ -111,6 +136,8 @@ const App: React.FC = () => {
     if (currentStep === 'identity' && validateStep('identity')) {
       setCurrentStep('instructions');
     } else if (currentStep === 'instructions' && validateStep('instructions')) {
+      setCurrentStep('model');
+    } else if (currentStep === 'model' && validateStep('model')) {
       setCurrentStep('intelligence');
     } else if (currentStep === 'intelligence' && validateStep('intelligence')) {
       // Submit
@@ -121,8 +148,10 @@ const App: React.FC = () => {
   const handlePrevious = useCallback(() => {
     if (currentStep === 'instructions') {
       setCurrentStep('identity');
-    } else if (currentStep === 'intelligence') {
+    } else if (currentStep === 'model') {
       setCurrentStep('instructions');
+    } else if (currentStep === 'intelligence') {
+      setCurrentStep('model');
     }
   }, [currentStep]);
 
@@ -133,6 +162,8 @@ const App: React.FC = () => {
     const simpleConfig = {
       name: config.name,
       description: config.description,
+      instructions: config.instructions,
+      runtime_secrets: config.runtimeSecrets,
       skills: config.skills.map(skill => ({
         name: skill.name || config.name,
         description: skill.description || config.instructions,
@@ -217,10 +248,10 @@ const App: React.FC = () => {
   }, []);
 
   const getStepNumber = (step: Step): number => {
-    return { identity: 1, instructions: 2, intelligence: 3 }[step];
+    return { identity: 1, instructions: 2, model: 3, intelligence: 4 }[step];
   };
 
-  const progress = Math.round((getStepNumber(currentStep) / 3) * 100);
+  const progress = Math.round((getStepNumber(currentStep) / 4) * 100);
 
   return (
     <div className="wizard-container">
@@ -252,11 +283,19 @@ const App: React.FC = () => {
             <span className="step-label">Instructions</span>
           </button>
           <button
-            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''}`}
-            onClick={() => getStepNumber(currentStep) > 2 && setCurrentStep('intelligence')}
+            className={`step-item ${currentStep === 'model' ? 'active' : ''} ${getStepNumber(currentStep) > 3 ? 'completed' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 2 && setCurrentStep('model')}
             disabled={getStepNumber(currentStep) < 3}
           >
             <span className="step-number">3</span>
+            <span className="step-label">Model</span>
+          </button>
+          <button
+            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 3 && setCurrentStep('intelligence')}
+            disabled={getStepNumber(currentStep) < 4}
+          >
+            <span className="step-number">4</span>
             <span className="step-label">Intelligence</span>
           </button>
         </nav>
@@ -352,6 +391,105 @@ const App: React.FC = () => {
                 rows={12}
               />
               {errors.instructions && <span className="error-text">{errors.instructions}</span>}
+            </div>
+          </div>
+        )}
+
+        {currentStep === 'model' && (
+          <div className="step-content">
+            <div className="step-header">
+              <h1 className="step-title">Configure AI Model</h1>
+              <p className="step-subtitle">Provide the model and credentials for your agent's AI capabilities</p>
+            </div>
+
+            <div className="form-section">
+              <label className="form-label">
+                Provider
+              </label>
+              <div className="provider-badge">
+                <span className="provider-icon">☁️</span>
+                <span className="provider-name">AWS Bedrock</span>
+                <span className="provider-note">(More providers coming soon)</span>
+              </div>
+            </div>
+
+            <div className="form-section">
+              <label className="form-label">
+                Model Name <span className="required">*</span>
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="bedrock/anthropic.claude-3-sonnet-20240229-v1:0"
+                value={config.runtimeSecrets.LLM_MODEL}
+                onChange={(e) => setConfig({ 
+                  ...config, 
+                  runtimeSecrets: { ...config.runtimeSecrets, LLM_MODEL: e.target.value }
+                })}
+              />
+              {errors.llmModel && <span className="error-text">{errors.llmModel}</span>}
+              <span className="field-hint">LiteLLM model identifier (e.g., bedrock/anthropic.claude-3-sonnet-20240229-v1:0)</span>
+            </div>
+
+            <div className="credentials-section">
+              <h3 className="credentials-title">🔐 AWS Credentials</h3>
+              <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+
+              <div className="form-section">
+                <label className="form-label">
+                  AWS Access Key ID <span className="required">*</span>
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="AKIAIOSFODNN7EXAMPLE"
+                  value={config.runtimeSecrets.AWS_ACCESS_KEY_ID}
+                  onChange={(e) => setConfig({ 
+                    ...config, 
+                    runtimeSecrets: { ...config.runtimeSecrets, AWS_ACCESS_KEY_ID: e.target.value }
+                  })}
+                />
+                {errors.awsAccessKey && <span className="error-text">{errors.awsAccessKey}</span>}
+              </div>
+
+              <div className="form-section">
+                <label className="form-label">
+                  AWS Secret Access Key <span className="required">*</span>
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+                  value={config.runtimeSecrets.AWS_SECRET_ACCESS_KEY}
+                  onChange={(e) => setConfig({ 
+                    ...config, 
+                    runtimeSecrets: { ...config.runtimeSecrets, AWS_SECRET_ACCESS_KEY: e.target.value }
+                  })}
+                />
+                {errors.awsSecretKey && <span className="error-text">{errors.awsSecretKey}</span>}
+              </div>
+
+              <div className="form-section">
+                <label className="form-label">
+                  AWS Region <span className="required">*</span>
+                </label>
+                <select
+                  className="form-input"
+                  value={config.runtimeSecrets.AWS_REGION_NAME}
+                  onChange={(e) => setConfig({ 
+                    ...config, 
+                    runtimeSecrets: { ...config.runtimeSecrets, AWS_REGION_NAME: e.target.value }
+                  })}
+                >
+                  <option value="us-east-1">US East (N. Virginia) - us-east-1</option>
+                  <option value="us-west-2">US West (Oregon) - us-west-2</option>
+                  <option value="eu-west-1">Europe (Ireland) - eu-west-1</option>
+                  <option value="eu-central-1">Europe (Frankfurt) - eu-central-1</option>
+                  <option value="ap-southeast-1">Asia Pacific (Singapore) - ap-southeast-1</option>
+                  <option value="ap-northeast-1">Asia Pacific (Tokyo) - ap-northeast-1</option>
+                </select>
+                {errors.awsRegion && <span className="error-text">{errors.awsRegion}</span>}
+              </div>
             </div>
           </div>
         )}

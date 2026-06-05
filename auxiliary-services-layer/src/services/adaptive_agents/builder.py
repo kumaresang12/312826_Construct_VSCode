@@ -22,12 +22,13 @@ TEMPLATE_DIR = BASE_DIR / "templates"  # services/adaptive_agents/templates
 ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 
 # Constants
+DEFAULT_CONFIG_VERSION = "1.0"
+DEFAULT_TEMPLATE_VERSION = "0.1.0"
+DEFAULT_AGENT_VERSION = "1.0.0"
 DEFAULT_MODEL_NAME = settings.builder_litellm_default_model
 DEFAULT_MODEL_TEMPERATURE = 0
 DEFAULT_ENV_VARS_REQUIRED = [
-    "LITELLM_API_KEY",
-    "LITELLM_BASE_URL",
-    "LITELLM_DEFAULT_MODEL",
+    "LLM_MODEL",
 ]
 DEFAULT_A2A_INPUT_MODES = ["text", "text/plain"]
 DEFAULT_A2A_OUTPUT_MODES = ["text", "text/plain"]
@@ -43,6 +44,7 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "langchain-litellm",
     "langgraph",
     "pydantic",
+    "boto3",
 ]
 
 PYTHON_TYPE_MAP = {
@@ -166,12 +168,12 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     3. Generates tools.py from tool definitions
     4. Writes .env and .env.example files
     """
-    shutil.copytree(TEMPLATE_DIR, output_dir, dirs_exist_ok=True)
+    shutil.copytree(TEMPLATE_DIR, output_dir)
 
     replacements = build_replacements(config)
     render_templates(output_dir, replacements)
     write_tools_file(output_dir / "app" / "tools.py", config.get("tools", []))
-    write_env_file(output_dir)
+    write_env_file(output_dir, config)
     write_env_example_file(output_dir)
 
 
@@ -191,14 +193,14 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
     provider = agent.get("provider", {})
 
     return {
-        "CONFIG_VERSION": repr("1.0"),
-        "TEMPLATE_VERSION": repr("0.1.0"),
+        "CONFIG_VERSION": repr(DEFAULT_CONFIG_VERSION),
+        "TEMPLATE_VERSION": repr(DEFAULT_TEMPLATE_VERSION),
         "PROJECT_NAME": project_name_from_config(config),
         "AGENT_ID": repr(agent["id"]),
         "AGENT_DOMAIN": repr(agent["domain"]),
         "AGENT_CARD_NAME": agent["name"],
         "AGENT_CARD_DESCRIPTION": agent["description"],
-        "AGENT_VERSION": "1.0.0",
+        "AGENT_VERSION": DEFAULT_AGENT_VERSION,
         "PROVIDER_ORGANIZATION": provider.get("organization", ""),
         "PROVIDER_URL": provider.get("url", ""),
         "BIND_HOST": repr(server.get("bind_host", "0.0.0.0")),
@@ -314,24 +316,68 @@ def python_type(config_type: str) -> str:
 # ── Environment Files ────────────────────────────────────────────────────────
 
 
-def write_env_file(output_dir: Path) -> None:
-    """Write a .env file with BUILDER_LITELLM_* vars for docker-compose.
+def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
+    """Write a non-secret .env file for Option 2 direct LiteLLM usage.
     
     Args:
         output_dir: Output agent directory
+        config: Agent configuration with optional runtime_secrets
     """
-    base_url = settings.builder_litellm_base_url
-    if base_url and "localhost" in base_url:
-        base_url = base_url.replace("localhost", "host.docker.internal")
-    
-    values = {
-        "BUILDER_LITELLM_BASE_URL": base_url,
-        "BUILDER_LITELLM_API_KEY": settings.builder_litellm_api_key,
-        "BUILDER_LITELLM_DEFAULT_MODEL": settings.builder_litellm_default_model,
+    runtime_secrets = config.get("runtime_secrets", {})
+
+    llm_model = os.getenv(
+        "BUILDER_LLM_MODEL",
+        os.getenv("BUILDER_LITELLM_DEFAULT_MODEL", DEFAULT_MODEL_NAME),
+    )
+    llm_model = runtime_secrets.get("LLM_MODEL", llm_model)
+
+    llm_api_base = os.getenv(
+        "BUILDER_LLM_API_BASE",
+        "",
+    )
+    llm_api_base = runtime_secrets.get("LLM_API_BASE", llm_api_base)
+
+    aws_region = runtime_secrets.get("AWS_REGION") or runtime_secrets.get(
+        "AWS_REGION_NAME", "us-east-1"
+    )
+
+    if llm_api_base and "localhost" in llm_api_base:
+        llm_api_base = llm_api_base.replace("localhost", "host.docker.internal")
+
+    content = (
+        "# Runtime settings for this generated agent\n"
+        "# Put secrets in env.secret (or .env.secret); do not commit secret files.\n"
+        "\n"
+        f"LLM_MODEL={llm_model}\n"
+        f"LLM_API_BASE={llm_api_base}\n"
+        "\n"
+        "# Optional provider defaults (non-secret)\n"
+        f"AWS_REGION={aws_region}\n"
+    )
+    (output_dir / ".env").write_text(content, encoding="utf-8")
+
+    secret_values = {
+        "LLM_API_KEY": runtime_secrets.get("LLM_API_KEY", ""),
+        "AWS_ACCESS_KEY_ID": runtime_secrets.get("AWS_ACCESS_KEY_ID", ""),
+        "AWS_SECRET_ACCESS_KEY": runtime_secrets.get("AWS_SECRET_ACCESS_KEY", ""),
+        "AWS_REGION_NAME": runtime_secrets.get("AWS_REGION_NAME", ""),
+        "AZURE_API_KEY": runtime_secrets.get("AZURE_API_KEY", ""),
+        "OPENAI_API_KEY": runtime_secrets.get("OPENAI_API_KEY", ""),
+        "ANTHROPIC_API_KEY": runtime_secrets.get("ANTHROPIC_API_KEY", ""),
     }
-    lines = [f'{name}={value}' for name, value in values.items() if value]
-    env_path = output_dir / ".env"
-    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    secret_content = (
+        "# Secrets for this generated agent\n"
+        "# This file is loaded at deploy time after .env\n"
+        f"LLM_API_KEY={secret_values['LLM_API_KEY']}\n"
+        f"AWS_ACCESS_KEY_ID={secret_values['AWS_ACCESS_KEY_ID']}\n"
+        f"AWS_SECRET_ACCESS_KEY={secret_values['AWS_SECRET_ACCESS_KEY']}\n"
+        f"AWS_REGION_NAME={secret_values['AWS_REGION_NAME']}\n"
+        f"AZURE_API_KEY={secret_values['AZURE_API_KEY']}\n"
+        f"OPENAI_API_KEY={secret_values['OPENAI_API_KEY']}\n"
+        f"ANTHROPIC_API_KEY={secret_values['ANTHROPIC_API_KEY']}\n"
+    )
+    (output_dir / "env.secret").write_text(secret_content, encoding="utf-8")
 
 
 def write_env_example_file(output_dir: Path) -> None:
@@ -343,15 +389,21 @@ def write_env_example_file(output_dir: Path) -> None:
     content = (
         "# Copy this file to .env and fill in your values before running the agent.\n"
         "\n"
-        "# URL of the LiteLLM proxy (use host.docker.internal when running inside Docker)\n"
-        "# Note: docker-compose.yml expects BUILDER_LITELLM_* prefix\n"
-        "BUILDER_LITELLM_BASE_URL=http://host.docker.internal:4000\n"
+        "# Option 2: direct LiteLLM provider usage\n"
+        f"LLM_MODEL={DEFAULT_MODEL_NAME}\n"
+        "# Optional for custom OpenAI-compatible endpoints\n"
+        "LLM_API_BASE=\n"
         "\n"
-        "# API key configured on your LiteLLM proxy (master_key in litellm_config.yaml)\n"
-        "BUILDER_LITELLM_API_KEY=sk-local-test\n"
+        "# Optional provider defaults (non-secret)\n"
+        "AWS_REGION=us-east-1\n"
         "\n"
-        "# Model name as registered in LiteLLM (must match a model_name entry in litellm_config.yaml)\n"
-        f"BUILDER_LITELLM_DEFAULT_MODEL={DEFAULT_MODEL_NAME}\n"
+        "# Put secrets in env.secret (or .env.secret), for example:\n"
+        "# LLM_API_KEY=...\n"
+        "# AWS_ACCESS_KEY_ID=...\n"
+        "# AWS_SECRET_ACCESS_KEY=...\n"
+        "# AZURE_API_KEY=...\n"
+        "# OPENAI_API_KEY=...\n"
+        "# ANTHROPIC_API_KEY=...\n"
     )
     (output_dir / ".env.example").write_text(content, encoding="utf-8")
 
@@ -434,7 +486,6 @@ def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, s
         logger.info(f"Overwriting existing agent folder: {output_folder}")
         shutil.rmtree(output_dir)
     
-    output_dir.mkdir(parents=True, exist_ok=False)
     render_agent(config, output_dir)
     
     agent_url = f"http://{config['server']['public_host']}:{config['server']['port']}"
