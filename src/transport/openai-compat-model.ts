@@ -579,7 +579,9 @@ function parseSSEData(raw: string): SSEChunk | null {
             ? (event.data as Record<string, unknown>)
             : {};
         const unmappedSteps = Array.isArray(dataObj.unmapped_steps)
-          ? (dataObj.unmapped_steps as string[])
+          ? (dataObj.unmapped_steps as unknown[])
+              .map((s) => (typeof s === 'string' || typeof s === 'number' ? String(s) : null))
+              .filter((s): s is string => s !== null)
           : [];
         const message =
           typeof event.eventMessage === 'string' && event.eventMessage.length > 0
