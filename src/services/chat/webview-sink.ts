@@ -94,7 +94,10 @@ const EVENT_HANDLERS: Record<string, EventHandler> = {
  * @param onExecutionPayloadReady - Optional callback invoked on the extension host
  *   when an execution_payload_ready event arrives (e.g. to write a journey file)
  * @param onStepCompleted - Optional callback invoked when a step completes with markdown output
+ * @param onConversationTitle - Optional callback invoked when a conversation title is available
  * @param onStepStarted - Optional callback invoked when a step begins executing
+ * @param onJourneyThinking - Optional callback invoked when the journey is in a thinking state
+ * @param onExecutionBlocked - Optional callback invoked when execution is blocked due to unmapped steps
  * @returns EventSink implementation for the brain turn orchestrator
  */
 export function createWebviewSink(
