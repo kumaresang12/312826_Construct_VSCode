@@ -9,6 +9,7 @@
 
 import * as vscode from 'vscode';
 import { createProject } from '../../project/manager';
+import { setProjectMeta } from '../../storage/projectStorage';
 import { getRecentProjects, removeProject, trackProject } from '../../project/recent-projects';
 import { VsCodeProjectRepository } from '../../project/vscode-repository';
 import { getWebviewHtml } from '../webview-html';
@@ -30,6 +31,7 @@ const HOME_PANEL_TITLE = 'Construct Home';
 export function createHomePanel(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
+  extensionContext: vscode.ExtensionContext,
   viewColumn: vscode.ViewColumn = vscode.ViewColumn.One
 ): vscode.WebviewPanel {
   const panel = vscode.window.createWebviewPanel(HOME_VIEW_TYPE, HOME_PANEL_TITLE, viewColumn, {
@@ -37,7 +39,7 @@ export function createHomePanel(
     localResourceRoots: [extensionUri],
   });
 
-  void setupHomeWebview(panel.webview, extensionUri, globalState);
+  void setupHomeWebview(panel.webview, extensionUri, globalState, extensionContext);
   return panel;
 }
 
@@ -48,7 +50,8 @@ export function createHomePanel(
 async function setupHomeWebview(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
-  globalState: vscode.Memento
+  globalState: vscode.Memento,
+  extensionContext: vscode.ExtensionContext
 ): Promise<void> {
   webview.html = await getWebviewHtml(webview, extensionUri, 'home', vscode.l10n.bundle);
 
@@ -57,7 +60,7 @@ async function setupHomeWebview(
     ((msg: Record<string, unknown>) => void | Promise<void>) | undefined
   > = {
     ready: () => sendRecentProjects(webview, globalState),
-    createProject: (msg) => handleCreateProject(extensionUri, globalState, msg.name as string),
+    createProject: (msg) => handleCreateProject(extensionUri, globalState, extensionContext, msg.name as string),
     openProject: (msg) => handleOpenProject(globalState, msg.folderUri as string),
     removeProject: (msg) => handleRemoveProject(webview, globalState, msg.folderUri as string),
   };
@@ -84,6 +87,7 @@ const DEFAULT_ASL_URL = 'https://dev01.riai-le.accenture.com/riai/construct-auxi
 async function handleCreateProject(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
+  extensionContext: vscode.ExtensionContext,
   name: string
 ): Promise<void> {
   const folders = await vscode.window.showOpenDialog({
@@ -97,7 +101,21 @@ async function handleCreateProject(
   const welcomeUri = vscode.Uri.joinPath(extensionUri, 'resources/WELCOME.md');
   const welcomeContent = Buffer.from(await vscode.workspace.fs.readFile(welcomeUri)).toString();
   const repo = new VsCodeProjectRepository(folders[0]);
-  await createProject(repo, name, DEFAULT_BACKEND_URL, welcomeContent, DEFAULT_ASL_URL);
+  const config = await createProject(repo, name, DEFAULT_BACKEND_URL, welcomeContent, DEFAULT_ASL_URL);
+  // Persist authoritative metadata into extension globalState keyed by the
+  // project folder URI so the new window can read it when it opens.
+  try {
+    await setProjectMeta(extensionContext, {
+      projectId: config.name,
+      name: config.name,
+      createdAt: config.createdAt,
+      backendUrl: config.backendUrl,
+      auxiliaryServiceUrl: config.auxiliaryServiceUrl,
+      projectHash: config.projectHash,
+    }, folders[0]);
+  } catch {
+    // ignore failures
+  }
   await trackProject(globalState, name, folders[0].toString(), DEFAULT_BACKEND_URL);
   vscode.commands.executeCommand('vscode.openFolder', folders[0]);
 }
@@ -130,7 +148,8 @@ async function handleRemoveProject(
 export class HomePanelSerializer implements vscode.WebviewPanelSerializer {
   constructor(
     private readonly extensionUri: vscode.Uri,
-    private readonly globalState: vscode.Memento
+    private readonly globalState: vscode.Memento,
+    private readonly extensionContext: vscode.ExtensionContext
   ) {}
 
   /**
@@ -143,6 +162,6 @@ export class HomePanelSerializer implements vscode.WebviewPanelSerializer {
       enableScripts: true,
       localResourceRoots: [this.extensionUri],
     };
-    await setupHomeWebview(webviewPanel.webview, this.extensionUri, this.globalState);
+    await setupHomeWebview(webviewPanel.webview, this.extensionUri, this.globalState, this.extensionContext);
   }
 }

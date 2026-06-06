@@ -13,6 +13,7 @@ import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
 import { runStartupBehavior } from './host/startup';
 import type { McpServerConfig } from './mcp/types';
 import { readProject } from './project/manager';
+import { getProjectMeta, setProjectMeta } from './storage/projectStorage';
 import { trackProject } from './project/recent-projects';
 import { VsCodeProjectRepository } from './project/vscode-repository';
 import { configureHubFetch, hubFetch } from './transport/hub-fetch';
@@ -177,7 +178,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.window.registerWebviewPanelSerializer(
       HOME_VIEW_TYPE,
-      new HomePanelSerializer(extensionUri, context.globalState)
+      new HomePanelSerializer(extensionUri, context.globalState, context)
     ),
     vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),
@@ -210,7 +211,32 @@ export function activate(context: vscode.ExtensionContext): void {
         }
 
         const repo = new VsCodeProjectRepository(workspaceFolder);
-        const project = await readProject(repo);
+        let project = await readProject(repo);
+        if (!project) {
+          // If no .construct file, try to read authoritative metadata from extension storage
+          try {
+            const stored = getProjectMeta(context, workspaceFolder);
+            if (stored) {
+              project = stored as any;
+            }
+          } catch {
+            // ignore
+          }
+        } else {
+          // Persist file-based project into workspace storage for future resilience
+          try {
+            await setProjectMeta(context, {
+              projectId: project.name,
+              name: project.name,
+              createdAt: project.createdAt,
+              backendUrl: project.backendUrl,
+              auxiliaryServiceUrl: project.auxiliaryServiceUrl,
+              projectHash: project.projectHash,
+            }, workspaceFolder);
+          } catch {
+            // ignore
+          }
+        }
         if (project) {
           // Wire ASL URL into the auth provider so it can reach the ASL for
           // token operations.  Must happen before any auth call.
@@ -250,9 +276,7 @@ export function activate(context: vscode.ExtensionContext): void {
     })();
   }
 
-  runStartupBehavior(extensionUri, context.globalState, workspaceFolder, () =>
-    chatViewProvider.reveal()
-  );
+  runStartupBehavior(extensionUri, context.globalState, workspaceFolder, () => chatViewProvider.reveal(), context);
 }
 
 /**

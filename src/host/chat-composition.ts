@@ -16,6 +16,8 @@ import { buildJourneyFromPayload } from '../journey/from-execution-payload';
 import { JOURNEY_EXTENSION } from '../journey/schema';
 import { McpClientManager } from '../mcp/client-manager';
 import { readProject } from '../project/manager';
+import { getProjectMeta } from '../storage/projectStorage';
+import type { ProjectConfig } from '../project/schema';
 import type { ProjectRepository } from '../project/repository';
 import { createProjectStateChecker } from '../project/state-checker';
 import { VsCodeProjectRepository } from '../project/vscode-repository';
@@ -190,13 +192,25 @@ export function createChatComposition(
     return createAnthropicModelPort(client);
   };
 
-  const getBackendUrl = async (): Promise<string | undefined> => {
-    // Chat stream always goes directly to Integration Hub via project.backendUrl.
-    // The ASL (construct.aslUrl) is used only for auth/token-exchange — never for chat.
-    if (!repo) {
-      return undefined;
+  const getProjectConfig = async (): Promise<ProjectConfig | undefined> => {
+    // Try extension globalState first (new projects without .construct file).
+    const stored = getProjectMeta(context, workspaceFolder);
+    if (stored?.backendUrl) {
+      return {
+        name: stored.name ?? stored.projectId,
+        createdAt: stored.createdAt ?? new Date().toISOString(),
+        backendUrl: stored.backendUrl,
+        auxiliaryServiceUrl: stored.auxiliaryServiceUrl,
+        projectHash: stored.projectHash,
+      } as ProjectConfig;
     }
-    const project = await readProject(repo);
+    // Fallback: read .construct file (old projects).
+    if (!repo) { return undefined; }
+    return readProject(repo);
+  };
+
+  const getBackendUrl = async (): Promise<string | undefined> => {
+    const project = await getProjectConfig();
     return project?.backendUrl;
   };
 
@@ -903,6 +917,7 @@ export function createChatComposition(
     onConversationTitle,
     onStepStarted,
     onJourneyThinking,
+    getProjectConfig,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher };

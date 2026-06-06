@@ -8,6 +8,7 @@ import { readProject } from '../project/manager';
 import { WELCOME_FILE } from '../project/schema';
 import { VsCodeProjectRepository } from '../project/vscode-repository';
 import { createHomePanel } from '../views/home/provider';
+import type { ExtensionContext } from 'vscode';
 
 /**
  * Initial delay (ms) before closing Cursor/Copilot sidebar panels.
@@ -37,8 +38,8 @@ function hasOpenEditors(): boolean {
   return vscode.window.tabGroups.activeTabGroup.activeTab !== undefined;
 }
 
-function openHome(extensionUri: vscode.Uri, globalState: vscode.Memento): void {
-  createHomePanel(extensionUri, globalState);
+function openHome(extensionUri: vscode.Uri, globalState: vscode.Memento, extensionContext: ExtensionContext): void {
+  createHomePanel(extensionUri, globalState, extensionContext);
 }
 
 /**
@@ -56,7 +57,8 @@ export function runStartupBehavior(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
   workspaceFolder: vscode.Uri | undefined,
-  openChat?: () => void
+  openChat?: () => void,
+  extensionContext?: ExtensionContext
 ): void {
   // Always close the secondary sidebar (Copilot / Cursor) and auxiliary bar on
   // startup — even when editors are already restored from the previous session.
@@ -75,7 +77,7 @@ export function runStartupBehavior(
 
   const openWelcomeOrHomeOrChat = async (): Promise<void> => {
     if (!workspaceFolder) {
-      openHome(extensionUri, globalState);
+      openHome(extensionUri, globalState, extensionContext!);
       return;
     }
     const welcomeUri = vscode.Uri.joinPath(workspaceFolder, WELCOME_FILE);
@@ -98,7 +100,7 @@ export function runStartupBehavior(
       // Fall through to Home if no project
     }
     if (!welcomeExists) {
-      openHome(extensionUri, globalState);
+      openHome(extensionUri, globalState, extensionContext!);
     }
   };
 

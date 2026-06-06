@@ -46,8 +46,6 @@ export async function createProject(
     ...(auxiliaryServiceUrl ? { auxiliaryServiceUrl } : {}),
     projectHash: computeProjectHash(name, createdAt),
   };
-
-  await repo.writeConfig(config);
   await repo.writeWelcomeFile(welcomeContent);
   await repo.initGitRepo();
 

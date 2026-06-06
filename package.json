@@ -129,6 +129,14 @@
       {
         "command": "construct.resetClientBinding",
         "title": "%construct.command.resetBinding%"
+      },
+      {
+        "command": "construct.showProjectInfo",
+        "title": "%construct.command.showProjectInfo%"
+      },
+      {
+        "command": "construct.editProjectSettings",
+        "title": "%construct.command.editProjectSettings%"
       }
     ],
     "menus": {
@@ -171,6 +179,16 @@
           "type": "boolean",
           "default": false,
           "description": "Use scripted mock responses for Ask Mode during frontend development. Defaults to false so Ask Mode uses the Integration Hub backend."
+        },
+        "construct.backendUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Dev override for the Integration Hub backend URL. When set, overrides the authoritative backendUrl stored in extension workspace storage."
+        },
+        "construct.auxiliaryServiceUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Dev override for the Auxiliary Service URL. When set, overrides the authoritative auxiliaryServiceUrl stored in extension workspace storage."
         }
       }
     }
