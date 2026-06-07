@@ -10,6 +10,8 @@ import { HUB_KEY_SECRET } from '../util/secrets';
 import type { ChatViewProvider } from '../views/chat/view-provider';
 import type { ExtensionsViewProvider } from '../views/extensions/provider';
 import { createHomePanel } from '../views/home/provider';
+import { editProjectSettings } from './project-settings';
+import { showProjectInfo } from './project-info';
 import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
 
 /**
@@ -100,6 +102,14 @@ export function registerCommands(
 
     vscode.commands.registerCommand('construct.resetClientBinding', () => {
       void chatViewProvider.resetClientBinding();
-    })
+    }),
+
+    vscode.commands.registerCommand('construct.editProjectSettings', () => {
+      void editProjectSettings(context.workspaceState);
+    }),
+
+    vscode.commands.registerCommand('construct.showProjectInfo', () => {
+      void showProjectInfo(context.workspaceState);
+    }),
   );
 }

@@ -20,8 +20,8 @@ export const CLIENT_PURPOSE_SAMPLING = "sampling";
 /** Error prefix when no workspace folder is open. */
 const ERR_NO_WORKSPACE = "No workspace folder for";
 
-/** Error prefix when no .construct project exists. */
-const ERR_NO_CONSTRUCT = "No .construct project for";
+/** Error prefix when no project configuration exists. */
+const ERR_NO_PROJECT = "No project configuration for";
 
 /**
  * Resolves a configured Anthropic client for the current workspace project.
@@ -45,10 +45,10 @@ export async function resolveWorkspaceClient(
     throw new Error(`${ERR_NO_WORKSPACE} ${purpose}`);
   }
 
-  const repo = new VsCodeProjectRepository(workspaceFolder);
+  const repo = new VsCodeProjectRepository(workspaceFolder, context.workspaceState);
   const project = await readProject(repo);
   if (!project) {
-    throw new Error(`${ERR_NO_CONSTRUCT} ${purpose}`);
+    throw new Error(`${ERR_NO_PROJECT} ${purpose}`);
   }
 
   const authMode = vscode.workspace.getConfiguration("construct").get<string>("authMode", "keycloak");

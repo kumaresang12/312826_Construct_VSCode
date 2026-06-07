@@ -99,6 +99,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onJourneyThinking?: () => void,
+    private readonly workspaceState?: vscode.Memento,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -156,7 +157,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             }
             // Block free-text sends until a client binding is verified in .rai/.tenant.
             if (this.workspaceFolder) {
-              const repo = new VsCodeProjectRepository(this.workspaceFolder);
+              const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
               void readProject(repo).then(async (project) => {
                 if (!project?.projectHash) {
                   // No project at all — let the turn through.
@@ -621,7 +622,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.workspaceFolder) {
       return;
     }
-    const repo = new VsCodeProjectRepository(this.workspaceFolder);
+    const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
     const project = await readProject(repo);
 
     if (project?.projectHash) {
@@ -705,7 +706,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this._pendingClients = [];
 
         if (!this.workspaceFolder) return;
-        const repo = new VsCodeProjectRepository(this.workspaceFolder);
+        const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
         const project = await readProject(repo);
         if (!project?.projectHash) return;
 
@@ -775,7 +776,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.workspaceFolder) {
       return;
     }
-    const repo = new VsCodeProjectRepository(this.workspaceFolder);
+    const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
     await resetTenantBinding(repo);
     // Reset selection state so the picker flow starts clean.
     this._selectionState = 'idle';

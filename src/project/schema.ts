@@ -1,5 +1,5 @@
 /**
- * Project config schema and types. Validates `.construct` file contents.
+ * Project config schema and types.
  * @module project/schema
  */
 
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { mcpServerConfigSchema } from '../mcp/types';
 
 /**
- * Zod schema for the `.construct` project metadata file.
+ * Zod schema for project metadata stored in VS Code's Memento (workspaceState).
  *
  * Validates optional `id`, project `name`, creation timestamp, `backendUrl`,
  * and optional `mcpServers`.
@@ -25,18 +25,27 @@ export const projectSchema = z.object({
 });
 
 /**
- * Parsed and validated project configuration from a `.construct` file.
+ * Parsed and validated project configuration stored in Memento.
  *
  * Guaranteed to have valid `name`, `createdAt`, and `backendUrl`.
  * `id` and `mcpServers` are optional and validated when present.
  */
 export type ProjectConfig = z.infer<typeof projectSchema>;
 
+/** Memento key (workspaceState) for the active project configuration. */
+export const WORKSPACE_PROJECT_CONFIG_KEY = 'construct.projectConfig';
+
 /**
- * Filename for project metadata in the workspace root.
- * Each Construct project folder contains exactly one `.construct` file.
+ * Memento key (globalState) for a project config that was just created and
+ * is awaiting the new workspace to activate and claim it.
  */
-export const PROJECT_FILE = '.construct';
+export const PENDING_PROJECT_CONFIG_KEY = 'construct.pendingProjectConfig';
+
+/** Shape of the globalState pending-config handoff record. */
+export interface PendingProjectConfig {
+  folderUri: string;
+  config: ProjectConfig;
+}
 
 /** Filename for the welcome guide created alongside each new project. */
 export const WELCOME_FILE = 'WELCOME.md';

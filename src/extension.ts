@@ -15,6 +15,7 @@ import type { McpServerConfig } from './mcp/types';
 import { readProject } from './project/manager';
 import { trackProject } from './project/recent-projects';
 import { VsCodeProjectRepository } from './project/vscode-repository';
+import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from './project/schema';
 import { configureHubFetch, hubFetch } from './transport/hub-fetch';
 import { configureAslFetch } from './transport/asl-fetch';
 import { toErrorMessage } from './util/errors';
@@ -209,7 +210,19 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         }
 
-        const repo = new VsCodeProjectRepository(workspaceFolder);
+        const repo = new VsCodeProjectRepository(workspaceFolder, context.workspaceState);
+
+        // Activation handoff: if a pending config was staged during project creation
+        // and it targets this workspace folder, claim it into workspaceState now.
+        const pending = context.globalState.get<PendingProjectConfig>(PENDING_PROJECT_CONFIG_KEY);
+        if (pending) {
+          if (pending.folderUri === workspaceFolder.toString()) {
+            await repo.writeConfig(pending.config);
+          }
+          // Always clear the pending slot — stale data must never leak.
+          await context.globalState.update(PENDING_PROJECT_CONFIG_KEY, undefined);
+        }
+
         const project = await readProject(repo);
         if (project) {
           // Wire ASL URL into the auth provider so it can reach the ASL for
@@ -244,14 +257,14 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (error) {
         logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);
         void vscode.window.showErrorMessage(
-          vscode.l10n.t('Construct: Failed to read .construct project file — it may be corrupted. {0}', toErrorMessage(error))
+          vscode.l10n.t('Construct: Failed to read project configuration — it may be corrupted. {0}', toErrorMessage(error))
         );
       }
     })();
   }
 
   runStartupBehavior(extensionUri, context.globalState, workspaceFolder, () =>
-    chatViewProvider.reveal()
+    chatViewProvider.reveal(), context.workspaceState
   );
 }
 

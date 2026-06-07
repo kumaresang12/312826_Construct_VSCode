@@ -6,7 +6,7 @@
 
 import * as vscode from "vscode";
 import { writeTextDocumentAndSave } from "../util/write-text-document";
-import { projectSchema, PROJECT_FILE, WELCOME_FILE, type ProjectConfig } from "./schema";
+import { projectSchema, WORKSPACE_PROJECT_CONFIG_KEY, WELCOME_FILE, type ProjectConfig } from "./schema";
 import { tenantBindingSchema, RAI_DIR, TENANT_BINDING_FILE, type TenantBinding } from "./tenant-binding";
 import type { ProjectRepository } from "./repository";
 import { initProjectGitRepo } from "./git-service";
@@ -14,41 +14,43 @@ import { initProjectGitRepo } from "./git-service";
 /**
  * VSCode-backed implementation of {@link ProjectRepository}.
  *
- * Uses `workspace.fs` for file I/O and spawns `git` via `child_process`
- * for repository initialization.
+ * Uses `workspaceState` Memento for project config persistence, `workspace.fs`
+ * for file I/O, and spawns `git` via `child_process` for repository initialization.
  */
 export class VsCodeProjectRepository implements ProjectRepository {
-  /** @param folder - Workspace root URI containing the `.construct` file */
-  constructor(private readonly folder: vscode.Uri) {}
+  /**
+   * @param folder - Workspace root URI
+   * @param workspaceState - Per-workspace Memento for project config storage.
+   *   Required for readConfig/writeConfig; optional when the repo is only used
+   *   for file operations (e.g. writeWelcomeFile, initGitRepo during creation).
+   */
+  constructor(
+    private readonly folder: vscode.Uri,
+    private readonly workspaceState?: vscode.Memento
+  ) {}
 
   /**
-   * Reads and validates the `.construct` project config.
+   * Reads and validates the project config from workspaceState Memento.
    *
-   * @returns Parsed config, or `undefined` if the file does not exist
-   * @throws {SyntaxError} If the file contains invalid JSON
-   * @throws {import("zod").ZodError} If the JSON does not match the project schema
+   * @returns Parsed config, or `undefined` if not present or workspaceState unavailable
+   * @throws {import("zod").ZodError} If the stored value does not match the project schema
    */
   async readConfig(): Promise<ProjectConfig | undefined> {
-    const fileUri = vscode.Uri.joinPath(this.folder, PROJECT_FILE);
-    let data: Uint8Array;
-    try {
-      data = await vscode.workspace.fs.readFile(fileUri);
-    } catch (err) {
-      if (err instanceof vscode.FileSystemError && err.code === 'FileNotFound') {
-        return undefined;
-      }
-      throw err;
+    if (!this.workspaceState) {
+      return undefined;
     }
-    const json = JSON.parse(Buffer.from(data).toString());
-    return projectSchema.parse(json);
+    const raw = this.workspaceState.get<unknown>(WORKSPACE_PROJECT_CONFIG_KEY);
+    if (raw === undefined || raw === null) {
+      return undefined;
+    }
+    return projectSchema.parse(raw);
   }
 
   async writeConfig(config: ProjectConfig): Promise<void> {
-    const fileUri = vscode.Uri.joinPath(this.folder, PROJECT_FILE);
-    await writeTextDocumentAndSave(
-      fileUri,
-      JSON.stringify(config, null, 2),
-    );
+    if (!this.workspaceState) {
+      throw new Error('VsCodeProjectRepository: workspaceState is required to write project config');
+    }
+    await this.workspaceState.update(WORKSPACE_PROJECT_CONFIG_KEY, config);
   }
 
   async readTenantBinding(): Promise<TenantBinding | undefined> {

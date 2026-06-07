@@ -129,6 +129,14 @@
       {
         "command": "construct.resetClientBinding",
         "title": "%construct.command.resetBinding%"
+      },
+      {
+        "command": "construct.editProjectSettings",
+        "title": "%construct.command.editProjectSettings%"
+      },
+      {
+        "command": "construct.showProjectInfo",
+        "title": "%construct.command.showProjectInfo%"
       }
     ],
     "menus": {
