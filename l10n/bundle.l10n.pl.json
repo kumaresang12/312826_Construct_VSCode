@@ -46,7 +46,7 @@
   "Construct": "Construct",
   "Construct MCP": "Construct MCP",
   "Construct: Could not fetch scope token — {0}": "Construct: Nie można pobrać tokenu zakresu — {0}",
-  "Construct: Failed to read .construct project file — it may be corrupted. {0}": "Construct: Nie można odczytać pliku projektu .construct — może być uszkodzony. {0}",
+  "Construct: Failed to read project configuration — it may be corrupted. {0}": "Construct: Nie można odczytać konfiguracji projektu — może być uszkodzona. {0}",
   "Construct: Sign in failed — {0}": "Construct: Logowanie nie powiodło się — {0}",
   "Construct: Signed out successfully.": "Construct: Wylogowano pomyślnie.",
   "Contact IT Support": "Skontaktuj się z pomocą techniczną IT",
