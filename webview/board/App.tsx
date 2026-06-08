@@ -733,6 +733,8 @@ export function App() {
 
   return (
     <div className="board-root">
+      {/* ── Scrollable board area (header + phases) ── */}
+      <div className="board-scroll-area">
       {/* ── Header ── */}
       <div className="board-header">
         <div className="board-header__title-row">
@@ -837,6 +839,8 @@ export function App() {
             </button>
           </>
         )}
+      </div>
+      {/* ── End scrollable board area ── */}
       </div>
 
       {selectedActivity && (
