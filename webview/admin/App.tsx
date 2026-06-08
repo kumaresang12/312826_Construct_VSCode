@@ -5,7 +5,7 @@
  * collecting only essential information in a user-friendly manner.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import './styles.css';
 
 // Acquire VS Code API (only call once)
@@ -17,7 +17,7 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-type Step = 'identity' | 'instructions' | 'model' | 'intelligence';
+type Step = 'identity' | 'instructions' | 'model' | 'intelligence' | 'build';
 type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 
 interface AgentConfig {
@@ -78,6 +78,9 @@ const QUICK_TEMPLATES = [
 
 const App: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<Step>('identity');
+  const [agentCreated, setAgentCreated] = useState(false);
+  const [createdAgentId, setCreatedAgentId] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
     description: '',
@@ -99,6 +102,27 @@ const App: React.FC = () => {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const message = event.data;
+      if (message.type === 'agentCreated') {
+        setAgentCreated(true);
+        setCreatedAgentId(message.agent_id ?? '');
+        setCurrentStep('build');
+        setIsSubmitting(false);
+      } else if (message.type === 'error') {
+        setIsSubmitting(false);
+        const serverErrors = message.errors as string[] | undefined;
+        if (serverErrors?.length) {
+          setErrors({ submit: serverErrors.join('. ') });
+        }
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
 
   const validateStep = useCallback((step: Step): boolean => {
     const newErrors: Record<string, string> = {};
@@ -200,7 +224,7 @@ const App: React.FC = () => {
     } else if (currentStep === 'model' && validateStep('model')) {
       setCurrentStep('intelligence');
     } else if (currentStep === 'intelligence' && validateStep('intelligence')) {
-      // Submit
+      // Submit agent creation, then move to build step
       handleSubmit();
     }
   }, [currentStep, validateStep, config]);
@@ -212,12 +236,20 @@ const App: React.FC = () => {
       setCurrentStep('instructions');
     } else if (currentStep === 'intelligence') {
       setCurrentStep('model');
+    } else if (currentStep === 'build') {
+      setCurrentStep('intelligence');
     }
   }, [currentStep]);
 
   const handleSubmit = useCallback(() => {
     console.log('[AdminWebview] Submitting config:', config);
-    
+    setIsSubmitting(true);
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next.submit;
+      return next;
+    });
+
     // Build simplified config for adapter
     const simpleConfig = {
       name: config.name,
@@ -237,6 +269,30 @@ const App: React.FC = () => {
       config: simpleConfig,
     });
   }, [config]);
+
+  const handleBuild = useCallback(() => {
+    console.log('[AdminWebview] Building agent:', createdAgentId);
+    vscode.postMessage({
+      type: 'buildAdaptiveAgent',
+      agent_id: createdAgentId,
+    });
+  }, [createdAgentId]);
+
+  const handleDeploy = useCallback(() => {
+    console.log('[AdminWebview] Deploying agent:', createdAgentId);
+    vscode.postMessage({
+      type: 'deployAdaptiveAgent',
+      agent_id: createdAgentId,
+    });
+  }, [createdAgentId]);
+
+  const handleTest = useCallback(() => {
+    console.log('[AdminWebview] Testing agent:', createdAgentId);
+    vscode.postMessage({
+      type: 'testAdaptiveAgent',
+      agent_id: createdAgentId,
+    });
+  }, [createdAgentId]);
 
   const applyTemplate = useCallback((template: typeof QUICK_TEMPLATES[0]) => {
     setConfig(prev => ({
@@ -308,10 +364,10 @@ const App: React.FC = () => {
   }, []);
 
   const getStepNumber = (step: Step): number => {
-    return { identity: 1, instructions: 2, model: 3, intelligence: 4 }[step];
+    return { identity: 1, instructions: 2, model: 3, intelligence: 4, build: 5 }[step];
   };
 
-  const progress = Math.round((getStepNumber(currentStep) / 4) * 100);
+  const progress = Math.round((getStepNumber(currentStep) / 5) * 100);
 
   return (
     <div className="wizard-container">
@@ -351,12 +407,20 @@ const App: React.FC = () => {
             <span className="step-label">Model</span>
           </button>
           <button
-            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''}`}
+            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''} ${getStepNumber(currentStep) > 4 ? 'completed' : ''}`}
             onClick={() => getStepNumber(currentStep) > 3 && setCurrentStep('intelligence')}
             disabled={getStepNumber(currentStep) < 4}
           >
             <span className="step-number">4</span>
             <span className="step-label">Intelligence</span>
+          </button>
+          <button
+            className={`step-item ${currentStep === 'build' ? 'active' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 4 && setCurrentStep('build')}
+            disabled={getStepNumber(currentStep) < 5}
+          >
+            <span className="step-number">5</span>
+            <span className="step-label">Build</span>
           </button>
         </nav>
       </div>
@@ -883,21 +947,63 @@ const App: React.FC = () => {
           </div>
         )}
 
-        <div className="wizard-actions">
-          <button
-            className="btn-secondary"
-            onClick={handlePrevious}
-            disabled={currentStep === 'identity'}
-          >
-            Previous
-          </button>
-          <button
-            className="btn-primary"
-            onClick={handleNext}
-          >
-            {currentStep === 'intelligence' ? 'Create Agent' : 'Next'}
-          </button>
-        </div>
+        {currentStep === 'build' && (
+          <div className="step-content">
+            <div className="step-header">
+              <div className="success-icon">✓</div>
+              <h2>Agent Created Successfully!</h2>
+              <p className="step-description">
+                Your agent <strong>{config.name}</strong> has been configured.
+                {createdAgentId && <><br/>Agent ID: <code>{createdAgentId}</code></>}
+              </p>
+            </div>
+
+            <div className="build-section">
+              <h3>Build Your Agent</h3>
+              <p>Build a Docker image for your agent to prepare it for deployment.</p>
+              
+              <button className="btn-primary" onClick={handleBuild}>
+                🔨 Build Agent
+              </button>
+              
+              <div className="build-info">
+                <p><strong>What happens next?</strong></p>
+                <ul>
+                  <li>A Docker image will be built using Minikube's Docker environment</li>
+                  <li>The image will contain your agent's code and dependencies</li>
+                  <li>Once built, you can deploy the agent to Kubernetes</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {errors.submit && (
+          <div className="error-text" style={{ marginBottom: '1rem' }}>
+            {errors.submit}
+          </div>
+        )}
+
+        {currentStep !== 'build' && (
+          <div className="wizard-actions">
+            <button
+              className="btn-secondary"
+              onClick={handlePrevious}
+              disabled={currentStep === 'identity'}
+            >
+              Previous
+            </button>
+            <button
+              className="btn-primary"
+              onClick={handleNext}
+              disabled={isSubmitting}
+            >
+              {currentStep === 'intelligence'
+                ? (isSubmitting ? 'Creating...' : 'Create Agent')
+                : 'Next'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

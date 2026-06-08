@@ -753,17 +753,7 @@ async def deploy_agent_k8s(
     if env_data:
         _create_configmap_kubectl(configmap_name, namespace, env_data)
     
-    # Step 2: Create Secret from runtime_secrets
-    secret_data = runtime_secrets or {}
-    
-    # Also read secrets from .env file
-    if env_file.exists():
-        with open(env_file, "r") as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    key, value = line.split("=", 1)
-              Prepare Secret data (credentials)
+    # Step 2: Prepare Secret data (credentials)
     secret_data = runtime_secrets or {}
     
     # If agent_folder provided, also read secrets from .env file
@@ -780,7 +770,17 @@ async def deploy_agent_k8s(
                         # Include secrets in Secret resource
                         if any(secret_key in key.upper() for secret_key in ["KEY", "SECRET", "PASSWORD", "TOKEN"]):
                             if key not in secret_data:  # Don't override runtime_secrets
-            port=agent_port,
+                                secret_data[key] = value
+    
+    if secret_data:
+        _create_secret_kubectl(secret_name, namespace, secret_data)
+    
+    # Step 3: Create Deployment
+    deployment_yaml = _generate_deployment_yaml(
+        name=deployment_name,
+        namespace=namespace,
+        image=image_name,
+        port=agent_port,
         agent_id=k8s_name,  # Use sanitized k8s_name (no underscores)
         configmap_name=configmap_name if env_data else None,
         secret_name=secret_name if secret_data else None
@@ -1055,7 +1055,11 @@ def _apply_yaml_kubectl(yaml_content: str) -> None:
         
     except subprocess.CalledProcessError as e:
         logger.error(f"Failed to apply YAML: {e.stderr}")
-        raid: str,
+        raise RuntimeError(f"Failed to apply YAML: {e.stderr}")
+
+
+async def test_agent_k8s(
+    agent_id: str,
     agent_port: int,
     test_message: str,
     namespace: str = "adaptive-agents",
@@ -1077,10 +1081,6 @@ def _apply_yaml_kubectl(yaml_content: str) -> None:
         RuntimeError: If port-forward or agent communication fails
     """
     from services.kubernetes.k8s_client import start_port_forward, stop_port_forward
-        config = json.load(f)
-    
-    agent_id = config["agent"]["id"]
-    agent_port = config["server"]["port"]
     
     # Sanitize agent_id for Kubernetes (no underscores allowed)
     k8s_name = agent_id.replace("_", "-")

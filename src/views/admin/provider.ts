@@ -25,6 +25,10 @@ let pendingSubmitHandler:
   | ((config: Record<string, unknown>) => void | Promise<void>)
   | undefined = undefined;
 
+function agentIdFromConfigName(name: string): string {
+  return 'agent_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+}
+
 /**
  * Creates or reveals the Admin webview panel in the editor area.
  *
@@ -126,14 +130,72 @@ async function setupAdminWebview(
         // Submit the simple config directly to backend (backend will handle A2A transformation)
         if (pendingSubmitHandler) {
           await pendingSubmitHandler(simpleConfig);
-          // Close panel after successful submission
-          panel.dispose();
+          const agentId = agentIdFromConfigName(simpleConfig.name as string);
+          panel.webview.postMessage({
+            type: 'agentCreated',
+            agent_id: agentId,
+          });
         }
       } catch (error) {
         console.error('[AdminPanel] Error processing config:', error);
         panel.webview.postMessage({
           type: 'error',
           errors: [error instanceof Error ? error.message : 'Unknown error occurred'],
+        });
+      }
+    },
+    buildAdaptiveAgent: async (msg) => {
+      const { agent_id } = msg;
+      console.log('[AdminPanel] Build agent requested:', agent_id);
+      
+      try {
+        // Send build command via journey action
+        await vscode.commands.executeCommand(
+          'construct.buildAdaptiveAgent',
+          { agent_id }
+        );
+        panel.dispose();
+      } catch (error) {
+        console.error('[AdminPanel] Error building agent:', error);
+        panel.webview.postMessage({
+          type: 'error',
+          errors: [error instanceof Error ? error.message : 'Failed to build agent'],
+        });
+      }
+    },
+    deployAdaptiveAgent: async (msg) => {
+      const { agent_id } = msg;
+      console.log('[AdminPanel] Deploy agent requested:', agent_id);
+      
+      try {
+        // Send deploy command via journey action
+        await vscode.commands.executeCommand(
+          'construct.deployAdaptiveAgent',
+          { agent_id }
+        );
+      } catch (error) {
+        console.error('[AdminPanel] Error deploying agent:', error);
+        panel.webview.postMessage({
+          type: 'error',
+          errors: [error instanceof Error ? error.message : 'Failed to deploy agent'],
+        });
+      }
+    },
+    testAdaptiveAgent: async (msg) => {
+      const { agent_id } = msg;
+      console.log('[AdminPanel] Test agent requested:', agent_id);
+      
+      try {
+        // Send test command via journey action
+        await vscode.commands.executeCommand(
+          'construct.testAdaptiveAgent',
+          { agent_id }
+        );
+      } catch (error) {
+        console.error('[AdminPanel] Error testing agent:', error);
+        panel.webview.postMessage({
+          type: 'error',
+          errors: [error instanceof Error ? error.message : 'Failed to test agent'],
         });
       }
     },
@@ -173,8 +235,13 @@ export class AdminPanelSerializer implements vscode.WebviewPanelSerializer {
 
     webviewPanel.webview.onDidReceiveMessage(async (message) => {
       if (message.type === 'submitAdaptiveAgentConfig' && pendingSubmitHandler) {
-        await pendingSubmitHandler(message.config as Record<string, unknown>);
-        webviewPanel.dispose();
+        const simpleConfig = message.config as Record<string, unknown>;
+        await pendingSubmitHandler(simpleConfig);
+        const agentId = agentIdFromConfigName(simpleConfig.name as string);
+        webviewPanel.webview.postMessage({
+          type: 'agentCreated',
+          agent_id: agentId,
+        });
       }
     });
 

@@ -1304,6 +1304,14 @@ const ENTRY_RENDERERS: Partial<Record<ChatEntry['type'], (entry: ChatEntry) => R
   },
 };
 
+/** Adaptive agent actions are handled via notifications — no journey action card in chat. */
+const ADAPTIVE_AGENT_JOURNEY_ACTIONS = new Set([
+  'configure_adaptive_agent',
+  'build_adaptive_agent',
+  'deploy_adaptive_agent',
+  'test_adaptive_agent',
+]);
+
 const JOURNEY_ACTION_BUILDERS: Record<
   string,
   (base: JourneyActionBase, msg: JourneyActionMsg) => ChatEntry
@@ -1691,6 +1699,60 @@ function JourneyActionCard(props: JourneyActionCardProps) {
             <span>Custom configuration</span>
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (props.action === 'build_adaptive_agent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-tools" style={{ fontSize: 16, flexShrink: 0, color: '#0098ff' }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Build Adaptive Agent</div>
+            <div style={styles.journeyCardLabel}>{props.agent_id}</div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-package" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>Building Docker image</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'deploy_adaptive_agent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-rocket" style={{ fontSize: 16, flexShrink: 0, color: '#89d185' }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Deploy Adaptive Agent</div>
+            <div style={styles.journeyCardLabel}>{props.agent_id}</div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-vm" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>Deploying to Kubernetes</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (props.action === 'test_adaptive_agent') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-beaker" style={{ fontSize: 16, flexShrink: 0, color: '#c586c0' }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Test Adaptive Agent</div>
+            <div style={styles.journeyCardLabel}>{props.agent_id}</div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-check" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>Running agent tests</span>
+        </div>
       </div>
     );
   }
@@ -3095,8 +3157,8 @@ export function App() {
           setStreaming(true);
           setThinking(true);
           streamingSessionRef.current = sid;
-          // Skip displaying journey action card for adaptive agent configuration
-          if (msg.action !== 'configure_adaptive_agent') {
+          // Skip journey action cards for adaptive agent lifecycle actions
+          if (!ADAPTIVE_AGENT_JOURNEY_ACTIONS.has(msg.action)) {
             updateSessionEntries(sid, (prev) => {
               const base = { id: nextEntryId(), type: 'journeyAction' as const };
               const builder = JOURNEY_ACTION_BUILDERS[msg.action] ?? JOURNEY_ACTION_BUILDERS.add;

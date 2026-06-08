@@ -116,4 +116,16 @@ export type JourneyActionMeta =
       workflow_id?: string;
       step_number?: number;
       plan_version?: string;
+    }
+  | {
+      action: 'build_adaptive_agent';
+      agent_id: string;
+    }
+  | {
+      action: 'deploy_adaptive_agent';
+      agent_id: string;
+    }
+  | {
+      action: 'test_adaptive_agent';
+      agent_id: string;
     };

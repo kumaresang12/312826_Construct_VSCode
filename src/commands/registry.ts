@@ -146,6 +146,81 @@ export function registerCommands(
           console.error('[Commands] Error creating admin panel:', error);
         }
       }
+    ),
+
+    vscode.commands.registerCommand(
+      'construct.buildAdaptiveAgent',
+      async (params: { agent_id: string }) => {
+        console.log('[Commands] buildAdaptiveAgent called with:', params);
+        try {
+          const meta: JourneyActionMeta = {
+            action: 'build_adaptive_agent',
+            agent_id: params.agent_id,
+          };
+
+          const prompt = `ADAPTIVE_AGENT_BUILD ${JSON.stringify({ agent_id: params.agent_id })}`;
+
+          await vscode.commands.executeCommand(
+            SEND_JOURNEY_ACTION_CMD,
+            meta,
+            prompt,
+            undefined
+          );
+          console.log('[Commands] Build agent command dispatched');
+        } catch (error) {
+          console.error('[Commands] Error building agent:', error);
+        }
+      }
+    ),
+
+    vscode.commands.registerCommand(
+      'construct.deployAdaptiveAgent',
+      async (params: { agent_id: string }) => {
+        console.log('[Commands] deployAdaptiveAgent called with:', params);
+        try {
+          const meta: JourneyActionMeta = {
+            action: 'deploy_adaptive_agent',
+            agent_id: params.agent_id,
+          };
+
+          const prompt = `ADAPTIVE_AGENT_DEPLOY ${JSON.stringify({ agent_id: params.agent_id })}`;
+
+          await vscode.commands.executeCommand(
+            SEND_JOURNEY_ACTION_CMD,
+            meta,
+            prompt,
+            undefined
+          );
+          console.log('[Commands] Deploy agent command dispatched');
+        } catch (error) {
+          console.error('[Commands] Error deploying agent:', error);
+        }
+      }
+    ),
+
+    vscode.commands.registerCommand(
+      'construct.testAdaptiveAgent',
+      async (params: { agent_id: string }) => {
+        console.log('[Commands] testAdaptiveAgent called with:', params);
+        try {
+          const meta: JourneyActionMeta = {
+            action: 'test_adaptive_agent',
+            agent_id: params.agent_id,
+          };
+
+          const prompt = `ADAPTIVE_AGENT_TEST ${JSON.stringify({ agent_id: params.agent_id })}`;
+
+          await vscode.commands.executeCommand(
+            SEND_JOURNEY_ACTION_CMD,
+            meta,
+            prompt,
+            undefined
+          );
+          console.log('[Commands] Test agent command dispatched');
+        } catch (error) {
+          console.error('[Commands] Error testing agent:', error);
+        }
+      }
     )
   );
 }
