@@ -19,7 +19,7 @@ export const projectSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   backendUrl: z.string().url(),
   /** URL of the ASL (Auxiliary Service Layer) — owns Keycloak + Minio. */
-  auxiliaryServiceUrl: z.string().url().optional(),
+  auxiliaryServiceUrl: z.string().url(),
   projectHash: z.string().optional(),
   mcpServers: z.array(mcpServerConfigSchema).optional(),
 });
