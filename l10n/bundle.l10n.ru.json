@@ -46,7 +46,7 @@
   "Construct": "Construct",
   "Construct MCP": "Construct MCP",
   "Construct: Could not fetch scope token — {0}": "Construct: Не удалось получить токен области — {0}",
-  "Construct: Failed to read project configuration — it may be corrupted. {0}": "Construct: Не удалось прочитать конфигурацию проекта — возможно, она повреждена. {0}",
+  "Construct: Failed to read project configuration — it may be corrupted. {0}": "Construct: Не удалось прочитать конфигурацию проекта — возможно, она повреждена0}",
   "Construct: Sign in failed — {0}": "Construct: Ошибка входа — {0}",
   "Construct: Signed out successfully.": "Construct: Выход выполнен успешно.",
   "Contact IT Support": "Обратитесь в IT-поддержку",

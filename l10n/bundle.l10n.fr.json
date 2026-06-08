@@ -46,7 +46,7 @@
   "Construct": "Construct",
   "Construct MCP": "Construct MCP",
   "Construct: Could not fetch scope token — {0}": "Construct: Impossible de récupérer le jeton de portée — {0}",
-  "Construct: Failed to read project configuration — it may be corrupted. {0}": "Construct : Impossible de lire la configuration du projet — elle est peut-être corrompue. {0}",
+  "Construct: Failed to read project configuration — it may be corrupted. {0}": "Construct : Impossible de lire la configuration du projet — elle est peut-être corrompue0}",
   "Construct: Sign in failed — {0}": "Construct: Échec de la connexion — {0}",
   "Construct: Signed out successfully.": "Construct: Déconnexion réussie.",
   "Contact IT Support": "Contacter le support informatique",
