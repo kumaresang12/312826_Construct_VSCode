@@ -122,7 +122,14 @@ async function getBoardCombinedHtml(
     <button id="btn-journey" title="Journey graph view">&#9741; Journey</button>
   </div>
   <div id="board-root"></div>
-  <div id="journey-root" data-embedded="true" style="opacity:0;pointer-events:none"></div>
+  <!--
+    inert + pointer-events:none + opacity:0 on journey-root in board view.
+    "inert" is the browser-native guarantee: it disables ALL user interaction
+    (clicks, scroll, focus) on the element and every descendant, regardless of
+    any pointer-events:auto set by ReactFlow's internal pane elements.
+    CSS pointer-events:none alone is not enough because children can override it.
+  -->
+  <div id="journey-root" data-embedded="true" style="opacity:0;pointer-events:none" inert></div>
   <script nonce="${nonce}">
     (function() {
       // VS Code overwrites <body class="..."> with its own theme classes.
@@ -143,16 +150,24 @@ async function getBoardCombinedHtml(
         // visibility:visible on its internal elements, which would override a
         // parent's visibility:hidden and cause the journey graph to bleed through
         // into the board view. opacity:0 is multiplicative and cannot be overridden.
+        //
+        // "inert" completely disables all user interaction (click, scroll, focus,
+        // pointer events) on the inactive root and all its children at the browser
+        // level — no child CSS or JS can override this.
         if (view === 'journey') {
           boardRoot.style.opacity = '0';
           boardRoot.style.pointerEvents = 'none';
+          boardRoot.setAttribute('inert', '');
           journeyRoot.style.opacity = '';
           journeyRoot.style.pointerEvents = '';
+          journeyRoot.removeAttribute('inert');
         } else {
           boardRoot.style.opacity = '';
           boardRoot.style.pointerEvents = '';
+          boardRoot.removeAttribute('inert');
           journeyRoot.style.opacity = '0';
           journeyRoot.style.pointerEvents = 'none';
+          journeyRoot.setAttribute('inert', '');
         }
         btnBoard.classList.toggle('active',   view === 'board');
         btnJourney.classList.toggle('active', view === 'journey');
@@ -243,6 +258,17 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   public static broadcastLoading(): void {
     for (const wv of BoardEditorProvider.activeWebviews) {
       void wv.postMessage({ type: 'boardLoading' });
+    }
+  }
+
+  /**
+   * Broadcasts an `executionBlocked` message to all open board panels.
+   * Called by the host when the IH backend rejects execution due to unmapped steps,
+   * so the board dismisses the OrbitLoader and displays the blocked banner.
+   */
+  public static broadcastExecutionBlocked(unmappedSteps: string[], message: string): void {
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'executionBlocked', unmappedSteps, message });
     }
   }
 

@@ -10,6 +10,13 @@
 import type { ElicitationSchema } from './elicitation';
 import type { JourneyActionMeta } from './journey-actions';
 
+/**
+ * Sentinel workflowId written into placeholder boards while the AI is generating.
+ * The board webview checks for this value to show the OrbitLoader animation.
+ * Shared here so both sides have a compiler-enforced contract.
+ */
+export const LOADING_BOARD_WORKFLOW_ID = '__loading__' as const;
+
 export interface ResumeToolState {
   name: string;
   status: 'pending' | 'running' | 'done' | 'failed';

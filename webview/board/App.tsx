@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as l10n from '@vscode/l10n';
 import { ConfigurationPanel } from '../journey/ConfigurationPanel';
 import { vscode } from '../shared/vscode';
+import { LOADING_BOARD_WORKFLOW_ID } from '../../shared/chat-protocol';
 import { OrbitLoader } from './OrbitLoader';
 
 // ---------------------------------------------------------------------------
@@ -728,6 +729,7 @@ export function App() {
         }
       }
       if (msg.type === 'executionBlocked' && isBoardTarget) {
+        setIsLoading(false);
         setExecutionBlockedInfo({
           unmappedSteps: msg.unmappedSteps ?? [],
           message: msg.message ?? l10n.t('Execution blocked: assign mappings for all steps first.'),
@@ -814,12 +816,14 @@ export function App() {
     return <div className="board-error">{error}</div>;
   }
 
-  if (!board || isLoading || board.workflowId === '__loading__') {
+  if (!board || isLoading || board.workflowId === LOADING_BOARD_WORKFLOW_ID) {
     return <OrbitLoader />;
   }
 
   return (
     <div className="board-root">
+      {/* ── Scrollable board area (header + phases) ── */}
+      <div className="board-scroll-area">
       {/* ── Header ── */}
       <div className="board-header">
         <div className="board-header__title-row">
@@ -926,6 +930,8 @@ export function App() {
             </button>
           </>
         )}
+      </div>
+      {/* ── End scrollable board area ── */}
       </div>
 
       {selectedActivity && (

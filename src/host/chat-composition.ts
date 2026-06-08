@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
 import type { ModelPort } from '../brain/ports';
 import { BOARD_EXTENSION } from '../journey/board-schema';
+import { LOADING_BOARD_WORKFLOW_ID } from '../../shared/chat-protocol';
 import { buildBoardFromPayload } from '../journey/build-board-from-payload';
 import { buildJourneyFromPayload } from '../journey/from-execution-payload';
 import { JOURNEY_EXTENSION } from '../journey/schema';
@@ -698,25 +699,7 @@ export function createChatComposition(
       if (loadingBoardUri) {
         const uriToDelete = loadingBoardUri;
         loadingBoardUri = undefined;
-        try {
-          // Close the placeholder tab if it is still open.
-          for (const tabGroup of vscode.window.tabGroups.all) {
-            for (const tab of tabGroup.tabs) {
-              const input = tab.input;
-              if (
-                input instanceof vscode.TabInputCustom &&
-                input.uri.fsPath === uriToDelete.fsPath
-              ) {
-                await vscode.window.tabGroups.close(tab);
-              }
-            }
-          }
-          // Delete the placeholder file from disk.
-          await vscode.workspace.fs.delete(uriToDelete, { useTrash: false });
-          logChannel.appendLine('[Construct] Removed loading board placeholder');
-        } catch {
-          // Ignore — placeholder cleanup is best-effort.
-        }
+        await clearLoadingPlaceholder(uriToDelete);
       }
     } catch (err) {
       logChannel.appendLine(
@@ -937,6 +920,59 @@ export function createChatComposition(
   };
 
   /**
+   * Writes `placeholder` to `uri`, then opens it with the board custom editor.
+   * Resets `loadingBoardUri` on failure so the next thinking event can retry.
+   */
+  async function openLoadingPlaceholder(uri: vscode.Uri, placeholder: object): Promise<void> {
+    let succeeded = false;
+    try {
+      await writeTextDocumentAndSave(uri, JSON.stringify(placeholder, null, 2));
+      // Guard against race: if onExecutionPayloadReady already cleared loadingBoardUri,
+      // the real board is ready — clean up this file and skip opening the placeholder.
+      if (loadingBoardUri !== uri) {
+        await vscode.workspace.fs.delete(uri, { useTrash: false }).then(undefined, () => undefined);
+        return;
+      }
+      await vscode.commands.executeCommand('vscode.openWith', uri, 'construct.board');
+      logChannel.appendLine('[Construct] Opened loading board placeholder for OrbitLoader');
+      succeeded = true;
+    } catch (err) {
+      logChannel.appendLine(
+        `[Construct] Failed to open loading board: ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      // Always reset loadingBoardUri on failure so the next thinking event can create a new placeholder.
+      if (!succeeded) {
+        loadingBoardUri = undefined;
+      }
+    }
+  }
+
+  /**
+   * Closes the placeholder board tab (if still open) and deletes the file.
+   * Best-effort — errors are silently swallowed.
+   */
+  async function clearLoadingPlaceholder(uriToDelete: vscode.Uri): Promise<void> {
+    try {
+      for (const tabGroup of vscode.window.tabGroups.all) {
+        for (const tab of tabGroup.tabs) {
+          const input = tab.input;
+          if (
+            input instanceof vscode.TabInputCustom &&
+            input.uri.fsPath === uriToDelete.fsPath
+          ) {
+            await vscode.window.tabGroups.close(tab);
+          }
+        }
+      }
+      await vscode.workspace.fs.delete(uriToDelete, { useTrash: false });
+      logChannel.appendLine('[Construct] Removed loading board placeholder');
+    } catch {
+      // Ignore — placeholder cleanup is best-effort.
+    }
+  }
+
+  /**
    * Called when the backend fires a Thinking or Planning lifecycle event.
    *
    * - If a board panel is already open (re-plan flow), broadcasts `boardLoading`
@@ -959,7 +995,7 @@ export function createChatComposition(
 
     const placeholder = {
       version: 1 as const,
-      workflowId: '__loading__',
+      workflowId: LOADING_BOARD_WORKFLOW_ID,
       title: 'Generating your journey…',
       createdAt: new Date().toISOString(),
       phases: [],
@@ -967,25 +1003,16 @@ export function createChatComposition(
     const loadingFileName = `.__loading-${Date.now()}.board`;
     const uri = vscode.Uri.joinPath(workspaceFolder, loadingFileName);
     loadingBoardUri = uri;
+    void openLoadingPlaceholder(uri, placeholder);
+  };
 
-    void (async () => {
-      try {
-        await writeTextDocumentAndSave(uri, JSON.stringify(placeholder, null, 2));
-        // Guard against race: if onExecutionPayloadReady already cleared loadingBoardUri,
-        // the real board is ready — clean up this file and skip opening the placeholder.
-        if (loadingBoardUri !== uri) {
-          await vscode.workspace.fs.delete(uri, { useTrash: false }).then(undefined, () => undefined);
-          return;
-        }
-        await vscode.commands.executeCommand('vscode.openWith', uri, 'construct.board');
-        logChannel.appendLine('[Construct] Opened loading board placeholder for OrbitLoader');
-      } catch (err) {
-        logChannel.appendLine(
-          `[Construct] Failed to open loading board: ${err instanceof Error ? err.message : String(err)}`
-        );
-        loadingBoardUri = undefined;
-      }
-    })();
+  /**
+   * Called when the backend blocks execution because one or more steps have no agent/tool mapped.
+   * Broadcasts an `executionBlocked` message to all open board panels so the OrbitLoader is
+   * dismissed and the blocked banner is displayed immediately — without requiring a tab switch.
+   */
+  const onExecutionBlocked = (unmappedSteps: string[], message: string): void => {
+    BoardEditorProvider.broadcastExecutionBlocked(unmappedSteps, message);
   };
 
   // Tracks the AbortController for the currently active execution stream
@@ -1089,6 +1116,7 @@ export function createChatComposition(
           }
         }
       : undefined,
+    onExecutionBlocked,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };

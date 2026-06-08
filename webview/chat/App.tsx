@@ -2358,6 +2358,10 @@ function ModelSwitcher({
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  // Keyboard navigation state for accessibility (ArrowUp/Down, Enter/Space, Escape)
+  const [focusedIdx, setFocusedIdx] = useState(-1);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   const selectedLabel = options.find((m) => m.id === value)?.label ?? value;
 
   // Close on outside click
@@ -2372,8 +2376,64 @@ function ModelSwitcher({
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
+  // Manage focus when dropdown opens and handle keyboard navigation.
+  useEffect(() => {
+    if (!open) {
+      setFocusedIdx(-1);
+      return;
+    }
+    if (focusedIdx === -1) {
+      const idx = Math.max(0, options.findIndex((m) => m.id === value));
+      setFocusedIdx(idx === -1 ? 0 : idx);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (focusedIdx >= 0 && optionRefs.current[focusedIdx]) {
+      optionRefs.current[focusedIdx]?.focus();
+    }
+  }, [focusedIdx]);
+
+  const handleWrapperKeyDown = (e: KeyboardEvent) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+        const idx = Math.max(0, options.findIndex((m) => m.id === value));
+        setFocusedIdx(idx === -1 ? 0 : idx);
+      }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setFocusedIdx((i) => Math.min(i + 1, options.length - 1));
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setFocusedIdx((i) => Math.max(i - 1, 0));
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (focusedIdx >= 0 && focusedIdx < options.length) {
+          onChange(options[focusedIdx].id);
+          setOpen(false);
+          setFocusedIdx(-1);
+        }
+        break;
+      case 'Escape':
+        e.preventDefault();
+        setOpen(false);
+        setFocusedIdx(-1);
+        break;
+      default:
+        break;
+    }
+  };
+
   return (
-    <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }}>
+    <div ref={wrapperRef} style={{ position: 'relative', display: 'inline-flex' }} tabIndex={0} onKeyDown={handleWrapperKeyDown}>
       {/* Trigger button */}
       <button
         onClick={() => setOpen((v) => !v)}
@@ -2391,14 +2451,15 @@ function ModelSwitcher({
       {/* Dropdown panel */}
       {open && (
         <div style={styles.modelDropdown}>
-          {options.map((m) => (
+          {options.map((m, idx) => (
             <button
               key={m.id}
+              ref={(el) => { optionRefs.current[idx] = el; }}
               style={{
                 ...styles.modelDropdownItem,
                 ...(m.id === value ? styles.modelDropdownItemActive : {}),
               }}
-              onClick={() => { onChange(m.id); setOpen(false); }}
+              onClick={() => { onChange(m.id); setOpen(false); setFocusedIdx(-1); }}
             >
               <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
               {m.id === value && (
