@@ -700,6 +700,7 @@ export function App() {
         }
       }
       if (msg.type === 'executionBlocked' && isBoardTarget) {
+        setIsLoading(false);
         setExecutionBlockedInfo({
           unmappedSteps: msg.unmappedSteps ?? [],
           message: msg.message ?? l10n.t('Execution blocked: assign mappings for all steps first.'),

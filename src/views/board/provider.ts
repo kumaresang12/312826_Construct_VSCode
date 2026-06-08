@@ -225,6 +225,17 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  /**
+   * Broadcasts an `executionBlocked` message to all open board panels.
+   * Called by the host when the IH backend rejects execution due to unmapped steps,
+   * so the board dismisses the OrbitLoader and displays the blocked banner.
+   */
+  public static broadcastExecutionBlocked(unmappedSteps: string[], message: string): void {
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'executionBlocked', unmappedSteps, message });
+    }
+  }
+
   /** Returns true when at least one board panel is currently open. */
   public static get hasActiveBoards(): boolean {
     return BoardEditorProvider.activeWebviews.size > 0;

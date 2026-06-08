@@ -93,6 +93,12 @@ export interface TurnOrchestratorDeps {
    * Used by the host to broadcast a boardLoading signal to open board panels.
    */
   onJourneyThinking?: () => void;
+  /**
+   * Optional callback invoked when the backend blocks execution due to unmapped steps.
+   * Used by the host to broadcast an executionBlocked signal to open board panels so
+   * the OrbitLoader is dismissed and the blocked banner is shown.
+   */
+  onExecutionBlocked?: (unmappedSteps: string[], message: string) => void;
 }
 
 /** Resolved tools and metadata ready for a brain turn. */
@@ -305,6 +311,7 @@ export async function executeChatTurn(
     deps.onConversationTitle,
     deps.onStepStarted,
     deps.onJourneyThinking,
+    deps.onExecutionBlocked,
   );
 
   const refresher =
