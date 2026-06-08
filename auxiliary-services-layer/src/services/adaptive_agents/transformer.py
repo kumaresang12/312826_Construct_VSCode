@@ -15,13 +15,14 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
     """Transform A2A AgentCard to builder config format.
     
     Integration Hub guarantees all required fields are present and validated:
-    - id: valid Python identifier
-    - domain: valid Python identifier
+    - id: valid Python identifier (kebab-case converted to snake_case automatically)
+    - domain: valid Python identifier (kebab-case converted to snake_case automatically)
     - port: available port number
     - systemPrompt: complete prompt text
     - runtime_secrets: optional dict with LLM model and provider credentials
     
-    This function performs simple 1:1 field mapping with no generation logic.
+    This function performs field mapping and sanitizes IDs to ensure Python identifier compatibility.
+    Any hyphens in IDs are automatically converted to underscores.
     
     Args:
         agent_card: Complete A2A AgentCard from Integration Hub
@@ -45,11 +46,17 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
         # Extract skill (use first skill from array)
         skill = agent_card["skills"][0]
         
+        # Sanitize IDs: Convert kebab-case to snake_case for Python identifier compatibility
+        # Integration Hub may send IDs like "data-analyst" which need to become "data_analyst"
+        agent_id = agent_card["id"].replace("-", "_")
+        domain = agent_card["domain"].replace("-", "_")
+        skill_id = skill["id"].replace("-", "_")
+        
         # Build config in format expected by builder
         config = {
             "agent": {
-                "id": agent_card["id"],
-                "domain": agent_card["domain"],
+                "id": agent_id,
+                "domain": domain,
                 "name": agent_card["name"],
                 "description": agent_card["description"],
                 "provider": agent_card.get("provider", {}),
@@ -60,7 +67,7 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
                 "port": port,
             },
             "skill": {
-                "id": skill["id"],
+                "id": skill_id,
                 "name": skill["name"],
                 "description": skill["description"],
                 "tags": skill.get("tags", []),
@@ -74,7 +81,7 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
         }
         
         logger.info(
-            f"Transformed AgentCard to config: agent_id={config['agent']['id']}, "
+            f"Transformed AgentCard to config: agent_id={agent_id}, "
             f"port={config['server']['port']}"
         )
         

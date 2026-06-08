@@ -5,9 +5,21 @@ services:
     image: $PROJECT_NAME:latest
     container_name: $PROJECT_NAME
     environment:
-      LITELLM_BASE_URL: "${BUILDER_LITELLM_BASE_URL}"
-      LITELLM_API_KEY: "${BUILDER_LITELLM_API_KEY}"
-      LITELLM_DEFAULT_MODEL: "${BUILDER_LITELLM_DEFAULT_MODEL}"
+      # LLM Configuration
+      LLM_MODEL: "$${LLM_MODEL}"
+      LLM_API_KEY: "$${LLM_API_KEY}"
+      LLM_API_BASE: "$${LLM_API_BASE:-}"
+      
+      # Provider-specific credentials (pass through from host)
+      AWS_ACCESS_KEY_ID: "$${AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "$${AWS_SECRET_ACCESS_KEY:-}"
+      AWS_REGION: "$${AWS_REGION:-}"
+      AWS_REGION_NAME: "$${AWS_REGION_NAME:-}"
+      AZURE_API_KEY: "$${AZURE_API_KEY:-}"
+      AZURE_API_BASE: "$${AZURE_API_BASE:-}"
+      AZURE_API_VERSION: "$${AZURE_API_VERSION:-}"
+      OPENAI_API_KEY: "$${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "$${ANTHROPIC_API_KEY:-}"
     ports:
       - "$PORT:$PORT"
     healthcheck:

@@ -11,9 +11,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 # Ensure import works without real environment variables present.
-os.environ.setdefault("LITELLM_BASE_URL", "http://test-litellm:4000")
-os.environ.setdefault("LITELLM_API_KEY", "sk-test")
-os.environ.setdefault("LITELLM_DEFAULT_MODEL", "openai/test-model")
+os.environ.setdefault("LLM_MODEL", "bedrock/test-model")
+os.environ.setdefault("LLM_API_KEY", "sk-test")
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "AKIATEST")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test-secret-key-12345678901234567890")
 
 
 # ---------------------------------------------------------------------------

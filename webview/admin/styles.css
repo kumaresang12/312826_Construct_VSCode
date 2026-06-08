@@ -578,6 +578,49 @@ body, html {
 }
 
 /* Model Configuration Styles */
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.provider-card {
+  padding: 20px;
+  background: var(--vscode-button-secondaryBackground);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.provider-card:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.provider-card.selected {
+  border-color: #e8720c;
+  background: rgba(232, 114, 12, 0.1);
+  box-shadow: 0 4px 12px rgba(232, 114, 12, 0.25);
+}
+
+.provider-card .provider-icon {
+  font-size: 32px;
+}
+
+.provider-card .provider-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--vscode-foreground);
+}
+
 .provider-badge {
   display: flex;
   align-items: center;
@@ -603,6 +646,35 @@ body, html {
   font-size: 12px;
   color: var(--vscode-descriptionForeground);
   font-style: italic;
+}
+
+.info-box {
+  padding: 16px;
+  background: var(--vscode-textBlockQuote-background);
+  border-left: 4px solid var(--vscode-textLink-foreground);
+  border-radius: 4px;
+  margin-top: 12px;
+}
+
+.info-box p {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: var(--vscode-foreground);
+}
+
+.info-box p:last-child {
+  margin-bottom: 0;
+}
+
+.info-box ul {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+
+.info-box li {
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--vscode-foreground);
 }
 
 .field-hint {

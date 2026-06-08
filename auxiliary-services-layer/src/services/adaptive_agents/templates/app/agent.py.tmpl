@@ -13,8 +13,7 @@ from pydantic import BaseModel, Field
 from app import agent_config
 from app.tools import TOOLS
 
-# Allow the LiteLLM proxy to strip unsupported params (e.g. tool_choice) before
-# forwarding to the upstream model.
+# Allow LiteLLM to modify parameters for provider compatibility
 litellm.modify_params = True
 
 
@@ -47,20 +46,25 @@ class LangGraphA2AAgent:
     RUNTIME_INSTRUCTION = agent_config.RUNTIME_INSTRUCTION
 
     def __init__(self):
-        base_url = os.environ.get("LITELLM_BASE_URL")
-        model = os.environ.get(
-            "LITELLM_DEFAULT_MODEL",
-            agent_config.MODEL_NAME,
-        )
-        # Ensure the model string carries the openai/ provider prefix so
-        # LiteLLM routes it to the correct backend.
-        if base_url and "/" not in model:
-            model = f"openai/{model}"
+        # LiteLLM supports 100+ providers via model string prefix:
+        # - bedrock/anthropic.claude-sonnet-4-20250514-v1:0
+        # - azure/my-deployment-name
+        # - openai/gpt-4o
+        # - anthropic/claude-3-5-sonnet-20241022
+        # - vertex_ai/claude-3-5-sonnet@20241022
+        model = os.environ.get("LLM_MODEL", agent_config.MODEL_NAME)
+        
+        # Optional: Custom API base for OpenAI-compatible endpoints
+        # (e.g., your Accenture proxy or other custom LLM gateway)
+        custom_api_base = os.environ.get("LLM_API_BASE") or None
+        
+        # API key - provider-specific or for custom endpoints
+        api_key = os.environ.get("LLM_API_KEY")
 
         llm = ChatLiteLLM(
             model=model,
-            api_base=f"{base_url}/v1" if base_url else None,
-            api_key=os.environ.get("LITELLM_API_KEY"),
+            api_base=custom_api_base,  # None for direct provider access
+            api_key=api_key,
             temperature=agent_config.MODEL_TEMPERATURE,
             streaming=True,
             max_tokens=12000,
@@ -68,8 +72,6 @@ class LangGraphA2AAgent:
         )
 
         # LangGraph ReAct agent — handles the tool-call loop internally.
-        # response_format is intentionally omitted: Claude through a litellm
-        # proxy rejects the prefill-style structured-output call it generates.
         # Status classification is done via _classify() on the final message.
         self._graph = create_react_agent(
             model=llm,

@@ -18,17 +18,26 @@ declare function acquireVsCodeApi(): {
 const vscode = acquireVsCodeApi();
 
 type Step = 'identity' | 'instructions' | 'model' | 'intelligence';
+type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 
 interface AgentConfig {
   name: string;
   description: string;
   icon: string;
   instructions: string;
+  provider: Provider;
   runtimeSecrets: {
     LLM_MODEL: string;
-    AWS_ACCESS_KEY_ID: string;
-    AWS_SECRET_ACCESS_KEY: string;
-    AWS_REGION_NAME: string;
+    LLM_API_KEY?: string;
+    LLM_API_BASE?: string;
+    AWS_ACCESS_KEY_ID?: string;
+    AWS_SECRET_ACCESS_KEY?: string;
+    AWS_REGION_NAME?: string;
+    AZURE_API_KEY?: string;
+    AZURE_API_BASE?: string;
+    AZURE_API_VERSION?: string;
+    OPENAI_API_KEY?: string;
+    ANTHROPIC_API_KEY?: string;
   };
   skills: Array<{
     name: string;
@@ -74,6 +83,7 @@ const App: React.FC = () => {
     description: '',
     icon: '🤖',
     instructions: '',
+    provider: 'aws-bedrock',
     runtimeSecrets: {
       LLM_MODEL: 'bedrock/anthropic.claude-3-sonnet-20240229-v1:0',
       AWS_ACCESS_KEY_ID: '',
@@ -105,18 +115,68 @@ const App: React.FC = () => {
         newErrors.instructions = 'Agent instructions are required';
       }
     } else if (step === 'model') {
-      if (!config.runtimeSecrets.LLM_MODEL.trim()) {
+      const { LLM_MODEL } = config.runtimeSecrets;
+      
+      // Model validation
+      if (!LLM_MODEL.trim()) {
         newErrors.llmModel = 'Model name is required';
+      } else if (!LLM_MODEL.includes('/')) {
+        newErrors.llmModel = 'Model name must be in LiteLLM format (e.g., bedrock/model-name)';
       }
-      if (!config.runtimeSecrets.AWS_ACCESS_KEY_ID.trim()) {
-        newErrors.awsAccessKey = 'AWS Access Key ID is required';
+      
+      // Provider-specific validation
+      if (config.provider === 'aws-bedrock') {
+        const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION_NAME } = config.runtimeSecrets;
+        
+        if (!AWS_ACCESS_KEY_ID?.trim()) {
+          newErrors.awsAccessKey = 'AWS Access Key ID is required';
+        } else if (AWS_ACCESS_KEY_ID.length < 16 || AWS_ACCESS_KEY_ID.length > 128) {
+          newErrors.awsAccessKey = 'AWS Access Key ID must be between 16 and 128 characters';
+        } else if (!/^[A-Z0-9]+$/.test(AWS_ACCESS_KEY_ID)) {
+          newErrors.awsAccessKey = 'AWS Access Key ID must contain only uppercase letters and numbers';
+        }
+        
+        if (!AWS_SECRET_ACCESS_KEY?.trim()) {
+          newErrors.awsSecretKey = 'AWS Secret Access Key is required';
+        } else if (AWS_SECRET_ACCESS_KEY.length !== 40) {
+          newErrors.awsSecretKey = 'AWS Secret Access Key must be exactly 40 characters';
+        } else if (!/^[A-Za-z0-9/+=]+$/.test(AWS_SECRET_ACCESS_KEY)) {
+          newErrors.awsSecretKey = 'AWS Secret Access Key contains invalid characters';
+        }
+        
+        if (!AWS_REGION_NAME?.trim()) {
+          newErrors.awsRegion = 'AWS Region is required';
+        }
+      } else if (config.provider === 'azure') {
+        const { AZURE_API_KEY, AZURE_API_BASE } = config.runtimeSecrets;
+        
+        if (!AZURE_API_KEY?.trim()) {
+          newErrors.azureApiKey = 'Azure API Key is required';
+        }
+        
+        if (!AZURE_API_BASE?.trim()) {
+          newErrors.azureApiBase = 'Azure API Base URL is required';
+        } else if (!AZURE_API_BASE.startsWith('https://')) {
+          newErrors.azureApiBase = 'Azure API Base must be a valid HTTPS URL';
+        }
+      } else if (config.provider === 'openai') {
+        const { OPENAI_API_KEY } = config.runtimeSecrets;
+        
+        if (!OPENAI_API_KEY?.trim()) {
+          newErrors.openaiApiKey = 'OpenAI API Key is required';
+        } else if (!OPENAI_API_KEY.startsWith('sk-')) {
+          newErrors.openaiApiKey = 'OpenAI API Key must start with "sk-"';
+        }
+      } else if (config.provider === 'anthropic') {
+        const { ANTHROPIC_API_KEY } = config.runtimeSecrets;
+        
+        if (!ANTHROPIC_API_KEY?.trim()) {
+          newErrors.anthropicApiKey = 'Anthropic API Key is required';
+        } else if (!ANTHROPIC_API_KEY.startsWith('sk-ant-')) {
+          newErrors.anthropicApiKey = 'Anthropic API Key must start with "sk-ant-"';
+        }
       }
-      if (!config.runtimeSecrets.AWS_SECRET_ACCESS_KEY.trim()) {
-        newErrors.awsSecretKey = 'AWS Secret Access Key is required';
-      }
-      if (!config.runtimeSecrets.AWS_REGION_NAME.trim()) {
-        newErrors.awsRegion = 'AWS Region is required';
-      }
+      // vertex-ai typically uses application default credentials, no key validation needed
     } else if (step === 'intelligence') {
       config.skills.forEach((skill, index) => {
         if (!skill.name.trim()) {
@@ -399,17 +459,106 @@ const App: React.FC = () => {
           <div className="step-content">
             <div className="step-header">
               <h1 className="step-title">Configure AI Model</h1>
-              <p className="step-subtitle">Provide the model and credentials for your agent's AI capabilities</p>
+              <p className="step-subtitle">Select your LLM provider and provide necessary credentials</p>
             </div>
 
             <div className="form-section">
               <label className="form-label">
-                Provider
+                Select Provider <span className="required">*</span>
               </label>
-              <div className="provider-badge">
-                <span className="provider-icon">☁️</span>
-                <span className="provider-name">AWS Bedrock</span>
-                <span className="provider-note">(More providers coming soon)</span>
+              <div className="provider-grid">
+                <button
+                  className={`provider-card ${config.provider === 'aws-bedrock' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setConfig({
+                      ...config,
+                      provider: 'aws-bedrock',
+                      runtimeSecrets: {
+                        LLM_MODEL: 'bedrock/anthropic.claude-3-sonnet-20240229-v1:0',
+                        AWS_ACCESS_KEY_ID: '',
+                        AWS_SECRET_ACCESS_KEY: '',
+                        AWS_REGION_NAME: 'us-east-1',
+                      }
+                    });
+                    setErrors({});
+                  }}
+                >
+                  <span className="provider-icon">☁️</span>
+                  <span className="provider-name">AWS Bedrock</span>
+                </button>
+                
+                <button
+                  className={`provider-card ${config.provider === 'azure' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setConfig({
+                      ...config,
+                      provider: 'azure',
+                      runtimeSecrets: {
+                        LLM_MODEL: 'azure/my-deployment-name',
+                        AZURE_API_KEY: '',
+                        AZURE_API_BASE: '',
+                        AZURE_API_VERSION: '2024-02-15-preview',
+                      }
+                    });
+                    setErrors({});
+                  }}
+                >
+                  <span className="provider-icon">🔷</span>
+                  <span className="provider-name">Azure OpenAI</span>
+                </button>
+                
+                <button
+                  className={`provider-card ${config.provider === 'openai' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setConfig({
+                      ...config,
+                      provider: 'openai',
+                      runtimeSecrets: {
+                        LLM_MODEL: 'openai/gpt-4o',
+                        OPENAI_API_KEY: '',
+                      }
+                    });
+                    setErrors({});
+                  }}
+                >
+                  <span className="provider-icon">🤖</span>
+                  <span className="provider-name">OpenAI</span>
+                </button>
+                
+                <button
+                  className={`provider-card ${config.provider === 'anthropic' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setConfig({
+                      ...config,
+                      provider: 'anthropic',
+                      runtimeSecrets: {
+                        LLM_MODEL: 'anthropic/claude-3-5-sonnet-20241022',
+                        ANTHROPIC_API_KEY: '',
+                      }
+                    });
+                    setErrors({});
+                  }}
+                >
+                  <span className="provider-icon">🧠</span>
+                  <span className="provider-name">Anthropic</span>
+                </button>
+                
+                <button
+                  className={`provider-card ${config.provider === 'vertex-ai' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setConfig({
+                      ...config,
+                      provider: 'vertex-ai',
+                      runtimeSecrets: {
+                        LLM_MODEL: 'vertex_ai/claude-3-5-sonnet@20241022',
+                      }
+                    });
+                    setErrors({});
+                  }}
+                >
+                  <span className="provider-icon">🔺</span>
+                  <span className="provider-name">Vertex AI</span>
+                </button>
               </div>
             </div>
 
@@ -420,7 +569,13 @@ const App: React.FC = () => {
               <input
                 type="text"
                 className="form-input"
-                placeholder="bedrock/anthropic.claude-3-sonnet-20240229-v1:0"
+                placeholder={
+                  config.provider === 'aws-bedrock' ? 'bedrock/anthropic.claude-3-sonnet-20240229-v1:0' :
+                  config.provider === 'azure' ? 'azure/my-deployment-name' :
+                  config.provider === 'openai' ? 'openai/gpt-4o' :
+                  config.provider === 'anthropic' ? 'anthropic/claude-3-5-sonnet-20241022' :
+                  'vertex_ai/claude-3-5-sonnet@20241022'
+                }
                 value={config.runtimeSecrets.LLM_MODEL}
                 onChange={(e) => setConfig({ 
                   ...config, 
@@ -428,69 +583,203 @@ const App: React.FC = () => {
                 })}
               />
               {errors.llmModel && <span className="error-text">{errors.llmModel}</span>}
-              <span className="field-hint">LiteLLM model identifier (e.g., bedrock/anthropic.claude-3-sonnet-20240229-v1:0)</span>
+              <span className="field-hint">
+                {config.provider === 'aws-bedrock' && 'LiteLLM model identifier with bedrock/ prefix'}
+                {config.provider === 'azure' && 'Your Azure OpenAI deployment name with azure/ prefix'}
+                {config.provider === 'openai' && 'OpenAI model name with openai/ prefix (e.g., openai/gpt-4o)'}
+                {config.provider === 'anthropic' && 'Anthropic model with anthropic/ prefix'}
+                {config.provider === 'vertex-ai' && 'Vertex AI model with vertex_ai/ prefix'}
+              </span>
             </div>
 
-            <div className="credentials-section">
-              <h3 className="credentials-title">🔐 AWS Credentials</h3>
-              <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+            {config.provider === 'aws-bedrock' && (
+              <div className="credentials-section">
+                <h3 className="credentials-title">🔐 AWS Credentials</h3>
+                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
 
-              <div className="form-section">
-                <label className="form-label">
-                  AWS Access Key ID <span className="required">*</span>
-                </label>
-                <input
-                  type="password"
-                  className="form-input"
-                  placeholder="AKIAIOSFODNN7EXAMPLE"
-                  value={config.runtimeSecrets.AWS_ACCESS_KEY_ID}
-                  onChange={(e) => setConfig({ 
-                    ...config, 
-                    runtimeSecrets: { ...config.runtimeSecrets, AWS_ACCESS_KEY_ID: e.target.value }
-                  })}
-                />
-                {errors.awsAccessKey && <span className="error-text">{errors.awsAccessKey}</span>}
-              </div>
+                <div className="form-section">
+                  <label className="form-label">
+                    AWS Access Key ID <span className="required">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="AKIAIOSFODNN7EXAMPLE"
+                    value={config.runtimeSecrets.AWS_ACCESS_KEY_ID || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AWS_ACCESS_KEY_ID: e.target.value }
+                    })}
+                  />
+                  {errors.awsAccessKey && <span className="error-text">{errors.awsAccessKey}</span>}
+                </div>
 
-              <div className="form-section">
-                <label className="form-label">
-                  AWS Secret Access Key <span className="required">*</span>
-                </label>
-                <input
-                  type="password"
-                  className="form-input"
-                  placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-                  value={config.runtimeSecrets.AWS_SECRET_ACCESS_KEY}
-                  onChange={(e) => setConfig({ 
-                    ...config, 
-                    runtimeSecrets: { ...config.runtimeSecrets, AWS_SECRET_ACCESS_KEY: e.target.value }
-                  })}
-                />
-                {errors.awsSecretKey && <span className="error-text">{errors.awsSecretKey}</span>}
-              </div>
+                <div className="form-section">
+                  <label className="form-label">
+                    AWS Secret Access Key <span className="required">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+                    value={config.runtimeSecrets.AWS_SECRET_ACCESS_KEY || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AWS_SECRET_ACCESS_KEY: e.target.value }
+                    })}
+                  />
+                  {errors.awsSecretKey && <span className="error-text">{errors.awsSecretKey}</span>}
+                </div>
 
-              <div className="form-section">
-                <label className="form-label">
-                  AWS Region <span className="required">*</span>
-                </label>
-                <select
-                  className="form-input"
-                  value={config.runtimeSecrets.AWS_REGION_NAME}
-                  onChange={(e) => setConfig({ 
-                    ...config, 
-                    runtimeSecrets: { ...config.runtimeSecrets, AWS_REGION_NAME: e.target.value }
-                  })}
-                >
-                  <option value="us-east-1">US East (N. Virginia) - us-east-1</option>
-                  <option value="us-west-2">US West (Oregon) - us-west-2</option>
-                  <option value="eu-west-1">Europe (Ireland) - eu-west-1</option>
-                  <option value="eu-central-1">Europe (Frankfurt) - eu-central-1</option>
-                  <option value="ap-southeast-1">Asia Pacific (Singapore) - ap-southeast-1</option>
-                  <option value="ap-northeast-1">Asia Pacific (Tokyo) - ap-northeast-1</option>
-                </select>
-                {errors.awsRegion && <span className="error-text">{errors.awsRegion}</span>}
+                <div className="form-section">
+                  <label className="form-label">
+                    AWS Region <span className="required">*</span>
+                  </label>
+                  <select
+                    className="form-input"
+                    value={config.runtimeSecrets.AWS_REGION_NAME || 'us-east-1'}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AWS_REGION_NAME: e.target.value }
+                    })}
+                  >
+                    <option value="us-east-1">US East (N. Virginia) - us-east-1</option>
+                    <option value="us-west-2">US West (Oregon) - us-west-2</option>
+                    <option value="eu-west-1">Europe (Ireland) - eu-west-1</option>
+                    <option value="eu-central-1">Europe (Frankfurt) - eu-central-1</option>
+                    <option value="ap-southeast-1">Asia Pacific (Singapore) - ap-southeast-1</option>
+                    <option value="ap-northeast-1">Asia Pacific (Tokyo) - ap-northeast-1</option>
+                  </select>
+                  {errors.awsRegion && <span className="error-text">{errors.awsRegion}</span>}
+                </div>
               </div>
-            </div>
+            )}
+
+            {config.provider === 'azure' && (
+              <div className="credentials-section">
+                <h3 className="credentials-title">🔐 Azure Credentials</h3>
+                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Azure API Key <span className="required">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="Your Azure OpenAI API key"
+                    value={config.runtimeSecrets.AZURE_API_KEY || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AZURE_API_KEY: e.target.value }
+                    })}
+                  />
+                  {errors.azureApiKey && <span className="error-text">{errors.azureApiKey}</span>}
+                </div>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Azure API Base URL <span className="required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="https://your-resource.openai.azure.com"
+                    value={config.runtimeSecrets.AZURE_API_BASE || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AZURE_API_BASE: e.target.value }
+                    })}
+                  />
+                  {errors.azureApiBase && <span className="error-text">{errors.azureApiBase}</span>}
+                  <span className="field-hint">Your Azure OpenAI endpoint (e.g., https://my-resource.openai.azure.com)</span>
+                </div>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Azure API Version
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="2024-02-15-preview"
+                    value={config.runtimeSecrets.AZURE_API_VERSION || '2024-02-15-preview'}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, AZURE_API_VERSION: e.target.value }
+                    })}
+                  />
+                  <span className="field-hint">Optional: Azure API version (default: 2024-02-15-preview)</span>
+                </div>
+              </div>
+            )}
+
+            {config.provider === 'openai' && (
+              <div className="credentials-section">
+                <h3 className="credentials-title">🔐 OpenAI Credentials</h3>
+                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    OpenAI API Key <span className="required">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="sk-..."
+                    value={config.runtimeSecrets.OPENAI_API_KEY || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, OPENAI_API_KEY: e.target.value }
+                    })}
+                  />
+                  {errors.openaiApiKey && <span className="error-text">{errors.openaiApiKey}</span>}
+                  <span className="field-hint">Your OpenAI API key (starts with sk-)</span>
+                </div>
+              </div>
+            )}
+
+            {config.provider === 'anthropic' && (
+              <div className="credentials-section">
+                <h3 className="credentials-title">🔐 Anthropic Credentials</h3>
+                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+
+                <div className="form-section">
+                  <label className="form-label">
+                    Anthropic API Key <span className="required">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="sk-ant-..."
+                    value={config.runtimeSecrets.ANTHROPIC_API_KEY || ''}
+                    onChange={(e) => setConfig({ 
+                      ...config, 
+                      runtimeSecrets: { ...config.runtimeSecrets, ANTHROPIC_API_KEY: e.target.value }
+                    })}
+                  />
+                  {errors.anthropicApiKey && <span className="error-text">{errors.anthropicApiKey}</span>}
+                  <span className="field-hint">Your Anthropic API key (starts with sk-ant-)</span>
+                </div>
+              </div>
+            )}
+
+            {config.provider === 'vertex-ai' && (
+              <div className="credentials-section">
+                <h3 className="credentials-title">🔐 Vertex AI Configuration</h3>
+                <p className="credentials-subtitle">Vertex AI uses Application Default Credentials (ADC) or service account keys</p>
+
+                <div className="info-box">
+                  <p><strong>Note:</strong> Vertex AI authentication typically uses:</p>
+                  <ul>
+                    <li>Application Default Credentials (ADC) from gcloud CLI</li>
+                    <li>Service account JSON key file mounted to the container</li>
+                    <li>Workload Identity on GKE</li>
+                  </ul>
+                  <p>No API key entry is required here. Ensure your deployment environment has proper GCP credentials configured.</p>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
