@@ -44,7 +44,7 @@ export async function editProjectSettings(workspaceState: vscode.Memento): Promi
     {
       label: vscode.l10n.t('Auxiliary Services URL'),
       key: 'auxiliaryServiceUrl',
-      current: project.auxiliaryServiceUrl ?? '',
+      current: project.auxiliaryServiceUrl,
     },
   ];
 

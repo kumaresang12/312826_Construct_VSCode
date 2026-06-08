@@ -37,14 +37,14 @@ export async function createProject(
   name: string,
   backendUrl: string,
   welcomeContent: string,
-  auxiliaryServiceUrl?: string
+  auxiliaryServiceUrl: string
 ): Promise<ProjectConfig> {
   const createdAt = new Date().toISOString();
   const config: ProjectConfig = {
     name,
     createdAt,
     backendUrl,
-    ...(auxiliaryServiceUrl ? { auxiliaryServiceUrl } : {}),
+    auxiliaryServiceUrl,
     projectHash: computeProjectHash(name, createdAt),
   };
 
