@@ -14,5 +14,7 @@
   "construct.command.setFeatureFlags": "Construct: Establecer indicadores de función",
   "construct.command.signIn": "Construct: Iniciar sesión",
   "construct.command.signOut": "Construct: Cerrar sesión",
-  "construct.command.resetBinding": "Construct: Restablecer enlace de cliente"
+  "construct.command.resetBinding": "Construct: Restablecer enlace de cliente",
+  "construct.command.editProjectSettings": "Construct: Editar configuración del proyecto",
+  "construct.command.showProjectInfo": "Construct: Mostrar información del proyecto"
 }

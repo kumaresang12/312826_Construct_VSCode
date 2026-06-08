@@ -14,5 +14,7 @@
   "construct.command.setFeatureFlags": "Construct: Установить флаги функций",
   "construct.command.signIn": "Construct: Войти",
   "construct.command.signOut": "Construct: Выйти",
-  "construct.command.resetBinding": "Construct: Сбросить привязку клиента"
+  "construct.command.resetBinding": "Construct: Сбросить привязку клиента",
+  "construct.command.editProjectSettings": "Construct: Изменить настройки проекта",
+  "construct.command.showProjectInfo": "Construct: Показать информацию о проекте"
 }
