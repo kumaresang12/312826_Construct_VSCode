@@ -97,6 +97,16 @@ export type JourneyActionMeta =
       label?: string;
     }
   | {
+      action: 'pauseWorkflow';
+      nodeId: string;
+      label?: string;
+    }
+  | {
+      action: 'resumeWorkflow';
+      nodeId: string;
+      label?: string;
+    }
+  | {
       action: 'addPhase';
       label: string;
       description?: string;

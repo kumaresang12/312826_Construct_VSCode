@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { KeycloakAuthProvider } from './auth/keycloakAuth';
 import { CONSTRUCT_SKILLS } from './brain/skills';
 import { registerCommands } from './commands/registry';
+import { SUBSCRIBE_EXECUTION_STREAM_CMD } from './commands/ids';
 import { createChatComposition } from './host/chat-composition';
 import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
 import { runStartupBehavior } from './host/startup';
@@ -148,7 +149,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { ...tenantHeader };
   };
 
-  const { chatViewProvider, mcpManager, executionWatcher } = createChatComposition(
+  const { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution } = createChatComposition(
     extensionUri,
     workspaceFolder,
     getClient,
@@ -164,6 +165,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const { disposables: journeyDisposables, boardProvider } = registerJourneyProviders(extensionUri);
 
   registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth, boardProvider);
+
+  // Register the execution stream subscription command so the board can re-subscribe
+  // to step lifecycle events after a pause/resume cycle.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(SUBSCRIBE_EXECUTION_STREAM_CMD, (workflowId: string) => {
+      subscribeToExecution(workflowId);
+    })
+  );
 
   context.subscriptions.push(
     logChannel,

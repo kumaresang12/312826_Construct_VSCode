@@ -630,6 +630,13 @@ export function App() {
     if (activities.some((a) => a.status === 'in_progress')) {
       return isPaused ? 'paused' : 'running';
     }
+    // Paused between steps: the workflow halted after one phase completed but
+    // before the next phase started, so no activity is in_progress.  If isPaused
+    // is true and there are still yet_to_start activities, show Resume rather
+    // than Execute so the user can continue from the board button.
+    if (isPaused && activities.some((a) => a.status === 'yet_to_start')) {
+      return 'paused';
+    }
     if (activities.length > 0 && activities.every((a) => a.status === 'completed')) {
       return 'complete';
     }
@@ -829,7 +836,10 @@ export function App() {
                 if (unmappedActivities.length > 0) return;
                 if (executeButtonState === 'running') {
                   setIsPaused(true);
-                  vscode.postMessage({ type: 'stopRequest', workflowId: board.workflowId, planVersion: board.planVersion });
+                  vscode.postMessage({ type: 'pauseRequest', workflowId: board.workflowId });
+                } else if (executeButtonState === 'paused') {
+                  setIsPaused(false);
+                  vscode.postMessage({ type: 'resumeRequest', workflowId: board.workflowId });
                 } else {
                   setIsPaused(false);
                   vscode.postMessage({ type: 'executeRequest', workflowId: board.workflowId, planVersion: board.planVersion });

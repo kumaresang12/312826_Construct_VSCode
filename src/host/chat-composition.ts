@@ -19,6 +19,10 @@ import type { ProjectRepository } from '../project/repository';
 import { createProjectStateChecker } from '../project/state-checker';
 import { VsCodeProjectRepository } from '../project/vscode-repository';
 import { ExecutionWatcher, type JourneyDocumentPort } from '../services/execution-watcher';
+import {
+  subscribeToExecutionStream,
+  type ExecutionStreamCallbacks,
+} from '../services/execution-stream-subscriber';
 import { createToolCatalog } from '../tools/catalog';
 import type { ElicitationRequestParams, ElicitationSchema } from '../tools/types';
 import { createAnthropicModelPort } from '../transport/anthropic-model';
@@ -50,6 +54,13 @@ export interface ChatComposition {
   chatViewProvider: ChatViewProvider;
   mcpManager: McpClientManager;
   executionWatcher: ExecutionWatcher;
+  /**
+   * Subscribes to `POST /v1/execute/stream` for the given workflow so that
+   * step lifecycle events continue to arrive after a pause/resume cycle.
+   * Cancels any existing subscription for the same or a different workflow
+   * before opening the new stream.
+   */
+  subscribeToExecution: (workflowId: string) => void;
 }
 
 /**
@@ -395,10 +406,32 @@ export function createChatComposition(
   };
 
   // Track current workflow ID for step output folder naming
-  let currentWorkflowId: string | undefined;
+  // Persisted to workspaceState so it survives extension restarts.
+  let currentWorkflowId: string | undefined =
+    context.workspaceState.get<string>('construct.currentWorkflowId');
 
-  // Track the most recently created .board file URI for live status updates
-  let currentBoardUri: vscode.Uri | undefined;
+  // Whether the most recent execution was paused (vs running/completed).
+  // Persisted to workspaceState so the board button shows "Resume" after a restart.
+  const executionWasPaused =
+    context.workspaceState.get<boolean>('construct.executionPaused') ?? false;
+
+  // Seed the board provider's static state from the persisted value so that
+  // boards opened before any live broadcast receive the correct button label.
+  if (currentWorkflowId) {
+    BoardEditorProvider.setInitialExecutionState(executionWasPaused ? 'paused' : 'running');
+  }
+
+  // Persist pause/resume state changes so restarts can restore the correct button label.
+  BoardEditorProvider.onExecutionStateChanged = (state) => {
+    void context.workspaceState.update('construct.executionPaused', state === 'paused');
+  };
+
+  // Track the most recently created .board file URI for live status updates.
+  // Persisted to workspaceState so it survives extension restarts.
+  const _persistedBoardPath = context.workspaceState.get<string>('construct.currentBoardUri');
+  let currentBoardUri: vscode.Uri | undefined = _persistedBoardPath
+    ? vscode.Uri.file(_persistedBoardPath)
+    : undefined;
 
   // Placeholder board URI created during journey thinking so OrbitLoader shows immediately.
   // Cleaned up when the real board is opened in onExecutionPayloadReady.
@@ -413,7 +446,16 @@ export function createChatComposition(
   const lastProcessedPayloads = new Map<string, string>();
 
   // Maps step number → step name for the current workflow, used to name step output files.
+  // Persisted to workspaceState so resume runs produce correctly-named output files.
   const currentStepNames = new Map<number, string>();
+  const _persistedStepNames =
+    context.workspaceState.get<Record<string, string>>('construct.currentStepNames') ?? {};
+  for (const [k, v] of Object.entries(_persistedStepNames)) {
+    const num = parseInt(k, 10);
+    if (!isNaN(num)) {
+      currentStepNames.set(num, v);
+    }
+  }
 
   // Serialisation queue for board updates — prevents concurrent read-modify-write races
   // when step_completed and step_started fire within milliseconds of each other.
@@ -499,6 +541,11 @@ export function createChatComposition(
         currentStepNames.set(num, name);
       }
     }
+    // Persist step names so resume runs after VS Code restart produce correct output file names.
+    void context.workspaceState.update(
+      'construct.currentStepNames',
+      Object.fromEntries(currentStepNames)
+    );
 
     // Derive a human-readable journey title from the slug (without the short ID suffix)
     const journeyTitle = slug
@@ -641,6 +688,9 @@ export function createChatComposition(
       const boardJson = JSON.stringify(board, null, 2);
       await writeTextDocumentAndSave(boardUri, boardJson);
       currentBoardUri = boardUri;
+      // Persist so updateBoardActivityStatus can find the board after a VS Code restart.
+      void context.workspaceState.update('construct.currentBoardUri', boardUri.fsPath);
+      void context.workspaceState.update('construct.currentWorkflowId', workflowId);
       await vscode.commands.executeCommand('vscode.openWith', boardUri, 'construct.board');
       logChannel.appendLine(`[Construct] Created board file: ${boardFileName}`);
 
@@ -680,14 +730,72 @@ export function createChatComposition(
    * `stepNumber`, then writes it back. The BoardEditorProvider's document-change
    * listener will automatically push the updated JSON to the open webview.
    */
+  /**
+   * Tries to recover the board URI when currentBoardUri is null (e.g. after a VS Code
+   * restart). Strategy:
+   *   1. workspaceState 'construct.currentBoardUri' (already applied at init above)
+   *   2. Scan workspaceFolder for .board files whose workflowId matches currentWorkflowId
+   *   3. Fall back to the most recently modified .board file in the workspace
+   */
+  const recoverBoardUri = async (): Promise<vscode.Uri | undefined> => {
+    if (!workspaceFolder) {
+      return undefined;
+    }
+    const pattern = new vscode.RelativePattern(workspaceFolder, '*.board');
+    const files = await vscode.workspace.findFiles(pattern);
+    if (files.length === 0) {
+      return undefined;
+    }
+    // If we know the workflowId, find the board whose JSON matches it.
+    if (currentWorkflowId) {
+      for (const uri of files) {
+        try {
+          const raw = await vscode.workspace.fs.readFile(uri);
+          const parsed = JSON.parse(Buffer.from(raw).toString('utf8')) as { workflowId?: string };
+          if (parsed.workflowId === currentWorkflowId) {
+            logChannel.appendLine(`[Construct] Recovered board URI via workflowId scan: ${uri.fsPath}`);
+            return uri;
+          }
+        } catch {
+          // Skip malformed files.
+        }
+      }
+    }
+    // Fall back to the most recently modified .board file.
+    let latestUri: vscode.Uri | undefined;
+    let latestMtime = 0;
+    for (const uri of files) {
+      try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (stat.mtime > latestMtime) {
+          latestMtime = stat.mtime;
+          latestUri = uri;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (latestUri) {
+      logChannel.appendLine(`[Construct] Recovered board URI via mtime fallback: ${latestUri.fsPath}`);
+    }
+    return latestUri;
+  };
+
   const updateBoardActivityStatus = (
     stepNumber: number,
     newStatus: 'in_progress' | 'completed' | 'failed'
   ): Promise<void> => {
     // Chain onto the queue so concurrent calls never overlap on the same file.
     boardUpdateQueue = boardUpdateQueue.then(async () => {
+      // Lazily recover the board URI after an extension restart.
       if (!currentBoardUri) {
-        return;
+        const recovered = await recoverBoardUri();
+        if (!recovered) {
+          logChannel.appendLine(`[Construct] updateBoardActivityStatus: no board URI found, skipping step ${stepNumber}`);
+          return;
+        }
+        currentBoardUri = recovered;
+        void context.workspaceState.update('construct.currentBoardUri', recovered.fsPath);
       }
       try {
         const raw = await vscode.workspace.fs.readFile(currentBoardUri);
@@ -731,6 +839,9 @@ export function createChatComposition(
     logChannel.appendLine(
       `[Construct] onStepStarted: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}`
     );
+    // Broadcast running state to the board so the paused→running visual resets when
+    // execution is resumed via chat (the board button path already does this itself).
+    BoardEditorProvider.broadcastExecutionRunning();
     await updateBoardActivityStatus(stepNumber, 'in_progress');
   };
 
@@ -877,6 +988,63 @@ export function createChatComposition(
     })();
   };
 
+  // Tracks the AbortController for the currently active execution stream
+  // subscription so we can cancel it before opening a new one.
+  let activeStreamController: AbortController | undefined;
+
+  /**
+   * Subscribes to `POST /v1/execute/stream` for `workflowId`, cancelling any
+   * previous subscription first.  Step lifecycle callbacks are forwarded to the
+   * same handlers used by the chat SSE path so the board stays in sync.
+   */
+  const subscribeToExecution = (workflowId: string): void => {
+    // Cancel the previous subscription if one is open.
+    if (activeStreamController) {
+      activeStreamController.abort();
+      activeStreamController = undefined;
+    }
+
+    void getBackendUrl().then((backendUrl) => {
+      if (!backendUrl) {
+        logChannel.appendLine('[Construct] subscribeToExecution: no backendUrl, skipping');
+        return;
+      }
+      logChannel.appendLine(
+        `[Construct] subscribeToExecution: subscribing to execution stream for ${workflowId}`
+      );
+      const callbacks: ExecutionStreamCallbacks = {
+        onStepStarted: (stepNumber, stepName) => {
+          void onStepStarted(stepNumber, stepName);
+          // Keep the chat thinking block in sync with "Executing Step N: name..."
+          chatViewProvider.postStepStarted(stepNumber, stepName);
+        },
+        onStepCompleted: (stepNumber, output) => {
+          void onStepCompleted(stepNumber, output);
+        },
+        onStepFailed: (stepNumber, error, stepName) => {
+          void onStepFailed(stepNumber, error, stepName);
+        },
+        // Forward agent_activity and journey_lifecycle events to the chat webview
+        // so the thinking block content stays live (phase labels, step labels).
+        onAgentActivity: (eventStatus, eventMessage, data) => {
+          chatViewProvider.postJourneyLifecycle(eventStatus, eventMessage, data);
+        },
+        onJourneyLifecycle: (eventStatus, eventMessage, data) => {
+          chatViewProvider.postJourneyLifecycle(eventStatus, eventMessage, data);
+        },
+        onDone: () => {
+          logChannel.appendLine(
+            `[Construct] subscribeToExecution: stream closed for ${workflowId}`
+          );
+          activeStreamController = undefined;
+          // Unlock the chat input now that execution has ended.
+          chatViewProvider.notifyExecutionDone();
+        },
+      };
+      activeStreamController = subscribeToExecutionStream(backendUrl, workflowId, callbacks);
+    });
+  };
+
   const chatViewProvider = new ChatViewProvider(
     extensionUri,
     getModelPort,
@@ -896,7 +1064,32 @@ export function createChatComposition(
     onStepStarted,
     onStepFailed,
     onJourneyThinking,
+    // On the first webview-ready after a VS Code restart, if a Temporal execution
+    // was in progress (currentWorkflowId persisted), restore the correct execution
+    // state. If the execution was paused, broadcast paused so the board button
+    // shows "Resume" and leave the chat input unlocked. Otherwise treat as running.
+    currentWorkflowId
+      ? () => {
+          const wasPaused =
+            context.workspaceState.get<boolean>('construct.executionPaused') ?? false;
+          logChannel.appendLine(
+            `[Construct] Webview ready with persisted workflow ${currentWorkflowId} — restoring execution state (${wasPaused ? 'paused' : 'running'})`
+          );
+          if (wasPaused) {
+            // Broadcast paused so open boards show "Resume". The static
+            // _lastExecutionState was already seeded above, so boards that open
+            // later (after this broadcast fires) also get the correct state.
+            BoardEditorProvider.broadcastExecutionPaused();
+            // Leave chat input unlocked — the user can type "resume" or click
+            // the board Resume button to continue.
+          } else {
+            BoardEditorProvider.broadcastExecutionRunning();
+            chatViewProvider.notifyExecutionRunning();
+            subscribeToExecution(currentWorkflowId!);
+          }
+        }
+      : undefined,
   );
 
-  return { chatViewProvider, mcpManager, executionWatcher };
+  return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };
 }

@@ -1553,6 +1553,21 @@ function JourneyActionCard(props: JourneyActionCardProps) {
     );
   }
 
+  if (props.action === 'pauseWorkflow' || props.action === 'resumeWorkflow') {
+    const isPause = props.action === 'pauseWorkflow';
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className={`codicon ${isPause ? 'codicon-debug-pause' : 'codicon-play'}`} style={{ fontSize: 16, flexShrink: 0 }} />
+          <div>
+            <div style={styles.journeyCardTitle}>{isPause ? l10n.t('Pause workflow') : l10n.t('Resume workflow')}</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const icon = NODE_TYPE_ICONS[props.nodeType] ?? 'codicon-add';
   return (
     <div style={styles.journeyCard}>
@@ -2959,6 +2974,23 @@ export function App() {
             const entry = builder(base, msg);
             return [...prev, entry];
           });
+          break;
+        }
+
+        case 'executionRunning': {
+          // Sent on extension restart when a Temporal execution is still in progress.
+          // Lock the chat input so the user cannot type until the execution ends.
+          // Also finalize any stale streaming thinking block restored from disk so
+          // new step events create a fresh block rather than appending to old content.
+          const sid = target() ?? activeSessionIdRef.current;
+          if (sid) {
+            streamingSessionRef.current = sid;
+            // Collapse the old thinking block (status: 'streaming' from before restart)
+            // so the next stepStarted event creates a clean new one.
+            executionThinkingIdRef.current = null;
+            updateSessionEntries(sid, (prev) => finalizeThinkingEntries(prev));
+          }
+          setStreaming(true);
           break;
         }
 

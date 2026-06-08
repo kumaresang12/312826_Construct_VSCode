@@ -102,6 +102,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onStepFailed?: OnStepFailedCallback,
     private readonly onJourneyThinking?: () => void,
+    private readonly onWebviewReady?: () => void,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -143,6 +144,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
               .then(() => {
                 this.getCoordinator().handleWebviewReady();
                 this.updateViewState();
+                this.onWebviewReady?.();
                 return this.initAuthAndModels();
               })
               .catch((e) => console.error('Failed to initialize from disk:', e));
@@ -820,5 +822,43 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   private post(message: ChatWebviewMessage): void {
     this.view?.webview.postMessage(message);
+  }
+
+  /**
+   * Sends an `executionRunning` message to the chat webview, locking the input
+   * while a Temporal execution is in progress (e.g. after VS Code restart).
+   */
+  notifyExecutionRunning(): void {
+    this.post({ type: 'executionRunning' });
+  }
+
+  /**
+   * Sends a `messageDone` to the chat webview, unlocking the input after a
+   * restored Temporal execution stream completes.
+   */
+  notifyExecutionDone(): void {
+    this.post({ type: 'messageDone' });
+  }
+
+  /**
+   * Forwards a `journeyLifecycle` event to the chat webview so that the
+   * thinking block phase status (Validating → Executing → Complete) stays in
+   * sync when re-subscribing to an execution stream after VS Code restart or
+   * after a pause/resume cycle.
+   */
+  postJourneyLifecycle(
+    eventStatus: string,
+    eventMessage: string,
+    data: Record<string, unknown>
+  ): void {
+    this.post({ type: 'journeyLifecycle', eventStatus, eventMessage, data });
+  }
+
+  /**
+   * Forwards a `stepStarted` event to the chat webview so that the thinking
+   * block is updated with \"Executing Step N: name...\" when re-subscribing.
+   */
+  postStepStarted(stepNumber: number, stepName?: string): void {
+    this.post({ type: 'stepStarted', stepNumber, ...(stepName ? { stepName } : {}) });
   }
 }
