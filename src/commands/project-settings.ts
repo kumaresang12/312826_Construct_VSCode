@@ -42,7 +42,7 @@ export async function editProjectSettings(workspaceState: vscode.Memento): Promi
       current: project.backendUrl,
     },
     {
-      label: vscode.l10n.t('Auxiliary Service URL (ASL)'),
+      label: vscode.l10n.t('Auxiliary Services URL'),
       key: 'auxiliaryServiceUrl',
       current: project.auxiliaryServiceUrl ?? '',
     },
@@ -66,17 +66,20 @@ export async function editProjectSettings(workspaceState: vscode.Memento): Promi
   const newValue = await vscode.window.showInputBox({
     title: vscode.l10n.t('Edit {0}', field.label),
     value: field.current,
-    prompt: vscode.l10n.t('Enter a valid URL (leave blank to clear Auxiliary Service URL)'),
+    prompt: vscode.l10n.t('Enter a valid URL'),
     validateInput: (value) => {
-      if (field.key === 'backendUrl' && !value.trim()) {
-        return vscode.l10n.t('Backend URL cannot be empty');
-      }
-      if (value.trim()) {
-        try {
-          new URL(value.trim());
-        } catch {
-          return vscode.l10n.t('Must be a valid URL');
+      if (!value.trim()) {
+        if (field.key === 'backendUrl') {
+          return vscode.l10n.t('Backend URL cannot be empty');
         }
+        if (field.key === 'auxiliaryServiceUrl') {
+          return vscode.l10n.t('Auxiliary Service URL cannot be empty');
+        }
+      }
+      try {
+        new URL(value.trim());
+      } catch {
+        return vscode.l10n.t('Must be a valid URL');
       }
       return undefined;
     },
@@ -89,14 +92,8 @@ export async function editProjectSettings(workspaceState: vscode.Memento): Promi
 
   const updated = {
     ...project,
-    [field.key]: newValue.trim() || undefined,
+    [field.key]: newValue.trim(),
   };
-
-  // backendUrl must always be present.
-  if (!updated.backendUrl) {
-    void vscode.window.showErrorMessage(vscode.l10n.t('Construct: Backend URL cannot be empty.'));
-    return;
-  }
 
   await repo.writeConfig(updated);
   void vscode.window.showInformationMessage(
