@@ -885,6 +885,15 @@ export function createChatComposition(
     void openLoadingPlaceholder(uri, placeholder);
   };
 
+  /**
+   * Called when the backend blocks execution because one or more steps have no agent/tool mapped.
+   * Broadcasts an `executionBlocked` message to all open board panels so the OrbitLoader is
+   * dismissed and the blocked banner is displayed immediately — without requiring a tab switch.
+   */
+  const onExecutionBlocked = (unmappedSteps: string[], message: string): void => {
+    BoardEditorProvider.broadcastExecutionBlocked(unmappedSteps, message);
+  };
+
   const chatViewProvider = new ChatViewProvider(
     extensionUri,
     getModelPort,
@@ -903,6 +912,7 @@ export function createChatComposition(
     onConversationTitle,
     onStepStarted,
     onJourneyThinking,
+    onExecutionBlocked,
     context.workspaceState,
   );
 
