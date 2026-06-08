@@ -218,9 +218,9 @@ export function activate(context: vscode.ExtensionContext): void {
         if (pending) {
           if (pending.folderUri === workspaceFolder.toString()) {
             await repo.writeConfig(pending.config);
+            // Clear the pending config so it doesn't interfere with future activations.
+            await context.globalState.update(PENDING_PROJECT_CONFIG_KEY, undefined);
           }
-          // Always clear the pending slot — stale data must never leak.
-          await context.globalState.update(PENDING_PROJECT_CONFIG_KEY, undefined);
         }
 
         const project = await readProject(repo);
