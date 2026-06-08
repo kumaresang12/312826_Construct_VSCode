@@ -67,6 +67,14 @@ async def create_agent_from_agentcard(
     Transforms AgentCard to builder config format and creates the agent.
     """
     try:
+        # Log received runtime_secrets (without revealing actual values)
+        runtime_secrets = request.agent_card.get("runtime_secrets", {})
+        if runtime_secrets:
+            secret_keys = list(runtime_secrets.keys())
+            logger.info(f"Received runtime_secrets with keys: {secret_keys}")
+        else:
+            logger.warning("No runtime_secrets provided in AgentCard - agent may not be runnable")
+        
         # Transform AgentCard to CreateAgentRequest format
         create_request = transformer.agentcard_to_create_request(
             agent_card=request.agent_card
@@ -100,26 +108,122 @@ async def create_agent_from_agentcard(
 
 @router.post("/build", response_model=models.BuildAgentResponse, status_code=202)
 async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentResponse:
-    """Build Docker image for an agent (placeholder for future implementation)."""
-    raise HTTPException(
-        status_code=501,
-        detail="Agent build endpoint not yet implemented. Use 'docker compose build' manually."
-    )
+    """Build Docker image for an agent using Minikube's Docker.
+    
+    Prerequisites:
+    - Minikube must be running
+    - eval $(minikube docker-env) must have been run before starting ASL
+    
+    The build process:
+    1. Verifies Minikube Docker environment
+    2. Runs docker build command
+    3. pytest runs during build (in Dockerfile RUN step)
+    4. Returns build logs and status
+    """
+    try:
+        result = builder.build_agent_minikube(
+            agent_folder=request.agent_folder,
+            image_name=request.image_name
+        )
+        return models.BuildAgentResponse(**result)
+    except ValueError as e:
+        logger.error(f"Invalid build request: {e}")
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except RuntimeError as e:
+        logger.error(f"Build failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Unexpected error building agent")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error: {str(e)}"
+        ) from e
 
 
 @router.post("/deploy", response_model=models.DeployAgentResponse, status_code=202)
 async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgentResponse:
-    """Deploy an agent to the runtime environment (placeholder for future implementation)."""
-    raise HTTPException(
-        status_code=501,
-        detail="Agent deploy endpoint not yet implemented. Use 'docker compose up' manually."
-    )
+    """Deploy an agent to Kubernetes cluster (Minikube).
+    
+    Prerequisites:
+    - Minikube must be running (minikube start)
+    - kubectl must be configured
+    - Agent Docker image must already be built (/build endpoint)
+    
+    The deployment process:
+    1. Verifies Minikube and kubectl are functional
+    2. Creates namespace (adaptive-agents by default)
+    3. Creates ConfigMap from .env file (non-secret config)
+    4. Creates Secret from runtime_secrets (credentials)
+    5. Creates Kubernetes Deployment
+    6. Creates Kubernetes Service (ClusterIP)
+    7. Waits for pod to be ready
+    8. Returns deployment information
+    
+    For local testing, use:
+    kubectl port-forward service/<service_name> 8080:<port> -n <namespace>
+    """
+    try:
+        result = await builder.deploy_agent_k8s(
+            agent_id=request.agent_id,
+            image_name=request.image_name,
+            agent_port=request.agent_port,
+            namespace=request.namespace,
+            runtime_secrets=request.runtime_secrets,
+            env_config=request.env_config,
+            agent_folder=request.agent_folder
+        )
+        return models.DeployAgentResponse(**result)
+    except ValueError as e:
+        logger.error(f"Invalid deploy request: {e}")
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except RuntimeError as e:
+        logger.error(f"Deployment failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Unexpected error deploying agent")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error: {str(e)}"
+        ) from e
 
 
 @router.post("/test", response_model=models.TestAgentResponse)
 async def test_agent(request: models.TestAgentRequest) -> models.TestAgentResponse:
-    """Test agent functionality (placeholder for future implementation)."""
-    raise HTTPException(
-        status_code=501,
-        detail="Agent test endpoint not yet implemented."
-    )
+    """Test agent functionality via A2A JSON-RPC message.
+    
+    Prerequisites:
+    - Agent must be deployed to Kubernetes (/deploy endpoint)
+    - Minikube must be running
+    - kubectl must be configured
+    
+    The test process:
+    1. Reads agent config to find service name and port
+    2. Starts kubectl port-forward to agent service
+    3. Sends A2A JSON-RPC message with test content
+    4. Parses agent response
+    5. Stops port-forward
+    6. Returns test results
+    
+    This validates the agent is responding correctly to A2A protocol messages.
+    """
+    try:
+        result = await builder.test_agent_k8s(
+            agent_id=request.agent_id,
+            agent_port=request.agent_port,
+            test_message=request.test_message,
+            namespace=request.namespace,
+            timeout=request.timeout
+        )
+        return models.TestAgentResponse(**result)
+    except ValueError as e:
+        logger.error(f"Invalid test request: {e}")
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except RuntimeError as e:
+        logger.error(f"Test failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Unexpected error testing agent")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error: {str(e)}"
+        ) from e

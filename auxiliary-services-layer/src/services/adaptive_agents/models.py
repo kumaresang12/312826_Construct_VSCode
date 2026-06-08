@@ -139,33 +139,35 @@ class BuildAgentResponse(BaseModel):
 
 
 class DeployAgentRequest(BaseModel):
-    """Request to deploy an agent container."""
+    """Request to deploy an agent to Kubernetes."""
 
-    agent_folder: str = Field(description="Generated agent folder, relative to project root")
-    image_name: str | None = Field(default=None, description="Docker image name (optional)")
-    container_name: str | None = Field(default=None, description="Container name (optional)")
-    host_port: int | None = Field(default=None, description="Host port mapping (optional)")
-    container_port: int | None = Field(default=None, description="Container port (optional)")
-    detach: bool = Field(default=True, description="Run container in detached mode")
-    litellm_url: str | None = Field(default=None, description="LiteLLM proxy URL override (optional)")
+    agent_id: str = Field(description="Agent ID (used for K8s resource names)")
+    image_name: str = Field(description="Docker image name (must be already built)")
+    agent_port: int = Field(description="Agent port number")
+    namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
+    runtime_secrets: dict[str, str] | None = Field(default=None, description="Runtime secrets for K8s Secret (LLM keys, AWS creds, etc)")
+    env_config: dict[str, str] | None = Field(default=None, description="Non-secret environment config for K8s ConfigMap")
+    agent_folder: str | None = Field(default=None, description="Optional: agent folder path to read .env file from (if not using env_config)")
 
 
 class DeployAgentResponse(BaseModel):
     """Response from agent deployment."""
 
     image_name: str = Field(description="Docker image name")
-    container_name: str | None = Field(description="Container name")
-    container_id: str | None = Field(description="Container ID")
-    agent_url: str = Field(description="Agent URL")
-    run_output: str = Field(description="Docker run command output")
+    deployment_name: str = Field(description="Kubernetes Deployment name")
+    service_name: str = Field(description="Kubernetes Service name")
+    namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
+    agent_url: str = Field(description="Agent URL (Service DNS or port-forward)")
     registration: dict[str, Any] = Field(description="Agent registration response")
 
 
 class TestAgentRequest(BaseModel):
     """Request to test an agent via A2A JSON-RPC."""
 
-    agent_folder: str = Field(description="Generated agent folder, relative to project root")
+    agent_id: str = Field(description="Agent ID (used to find K8s service)")
+    agent_port: int = Field(description="Agent port number")
     test_message: str = Field(description="Text message to send to the agent")
+    namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
     timeout: int = Field(default=60, description="HTTP timeout in seconds")
 
 

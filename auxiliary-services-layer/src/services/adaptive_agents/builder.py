@@ -3,14 +3,20 @@
 Lifted from POC builder implementation and adapted for ASL integration.
 """
 
+import asyncio
 import json
 import logging
 import os
+import random
 import re
 import shutil
+import subprocess
+import time
 from pathlib import Path
 from string import Template
 from typing import Any
+
+import httpx
 
 from app.core.config import settings
 
@@ -167,6 +173,7 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     2. Renders all .tmpl files with config values
     3. Generates tools.py from tool definitions
     4. Writes .env and .env.example files
+    5. Writes config.json for metadata
     """
     shutil.copytree(TEMPLATE_DIR, output_dir)
 
@@ -175,6 +182,7 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     write_tools_file(output_dir / "app" / "tools.py", config.get("tools", []))
     write_env_file(output_dir, config)
     write_env_example_file(output_dir)
+    write_config_file(output_dir, config)
 
 
 def build_replacements(config: dict[str, Any]) -> dict[str, str]:
@@ -317,67 +325,101 @@ def python_type(config_type: str) -> str:
 
 
 def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
-    """Write a non-secret .env file for Option 2 direct LiteLLM usage.
+    """Write .env file with all configuration including credentials.
+    
+    All values (non-secret and secret) are written to a single .env file.
+    The generated agent is fully independent - all credentials come from user input.
     
     Args:
         output_dir: Output agent directory
-        config: Agent configuration with optional runtime_secrets
+        config: Agent configuration with runtime_secrets containing user credentials
     """
     runtime_secrets = config.get("runtime_secrets", {})
 
-    llm_model = os.getenv(
-        "BUILDER_LLM_MODEL",
-        os.getenv("BUILDER_LITELLM_DEFAULT_MODEL", DEFAULT_MODEL_NAME),
-    )
-    llm_model = runtime_secrets.get("LLM_MODEL", llm_model)
-
-    llm_api_base = os.getenv(
-        "BUILDER_LLM_API_BASE",
-        "",
-    )
-    llm_api_base = runtime_secrets.get("LLM_API_BASE", llm_api_base)
-
-    aws_region = runtime_secrets.get("AWS_REGION") or runtime_secrets.get(
-        "AWS_REGION_NAME", "us-east-1"
+    # Priority: user input → builder env → default
+    llm_model = (
+        runtime_secrets.get("LLM_MODEL")
+        or os.getenv("BUILDER_LLM_MODEL")
+        or os.getenv("BUILDER_LITELLM_DEFAULT_MODEL")
+        or DEFAULT_MODEL_NAME
     )
 
+    llm_api_base = (
+        runtime_secrets.get("LLM_API_BASE", "")
+        or os.getenv("BUILDER_LLM_API_BASE", "")
+    )
+    
+    llm_api_key = runtime_secrets.get("LLM_API_KEY", "")
+
+    # Get AWS region from either AWS_REGION or AWS_REGION_NAME
+    aws_region = (
+        runtime_secrets.get("AWS_REGION")
+        or runtime_secrets.get("AWS_REGION_NAME")
+        or "us-east-1"
+    )
+
+    # Convert localhost to docker host for container access
     if llm_api_base and "localhost" in llm_api_base:
         llm_api_base = llm_api_base.replace("localhost", "host.docker.internal")
 
+    # Extract all credentials from runtime_secrets
+    aws_access_key_id = runtime_secrets.get("AWS_ACCESS_KEY_ID", "")
+    aws_secret_access_key = runtime_secrets.get("AWS_SECRET_ACCESS_KEY", "")
+    aws_region_name = runtime_secrets.get("AWS_REGION_NAME", "")
+    azure_api_key = runtime_secrets.get("AZURE_API_KEY", "")
+    azure_api_base = runtime_secrets.get("AZURE_API_BASE", "")
+    azure_api_version = runtime_secrets.get("AZURE_API_VERSION", "")
+    openai_api_key = runtime_secrets.get("OPENAI_API_KEY", "")
+    anthropic_api_key = runtime_secrets.get("ANTHROPIC_API_KEY", "")
+
+    # Write all configuration to .env (including credentials)
     content = (
         "# Runtime settings for this generated agent\n"
-        "# Put secrets in env.secret (or .env.secret); do not commit secret files.\n"
+        "# This agent is fully independent - all values configured at creation time.\n"
+        "# WARNING: This file contains credentials - do not commit to version control!\n"
         "\n"
+        "# LLM Configuration\n"
         f"LLM_MODEL={llm_model}\n"
+        f"LLM_API_KEY={llm_api_key}\n"
         f"LLM_API_BASE={llm_api_base}\n"
         "\n"
-        "# Optional provider defaults (non-secret)\n"
+        "# AWS Bedrock credentials\n"
+        f"AWS_ACCESS_KEY_ID={aws_access_key_id}\n"
+        f"AWS_SECRET_ACCESS_KEY={aws_secret_access_key}\n"
         f"AWS_REGION={aws_region}\n"
+        f"AWS_REGION_NAME={aws_region_name}\n"
+        "\n"
+        "# Azure OpenAI credentials\n"
+        f"AZURE_API_KEY={azure_api_key}\n"
+        f"AZURE_API_BASE={azure_api_base}\n"
+        f"AZURE_API_VERSION={azure_api_version}\n"
+        "\n"
+        "# Other provider credentials\n"
+        f"OPENAI_API_KEY={openai_api_key}\n"
+        f"ANTHROPIC_API_KEY={anthropic_api_key}\n"
     )
     (output_dir / ".env").write_text(content, encoding="utf-8")
+    logger.info(f"✅ Wrote .env with LLM_MODEL={llm_model}")
 
-    secret_values = {
-        "LLM_API_KEY": runtime_secrets.get("LLM_API_KEY", ""),
-        "AWS_ACCESS_KEY_ID": runtime_secrets.get("AWS_ACCESS_KEY_ID", ""),
-        "AWS_SECRET_ACCESS_KEY": runtime_secrets.get("AWS_SECRET_ACCESS_KEY", ""),
-        "AWS_REGION_NAME": runtime_secrets.get("AWS_REGION_NAME", ""),
-        "AZURE_API_KEY": runtime_secrets.get("AZURE_API_KEY", ""),
-        "OPENAI_API_KEY": runtime_secrets.get("OPENAI_API_KEY", ""),
-        "ANTHROPIC_API_KEY": runtime_secrets.get("ANTHROPIC_API_KEY", ""),
-    }
-
-    secret_content = (
-        "# Secrets for this generated agent\n"
-        "# This file is loaded at deploy time after .env\n"
-        f"LLM_API_KEY={secret_values['LLM_API_KEY']}\n"
-        f"AWS_ACCESS_KEY_ID={secret_values['AWS_ACCESS_KEY_ID']}\n"
-        f"AWS_SECRET_ACCESS_KEY={secret_values['AWS_SECRET_ACCESS_KEY']}\n"
-        f"AWS_REGION_NAME={secret_values['AWS_REGION_NAME']}\n"
-        f"AZURE_API_KEY={secret_values['AZURE_API_KEY']}\n"
-        f"OPENAI_API_KEY={secret_values['OPENAI_API_KEY']}\n"
-        f"ANTHROPIC_API_KEY={secret_values['ANTHROPIC_API_KEY']}\n"
-    )
-    (output_dir / "env.secret").write_text(secret_content, encoding="utf-8")
+    # Log which credentials were provided (without revealing values)
+    provided = []
+    if llm_api_key:
+        provided.append("LLM_API_KEY")
+    if aws_access_key_id:
+        provided.append("AWS_ACCESS_KEY_ID")
+    if aws_secret_access_key:
+        provided.append("AWS_SECRET_ACCESS_KEY")
+    if azure_api_key:
+        provided.append("AZURE_API_KEY")
+    if openai_api_key:
+        provided.append("OPENAI_API_KEY")
+    if anthropic_api_key:
+        provided.append("ANTHROPIC_API_KEY")
+    
+    if provided:
+        logger.info(f"✅ Credentials stored in .env: {', '.join(provided)}")
+    else:
+        logger.warning("⚠️  No credentials provided in runtime_secrets - agent may not be runnable")
 
 
 def write_env_example_file(output_dir: Path) -> None:
@@ -389,23 +431,60 @@ def write_env_example_file(output_dir: Path) -> None:
     content = (
         "# Copy this file to .env and fill in your values before running the agent.\n"
         "\n"
-        "# Option 2: direct LiteLLM provider usage\n"
+        "# LLM Configuration (Direct Provider Access)\n"
         f"LLM_MODEL={DEFAULT_MODEL_NAME}\n"
+        "LLM_API_KEY=your-api-key-here\n"
         "# Optional for custom OpenAI-compatible endpoints\n"
         "LLM_API_BASE=\n"
         "\n"
-        "# Optional provider defaults (non-secret)\n"
+        "# AWS Bedrock credentials\n"
+        "AWS_ACCESS_KEY_ID=your-aws-access-key\n"
+        "AWS_SECRET_ACCESS_KEY=your-aws-secret-key\n"
         "AWS_REGION=us-east-1\n"
+        "AWS_REGION_NAME=us-east-1\n"
         "\n"
-        "# Put secrets in env.secret (or .env.secret), for example:\n"
-        "# LLM_API_KEY=...\n"
-        "# AWS_ACCESS_KEY_ID=...\n"
-        "# AWS_SECRET_ACCESS_KEY=...\n"
-        "# AZURE_API_KEY=...\n"
-        "# OPENAI_API_KEY=...\n"
-        "# ANTHROPIC_API_KEY=...\n"
+        "# Azure OpenAI credentials\n"
+        "AZURE_API_KEY=your-azure-key\n"
+        "AZURE_API_BASE=https://your-resource.openai.azure.com\n"
+        "AZURE_API_VERSION=2024-02-15-preview\n"
+        "\n"
+        "# Other provider credentials\n"
+        "OPENAI_API_KEY=your-openai-key\n"
+        "ANTHROPIC_API_KEY=your-anthropic-key\n"
     )
     (output_dir / ".env.example").write_text(content, encoding="utf-8")
+
+
+def write_config_file(output_dir: Path, config: dict[str, Any]) -> None:
+    """Write config.json file with agent metadata.
+    
+    This file is used by deploy and test endpoints to get agent information
+    without parsing other files like pyproject.toml.
+    
+    Args:
+        output_dir: Output agent directory
+        config: Full agent configuration dictionary
+    """
+    # Extract only the essential metadata needed for deployment/testing
+    config_data = {
+        "agent": {
+            "id": config["agent"]["id"],
+            "name": config["agent"]["name"],
+            "description": config["agent"]["description"],
+            "version": config["agent"].get("version", DEFAULT_AGENT_VERSION)
+        },
+        "server": {
+            "port": config["server"]["port"],
+            "public_host": config["server"]["public_host"]
+        },
+        "config_version": config.get("config_version", DEFAULT_CONFIG_VERSION)
+    }
+    
+    config_path = output_dir / "config.json"
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(config_data, f, indent=2)
+    
+    logger.info(f"✅ Created config.json with agent metadata")
 
 
 # ── Utilities ────────────────────────────────────────────────────────────────
@@ -499,3 +578,605 @@ def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, s
         "agent_url": agent_url,
         "docker_image": docker_image,
     }
+
+
+# ── Build/Deploy/Test Functions ──────────────────────────────────────────────
+
+
+def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> dict[str, Any]:
+    """Build agent Docker image using Minikube's Docker.
+    
+    Prerequisites:
+    - Minikube must be running
+    - eval $(minikube docker-env) must have been executed before starting ASL
+    
+    Args:
+        agent_folder: Path to generated agent folder (relative to ROOT_DIR)
+        image_name: Name for Docker image (optional, defaults to folder name)
+        
+    Returns:
+        Dictionary with image_name, build_output, success status
+        
+    Raises:
+        ValueError: If agent folder or Dockerfile not found
+        RuntimeError: If Docker build fails
+    """
+    from services.kubernetes.k8s_client import verify_minikube_docker_env
+    
+    # Verify Minikube Docker environment
+    if not verify_minikube_docker_env():
+        raise RuntimeError(
+            "Not using Minikube Docker. Run: eval $(minikube docker-env) "
+            "before starting ASL, then restart ASL."
+        )
+    
+    # Resolve agent folder path
+    agent_path = (ROOT_DIR / agent_folder).resolve()
+    
+    if not agent_path.exists():
+        raise ValueError(f"Agent folder not found: {agent_folder}")
+    
+    # Verify Dockerfile exists
+    dockerfile = agent_path / "Dockerfile"
+    if not dockerfile.exists():
+        raise ValueError(f"Dockerfile not found in {agent_folder}")
+    
+    # Determine image name
+    if not image_name:
+        image_name = agent_path.name
+    
+    logger.info(f"Building Docker image '{image_name}:latest' from {agent_folder}")
+    
+    # Run docker build command
+    cmd = [
+        "docker", "build",
+        "-t", f"{image_name}:latest",
+        "-f", str(dockerfile),
+        str(agent_path)
+    ]
+    
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=600  # 10 minute timeout
+        )
+        
+        build_output = result.stdout + result.stderr
+        
+        # Check if tests passed (pytest runs in Dockerfile)
+        if "FAILED" in build_output or "ERROR" in build_output:
+            logger.warning(f"Build completed but tests may have failed:\n{build_output}")
+        
+        logger.info(f"✅ Built image {image_name}:latest")
+        
+        return {
+            "image_name": image_name,
+            "build_output": build_output,
+            "success": True
+        }
+        
+    except subprocess.CalledProcessError as e:
+        # Build failed
+        error_output = e.stdout + e.stderr
+        logger.error(f"❌ Docker build failed:\n{error_output}")
+        raise RuntimeError(f"Docker build failed: {error_output}")
+    
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Docker build timed out after 10 minutes")
+
+
+async def deploy_agent_k8s(
+    agent_id: str,
+    image_name: str,
+    agent_port: int,
+    namespace: str = "adaptive-agents",
+    runtime_secrets: dict[str, str] | None = None,
+    env_config: dict[str, str] | None = None,
+    agent_folder: str | None = None
+) -> dict[str, Any]:
+    """Deploy agent to Kubernetes cluster (Minikube).
+    
+    Creates:
+    - ConfigMap from env_config or agent's .env file (non-secret config)
+    - Secret from runtime_secrets (credentials)
+    - Deployment with the Docker image
+    - Service (ClusterIP) for internal access
+    
+    Args:
+        agent_id: Agent ID (used for K8s resource naming)
+        image_name: Docker image name (must already be built)
+        agent_port: Agent port number
+        namespace: Kubernetes namespace (default: adaptive-agents)
+        runtime_secrets: Optional runtime secrets (AWS creds, API keys, etc.)
+        env_config: Optional environment config for ConfigMap (non-secret)
+        agent_folder: Optional agent folder path to read .env from (if env_config not provided)
+        
+    Returns:
+        Dictionary with deployment_name, service_name, agent_url, registration
+        
+    Raises:
+        ValueError: If agent_folder provided but not found
+        RuntimeError: If K8s deployment fails
+    """
+    from services.kubernetes.k8s_client import (
+        verify_kubectl,
+        verify_minikube_running,
+        ensure_namespace,
+        wait_for_pod_ready
+    )
+    
+    # Verify prerequisites
+    if not verify_minikube_running():
+        raise RuntimeError("Minikube is not running. Run: minikube start")
+    
+    if not verify_kubectl():
+        raise RuntimeError("kubectl is not functional or cannot connect to cluster")
+    
+    # Ensure namespace exists
+    if not ensure_namespace(namespace):
+        raise RuntimeError(f"Failed to create/verify namespace: {namespace}")
+    
+    # Sanitize agent_id for Kubernetes (no underscores allowed)
+    k8s_name = agent_id.replace("_", "-")
+    
+    deployment_name = f"{k8s_name}-deployment"
+    service_name = f"{k8s_name}-service"
+    configmap_name = f"{k8s_name}-config"
+    secret_name = f"{k8s_name}-secret"
+    
+    logger.info(f"Deploying agent '{agent_id}' to namespace '{namespace}'")
+    
+    # Step 1: Prepare ConfigMap data (non-secret config)
+    env_data = env_config or {}
+    
+    # If agent_folder provided and no env_config, read from .env file
+    if not env_data and agent_folder:
+        agent_path = (ROOT_DIR / agent_folder).resolve()
+        
+        if not agent_path.exists():
+            raise ValueError(f"Agent folder not found: {agent_folder}")
+        
+        env_file = agent_path / ".env"
+        if env_file.exists():
+            with open(env_file, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        key, value = line.split("=", 1)
+                        # Only include non-secret config in ConfigMap
+                        if not any(secret_key in key.upper() for secret_key in ["KEY", "SECRET", "PASSWORD", "TOKEN"]):
+                            env_data[key] = value
+    
+    if env_data:
+        _create_configmap_kubectl(configmap_name, namespace, env_data)
+    
+    # Step 2: Create Secret from runtime_secrets
+    secret_data = runtime_secrets or {}
+    
+    # Also read secrets from .env file
+    if env_file.exists():
+        with open(env_file, "r") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, value = line.split("=", 1)
+              Prepare Secret data (credentials)
+    secret_data = runtime_secrets or {}
+    
+    # If agent_folder provided, also read secrets from .env file
+    if agent_folder:
+        agent_path = (ROOT_DIR / agent_folder).resolve()
+        env_file = agent_path / ".env"
+        
+        if env_file.exists():
+            with open(env_file, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        key, value = line.split("=", 1)
+                        # Include secrets in Secret resource
+                        if any(secret_key in key.upper() for secret_key in ["KEY", "SECRET", "PASSWORD", "TOKEN"]):
+                            if key not in secret_data:  # Don't override runtime_secrets
+            port=agent_port,
+        agent_id=k8s_name,  # Use sanitized k8s_name (no underscores)
+        configmap_name=configmap_name if env_data else None,
+        secret_name=secret_name if secret_data else None
+    )
+    
+    _apply_yaml_kubectl(deployment_yaml)
+    
+    # Step 4: Create Service
+    service_yaml = _generate_service_yaml(
+        name=service_name,
+        namespace=namespace,
+        port=agent_port,
+        agent_id=k8s_name  # Use sanitized k8s_name (no underscores)
+    )
+    
+    _apply_yaml_kubectl(service_yaml)
+    
+    # Step 5: Wait for pod to be ready
+    logger.info(f"Waiting for pod to be ready...")
+    pod_ready = await wait_for_pod_ready(deployment_name, namespace, timeout=120)
+    
+    if not pod_ready:
+        raise RuntimeError(f"Pod for deployment '{deployment_name}' did not become ready")
+    
+    # Step 6: Construct agent URL (Service DNS)
+    agent_url = f"http://{service_name}.{namespace}.svc.cluster.local:{agent_port}"
+    
+    logger.info(f"✅ Deployed agent '{agent_id}' to Kubernetes")
+    logger.info(f"   Service: {service_name}.{namespace}")
+    logger.info(f"   URL: {agent_url}")
+    
+    # For local testing, suggest port-forward command
+    logger.info(f"   To test locally: kubectl port-forward service/{service_name} 8080:{agent_port} -n {namespace}")
+    
+    return {
+        "image_name": image_name,
+        "deployment_name": deployment_name,
+        "service_name": service_name,
+        "namespace": namespace,
+        "agent_url": agent_url,
+        "registration": {
+            "status": "deployed",
+            "message": f"Agent deployed to Kubernetes. Use port-forward for local testing."
+        }
+    }
+
+
+def _create_configmap_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
+    """Create Kubernetes ConfigMap using kubectl.
+    
+    Args:
+        name: ConfigMap name
+        namespace: Kubernetes namespace
+        data: Key-value pairs for ConfigMap
+    """
+    # Delete existing ConfigMap if present
+    subprocess.run(
+        ["kubectl", "delete", "configmap", name, "-n", namespace],
+        capture_output=True,
+        timeout=10
+    )
+    
+    # Build kubectl create configmap command
+    cmd = ["kubectl", "create", "configmap", name, "-n", namespace]
+    
+    for key, value in data.items():
+        cmd.extend([f"--from-literal={key}={value}"])
+    
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30
+        )
+        logger.info(f"✅ Created ConfigMap '{name}' in namespace '{namespace}'")
+        
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Failed to create ConfigMap: {e.stderr}")
+        raise RuntimeError(f"Failed to create ConfigMap: {e.stderr}")
+
+
+def _create_secret_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
+    """Create Kubernetes Secret using kubectl.
+    
+    Args:
+        name: Secret name
+        namespace: Kubernetes namespace
+        data: Key-value pairs for Secret
+    """
+    # Delete existing Secret if present
+    subprocess.run(
+        ["kubectl", "delete", "secret", name, "-n", namespace],
+        capture_output=True,
+        timeout=10
+    )
+    
+    # Build kubectl create secret command
+    cmd = ["kubectl", "create", "secret", "generic", name, "-n", namespace]
+    
+    for key, value in data.items():
+        cmd.extend([f"--from-literal={key}={value}"])
+    
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30
+        )
+        logger.info(f"✅ Created Secret '{name}' in namespace '{namespace}' with {len(data)} keys")
+        
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Failed to create Secret: {e.stderr}")
+        raise RuntimeError(f"Failed to create Secret: {e.stderr}")
+
+
+def _generate_deployment_yaml(
+    name: str,
+    namespace: str,
+    image: str,
+    port: int,
+    agent_id: str,
+    configmap_name: str | None = None,
+    secret_name: str | None = None
+) -> str:
+    """Generate Kubernetes Deployment YAML.
+    
+    Args:
+        name: Deployment name
+        namespace: Kubernetes namespace
+        image: Docker image name
+        port: Container port
+        agent_id: Agent ID (for labels/selectors)
+        configmap_name: Optional ConfigMap name
+        secret_name: Optional Secret name
+        
+    Returns:
+        YAML string
+    """
+    yaml_lines = [
+        "apiVersion: apps/v1",
+        "kind: Deployment",
+        "metadata:",
+        f"  name: {name}",
+        f"  namespace: {namespace}",
+        "  labels:",
+        f"    app: {name}",
+        f"    agent-id: {agent_id}",
+        "spec:",
+        "  replicas: 1",
+        "  selector:",
+        "    matchLabels:",
+        f"      app: {name}",
+        "  template:",
+        "    metadata:",
+        "      labels:",
+        f"        app: {name}",
+        f"        agent-id: {agent_id}",
+        "    spec:",
+        "      containers:",
+        f"      - name: {agent_id}",
+        f"        image: {image}:latest",
+        "        imagePullPolicy: Never  # Use local Minikube image",
+        "        ports:",
+        f"        - containerPort: {port}",
+        "          name: http",
+        "          protocol: TCP",
+    ]
+    
+    # Add environment variables from ConfigMap and Secret
+    if configmap_name or secret_name:
+        yaml_lines.append("        env:")
+    
+    if configmap_name:
+        yaml_lines.extend([
+            "        envFrom:",
+            "        - configMapRef:",
+            f"            name: {configmap_name}",
+        ])
+    
+    if secret_name:
+        if not configmap_name:
+            yaml_lines.append("        envFrom:")
+        yaml_lines.extend([
+            "        - secretRef:",
+            f"            name: {secret_name}",
+        ])
+    
+    # Add health check
+    yaml_lines.extend([
+        "        livenessProbe:",
+        "          httpGet:",
+        "            path: /health",
+        f"            port: {port}",
+        "          initialDelaySeconds: 30",
+        "          periodSeconds: 10",
+        "        readinessProbe:",
+        "          httpGet:",
+        "            path: /health",
+        f"            port: {port}",
+        "          initialDelaySeconds: 10",
+        "          periodSeconds: 5",
+    ])
+    
+    return "\n".join(yaml_lines)
+
+
+def _generate_service_yaml(
+    name: str,
+    namespace: str,
+    port: int,
+    agent_id: str
+) -> str:
+    """Generate Kubernetes Service YAML.
+    
+    Args:
+        name: Service name
+        namespace: Kubernetes namespace
+        port: Service port
+        agent_id: Agent ID (for selector)
+        
+    Returns:
+        YAML string
+    """
+    deployment_name = f"{agent_id}-deployment"
+    
+    yaml_lines = [
+        "apiVersion: v1",
+        "kind: Service",
+        "metadata:",
+        f"  name: {name}",
+        f"  namespace: {namespace}",
+        "  labels:",
+        f"    app: {deployment_name}",
+        f"    agent-id: {agent_id}",
+        "spec:",
+        "  type: ClusterIP",
+        "  selector:",
+        f"    app: {deployment_name}",
+        "  ports:",
+        "  - protocol: TCP",
+        f"    port: {port}",
+        f"    targetPort: {port}",
+        "    name: http",
+    ]
+    
+    return "\n".join(yaml_lines)
+
+
+def _apply_yaml_kubectl(yaml_content: str) -> None:
+    """Apply Kubernetes YAML using kubectl.
+    
+    Args:
+        yaml_content: YAML manifest as string
+        
+    Raises:
+        RuntimeError: If kubectl apply fails
+    """
+    try:
+        result = subprocess.run(
+            ["kubectl", "apply", "-f", "-"],
+            input=yaml_content,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30
+        )
+        logger.debug(f"kubectl apply output: {result.stdout}")
+        
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Failed to apply YAML: {e.stderr}")
+        raid: str,
+    agent_port: int,
+    test_message: str,
+    namespace: str = "adaptive-agents",
+    timeout: int = 60
+) -> dict[str, Any]:
+    """Test agent by sending A2A JSON-RPC message via port-forward.
+    
+    Args:
+        agent_id: Agent ID (used to find K8s service)
+        agent_port: Agent port number
+        test_message: Text message to send to the agent
+        namespace: Kubernetes namespace (default: adaptive-agents)
+        timeout: HTTP timeout in seconds
+        
+    Returns:
+        Dictionary with agent_url, request_message, response_text, raw_response
+        
+    Raises:
+        RuntimeError: If port-forward or agent communication fails
+    """
+    from services.kubernetes.k8s_client import start_port_forward, stop_port_forward
+        config = json.load(f)
+    
+    agent_id = config["agent"]["id"]
+    agent_port = config["server"]["port"]
+    
+    # Sanitize agent_id for Kubernetes (no underscores allowed)
+    k8s_name = agent_id.replace("_", "-")
+    service_name = f"{k8s_name}-service"
+    
+    # Choose random local port for port-forward
+    local_port = random.randint(9000, 9999)
+    
+    logger.info(f"Testing agent '{agent_id}' via port-forward (localhost:{local_port})")
+    
+    # Start port-forward
+    port_forward_proc = start_port_forward(
+        service_name=service_name,
+        local_port=local_port,
+        remote_port=agent_port,
+        namespace=namespace
+    )
+    
+    if not port_forward_proc:
+        raise RuntimeError(f"Failed to start port-forward to service '{service_name}'")
+    
+    try:
+        # Wait a moment for port-forward to stabilize
+        await asyncio.sleep(2)
+        
+        # Construct A2A JSON-RPC request
+        agent_url = f"http://localhost:{local_port}"
+        
+        a2a_request = {
+            "jsonrpc": "2.0",
+            "method": "v1/messages",
+            "params": {
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": test_message
+                        }
+                    ]
+                }
+            },
+            "id": "test-request-1"
+        }
+        
+        # Send request to agent (A2A JSON-RPC endpoint is at root path)
+        logger.info(f"Sending A2A JSON-RPC request to {agent_url}/")
+        
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                f"{agent_url}/",
+                json=a2a_request,
+                headers={"Content-Type": "application/json"}
+            )
+            
+            response.raise_for_status()
+            response_data = response.json()
+        
+        # Extract response text from A2A response
+        response_text = "No response text"
+        
+        if "result" in response_data:
+            result = response_data["result"]
+            if "message" in result and "content" in result["message"]:
+                content_blocks = result["message"]["content"]
+                # Get first text block
+                for block in content_blocks:
+                    if block.get("type") == "text" and "text" in block:
+                        response_text = block["text"]
+                        break
+        
+        logger.info(f"✅ Agent test successful")
+        logger.info(f"   Response: {response_text[:100]}{'...' if len(response_text) > 100 else ''}")
+        
+        return {
+            "agent_url": agent_url,
+            "request_message": test_message,
+            "response_text": response_text,
+            "raw_response": response_data
+        }
+        
+    except httpx.HTTPStatusError as e:
+        logger.error(f"Agent returned HTTP error: {e.response.status_code}")
+        logger.error(f"Response: {e.response.text}")
+        raise RuntimeError(f"Agent HTTP error {e.response.status_code}: {e.response.text}")
+    
+    except httpx.TimeoutException:
+        raise RuntimeError(f"Agent request timed out after {timeout} seconds")
+    
+    except Exception as e:
+        logger.exception("Unexpected error testing agent")
+        raise RuntimeError(f"Unexpected error: {str(e)}")
+    
+    finally:
+        # Always stop port-forward
+        if port_forward_proc:
+            stop_port_forward(port_forward_proc)
+            logger.info(f"Port-forward stopped")
+
