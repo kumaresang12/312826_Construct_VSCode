@@ -16,5 +16,5 @@
   "construct.command.signOut": "Construct : Se déconnecter",
   "construct.command.resetBinding": "Construct : Réinitialiser la liaison client",
   "construct.command.editProjectSettings": "Construct : Modifier les paramètres du projet",
-  "construct.command.showProjectInfo": "Construct : Afficher les informations du projet""
+  "construct.command.showProjectInfo": "Construct : Afficher les informations du projet"
 }
