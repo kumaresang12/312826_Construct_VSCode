@@ -185,7 +185,13 @@ async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgent
             namespace=request.namespace,
             runtime_secrets=request.runtime_secrets,
             env_config=request.env_config,
-            agent_folder=agent_folder
+            agent_folder=agent_folder,
+            register_to_litellm=request.register_to_litellm,
+            litellm_url=request.litellm_url,
+            litellm_api_key=request.litellm_api_key,
+            litellm_model_name=request.litellm_model_name,
+            agent_public_url=request.agent_public_url,
+            health_timeout=request.health_timeout,
         )
         return models.DeployAgentResponse(**result)
     except ValueError as e:

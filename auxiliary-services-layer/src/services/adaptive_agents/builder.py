@@ -4,12 +4,14 @@ Lifted from POC builder implementation and adapted for ASL integration.
 """
 
 import asyncio
+import atexit
 import json
 import logging
 import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -691,6 +693,194 @@ def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> di
         raise RuntimeError("Docker build timed out after 10 minutes")
 
 
+# Persistent kubectl port-forwards that expose deployed agents to a host-side
+# LiteLLM proxy at http://localhost:<local_port>. Keyed by agent_id and kept
+# alive past the deploy request so LiteLLM can keep reaching the agent.
+_AGENT_PORT_FORWARDS: dict[str, tuple[int, subprocess.Popen]] = {}
+
+
+def _find_free_local_port() -> int:
+    """Pick a currently-free localhost TCP port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def stop_agent_port_forward(agent_id: str) -> None:
+    """Terminate and forget any persistent port-forward for an agent."""
+    from services.kubernetes.k8s_client import stop_port_forward
+
+    entry = _AGENT_PORT_FORWARDS.pop(agent_id, None)
+    if entry is not None:
+        _, proc = entry
+        stop_port_forward(proc)
+        logger.info(f"Stopped persistent port-forward for agent '{agent_id}'")
+
+
+def ensure_agent_port_forward(
+    agent_id: str, service_name: str, namespace: str, agent_port: int
+) -> int:
+    """Establish (or refresh) a persistent kubectl port-forward to an agent's Service.
+
+    The forward is kept alive past the deploy request so a host-side LiteLLM proxy
+    can reach the agent at ``http://localhost:<local_port>``. Re-deploying the same
+    agent tears down the old forward and starts a fresh one.
+
+    Args:
+        agent_id: Agent ID (registry key).
+        service_name: K8s Service name fronting the agent.
+        namespace: K8s namespace.
+        agent_port: Port the agent's Service exposes.
+
+    Returns:
+        The local port bound on the ASL host.
+
+    Raises:
+        RuntimeError: If the port-forward could not be started.
+    """
+    from services.kubernetes.k8s_client import start_port_forward
+
+    # Drop any existing forward for this agent (stale or being redeployed).
+    stop_agent_port_forward(agent_id)
+
+    local_port = _find_free_local_port()
+    proc = start_port_forward(
+        service_name=service_name,
+        local_port=local_port,
+        remote_port=agent_port,
+        namespace=namespace,
+    )
+    if not proc:
+        raise RuntimeError(
+            f"Failed to start persistent port-forward to service '{service_name}'"
+        )
+    _AGENT_PORT_FORWARDS[agent_id] = (local_port, proc)
+    logger.info(
+        f"Persistent port-forward for agent '{agent_id}': "
+        f"localhost:{local_port} -> {service_name}:{agent_port} (ns={namespace})"
+    )
+    return local_port
+
+
+@atexit.register
+def _cleanup_agent_port_forwards() -> None:
+    """Terminate all persistent agent port-forwards on ASL shutdown."""
+    for agent_id in list(_AGENT_PORT_FORWARDS.keys()):
+        stop_agent_port_forward(agent_id)
+
+
+async def register_deployed_agent_litellm(
+    *,
+    probe_url: str,
+    registered_agent_url: str,
+    litellm_url: str,
+    litellm_api_key: str = "",
+    litellm_model_name: str | None = None,
+    health_timeout: int = 120,
+    health_interval: float = 2.0,
+) -> dict[str, Any]:
+    """Register a deployed agent with a LiteLLM proxy server.
+
+    Waits for the agent to become healthy (probed at ``probe_url``), fetches its
+    A2A AgentCard, and registers it with LiteLLM's agent management API
+    (``POST {litellm_url}/v1/agents``). The registration is an upsert: on a
+    uniqueness conflict the existing agent is deleted and re-created.
+
+    Args:
+        probe_url: URL the ASL uses to reach the agent for the health check and
+            AgentCard fetch (typically the persistent port-forward,
+            ``http://localhost:<port>``).
+        registered_agent_url: URL LiteLLM should use to reach the agent (written
+            into the registered AgentCard).
+        litellm_url: Base URL of the LiteLLM proxy.
+        litellm_api_key: Optional Bearer token for the LiteLLM admin API.
+        litellm_model_name: Optional model alias to register; defaults to
+            ``a2a/<agent_name>``.
+        health_timeout: Seconds to wait for the agent to report healthy.
+        health_interval: Seconds between health probes.
+
+    Returns:
+        The LiteLLM registration response JSON.
+
+    Raises:
+        RuntimeError: If the agent never becomes healthy.
+        httpx.HTTPStatusError: If registration ultimately fails.
+    """
+    litellm_url = litellm_url.rstrip("/")
+    probe_url = probe_url.rstrip("/")
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        # Wait for the agent to become healthy.
+        deadline = time.monotonic() + health_timeout
+        while time.monotonic() < deadline:
+            try:
+                health = await client.get(f"{probe_url}/health")
+                if health.status_code == 200 and health.json().get("status") == "ok":
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(health_interval)
+        else:
+            raise RuntimeError(
+                f"Agent at {probe_url} did not become healthy within {health_timeout}s"
+            )
+
+        # Fetch the A2A AgentCard from the deployed agent.
+        card_resp = await client.get(f"{probe_url}/.well-known/agent-card.json")
+        card_resp.raise_for_status()
+        card = card_resp.json()
+        agent_name = card.get("name", "")
+
+        model_name = litellm_model_name or f"a2a/{agent_name}"
+        headers = {"Authorization": f"Bearer {litellm_api_key}"} if litellm_api_key else {}
+
+        def _payload() -> dict[str, Any]:
+            return {
+                "agent_name": agent_name,
+                "agent_description": card.get("description", ""),
+                "litellm_params": {"model": model_name},
+                "agent_card_params": {
+                    **card,
+                    "url": registered_agent_url.rstrip("/") + "/",
+                },
+            }
+
+        reg = await client.post(
+            f"{litellm_url}/v1/agents", json=_payload(), headers=headers
+        )
+
+        # Upsert: if the agent already exists, delete it and re-create.
+        if reg.status_code not in (200, 201):
+            if (
+                "unique" in reg.text.lower()
+                or "already exists" in reg.text.lower()
+                or reg.status_code == 422
+            ):
+                existing = await client.get(f"{litellm_url}/v1/agents", headers=headers)
+                existing.raise_for_status()
+                existing_id = next(
+                    (
+                        a["agent_id"]
+                        for a in existing.json()
+                        if a.get("agent_name") == agent_name
+                    ),
+                    None,
+                )
+                if existing_id:
+                    await client.delete(
+                        f"{litellm_url}/v1/agents/{existing_id}", headers=headers
+                    )
+                reg = await client.post(
+                    f"{litellm_url}/v1/agents", json=_payload(), headers=headers
+                )
+            reg.raise_for_status()
+
+        logger.info(
+            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} (model={model_name})"
+        )
+        return reg.json()
+
+
 async def deploy_agent_k8s(
     agent_id: str,
     image_name: str,
@@ -698,7 +888,13 @@ async def deploy_agent_k8s(
     namespace: str = "adaptive-agents",
     runtime_secrets: dict[str, str] | None = None,
     env_config: dict[str, str] | None = None,
-    agent_folder: str | None = None
+    agent_folder: str | None = None,
+    register_to_litellm: bool = True,
+    litellm_url: str | None = None,
+    litellm_api_key: str | None = None,
+    litellm_model_name: str | None = None,
+    agent_public_url: str | None = None,
+    health_timeout: int = 120,
 ) -> dict[str, Any]:
     """Deploy agent to Kubernetes cluster (Minikube).
     
@@ -716,7 +912,15 @@ async def deploy_agent_k8s(
         runtime_secrets: Optional runtime secrets (AWS creds, API keys, etc.)
         env_config: Optional environment config for ConfigMap (non-secret)
         agent_folder: Optional agent folder path to read .env from (if env_config not provided)
-        
+        register_to_litellm: Whether to register the agent with a LiteLLM proxy after deploy
+        litellm_url: LiteLLM proxy base URL (defaults to settings.builder_litellm_base_url)
+        litellm_api_key: Bearer token for the LiteLLM admin API (defaults to settings.builder_litellm_api_key)
+        litellm_model_name: Model alias to register (defaults to 'a2a/<agent_name>')
+        agent_public_url: Optional override for the URL registered with LiteLLM.
+            When omitted, the ASL establishes a persistent port-forward and
+            registers http://localhost:<port> automatically.
+        health_timeout: Seconds to wait for the agent to become healthy before registering
+
     Returns:
         Dictionary with deployment_name, service_name, agent_url, registration
         
@@ -837,17 +1041,71 @@ async def deploy_agent_k8s(
     
     # For local testing, suggest port-forward command
     logger.info(f"   To test locally: kubectl port-forward service/{service_name} 8080:{agent_port} -n {namespace}")
-    
+
+    # Step 7: Register the deployed agent with LiteLLM (best-effort — a failed
+    # registration does not fail the deployment itself).
+    registration: dict[str, Any] = {
+        "status": "skipped",
+        "message": "LiteLLM registration not requested.",
+    }
+    if register_to_litellm:
+        resolved_litellm_url = (litellm_url or settings.builder_litellm_base_url or "").rstrip("/")
+        if not resolved_litellm_url:
+            registration = {
+                "status": "skipped",
+                "message": "No LiteLLM URL configured; skipped registration.",
+            }
+        else:
+            # Fall back to the configured key only when none was supplied.
+            resolved_api_key = (
+                litellm_api_key if litellm_api_key is not None else settings.builder_litellm_api_key
+            )
+            try:
+                # Establish a persistent port-forward so a host-side LiteLLM proxy
+                # can reach the agent at http://localhost:<port>. It is kept alive
+                # past this request (torn down on redeploy or ASL shutdown), since
+                # the in-cluster Service DNS is not reachable from the host.
+                local_port = ensure_agent_port_forward(
+                    agent_id=agent_id,
+                    service_name=service_name,
+                    namespace=namespace,
+                    agent_port=agent_port,
+                )
+                # Let the forward bind before probing.
+                await asyncio.sleep(2)
+                probe_url = f"http://localhost:{local_port}"
+                # Caller may override the URL registered with LiteLLM; otherwise
+                # use the auto-managed port-forward URL.
+                registered_agent_url = agent_public_url or probe_url
+
+                response = await register_deployed_agent_litellm(
+                    probe_url=probe_url,
+                    registered_agent_url=registered_agent_url,
+                    litellm_url=resolved_litellm_url,
+                    litellm_api_key=resolved_api_key or "",
+                    litellm_model_name=litellm_model_name,
+                    health_timeout=health_timeout,
+                )
+                registration = {
+                    "status": "registered",
+                    "litellm_url": resolved_litellm_url,
+                    "registered_agent_url": registered_agent_url.rstrip("/") + "/",
+                    "local_port": local_port,
+                    "response": response,
+                }
+            except Exception as exc:
+                logger.error(f"LiteLLM registration failed for '{agent_id}': {exc}")
+                # Don't leak a port-forward that isn't backing a live registration.
+                stop_agent_port_forward(agent_id)
+                registration = {"status": "error", "error": str(exc)}
+
     return {
         "image_name": image_name,
         "deployment_name": deployment_name,
         "service_name": service_name,
         "namespace": namespace,
         "agent_url": agent_url,
-        "registration": {
-            "status": "deployed",
-            "message": f"Agent deployed to Kubernetes. Use port-forward for local testing."
-        }
+        "registration": registration,
     }
 
 

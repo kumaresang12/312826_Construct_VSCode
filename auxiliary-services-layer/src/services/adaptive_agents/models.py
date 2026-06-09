@@ -149,6 +149,17 @@ class DeployAgentRequest(BaseModel):
     env_config: dict[str, str] | None = Field(default=None, description="Non-secret environment config for K8s ConfigMap")
     agent_folder: str | None = Field(default=None, description="Optional: agent folder path to read .env file from (if not using env_config)")
 
+    # ── LiteLLM proxy registration ────────────────────────────────────────────
+    # After deploy, the agent is registered with a LiteLLM proxy so it can be
+    # invoked through LiteLLM's agent API. All fields are optional and fall back
+    # to the server's builder_litellm_* settings.
+    register_to_litellm: bool = Field(default=True, description="Whether to register the deployed agent with a LiteLLM proxy")
+    litellm_url: str | None = Field(default=None, description="LiteLLM proxy base URL (e.g. http://host.docker.internal:4000); defaults to BUILDER_LITELLM_BASE_URL")
+    litellm_api_key: str | None = Field(default=None, description="Bearer token for the LiteLLM admin API; defaults to BUILDER_LITELLM_API_KEY")
+    litellm_model_name: str | None = Field(default=None, description="Model alias to register in LiteLLM; defaults to 'a2a/<agent_name>'")
+    agent_public_url: str | None = Field(default=None, description="Optional override for the URL registered with LiteLLM. When omitted, the ASL establishes a persistent port-forward and auto-registers http://localhost:<port>")
+    health_timeout: int = Field(default=120, description="Seconds to wait for the deployed agent to become healthy before registering")
+
 
 class DeployAgentResponse(BaseModel):
     """Response from agent deployment."""
