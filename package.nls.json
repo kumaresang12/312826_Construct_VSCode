@@ -14,5 +14,7 @@
   "construct.command.setFeatureFlags": "Construct: Set Feature Flags",
   "construct.command.signIn": "Construct: Sign In",
   "construct.command.signOut": "Construct: Sign Out",
-  "construct.command.resetBinding": "Construct: Reset Client Binding"
+  "construct.command.resetBinding": "Construct: Reset Client Binding",
+  "construct.command.editProjectSettings": "Construct: Edit Project Settings",
+  "construct.command.showProjectInfo": "Construct: Show Project Info"
 }

@@ -11,6 +11,8 @@ import type { BoardEditorProvider } from '../views/board/provider';
 import type { ChatViewProvider } from '../views/chat/view-provider';
 import type { ExtensionsViewProvider } from '../views/extensions/provider';
 import { createHomePanel } from '../views/home/provider';
+import { editProjectSettings } from './project-settings';
+import { showProjectInfo } from './project-info';
 import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
 
 /**
@@ -108,6 +110,14 @@ export function registerCommands(
       chatViewProvider.cancelTurn();
       // Keep the board button in sync when cancel is triggered from the chat.
       boardEditorProvider.broadcastExecutionState('paused');
-    })
+    }),
+
+    vscode.commands.registerCommand('construct.editProjectSettings', () => {
+      void editProjectSettings(context.workspaceState);
+    }),
+
+    vscode.commands.registerCommand('construct.showProjectInfo', () => {
+      void showProjectInfo(context.workspaceState);
+    }),
   );
 }

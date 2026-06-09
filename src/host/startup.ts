@@ -51,12 +51,14 @@ function openHome(extensionUri: vscode.Uri, globalState: vscode.Memento): void {
  * @param globalState - Memento for recent projects persistence
  * @param workspaceFolder - Current workspace folder (undefined if no folder open)
  * @param openChat - Callback to open chat panel (called when project exists)
+ * @param workspaceState - Per-workspace Memento for reading project config
  */
 export function runStartupBehavior(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
   workspaceFolder: vscode.Uri | undefined,
-  openChat?: () => void
+  openChat?: () => void,
+  workspaceState?: vscode.Memento
 ): void {
   // Always close the secondary sidebar (Copilot / Cursor) and auxiliary bar on
   // startup — even when editors are already restored from the previous session.
@@ -88,7 +90,7 @@ export function runStartupBehavior(
       // WELCOME.md not found — fall through
     }
     try {
-      const repo = new VsCodeProjectRepository(workspaceFolder);
+      const repo = new VsCodeProjectRepository(workspaceFolder, workspaceState);
       const project = await readProject(repo);
       if (project && openChat && !welcomeExists) {
         openChat();

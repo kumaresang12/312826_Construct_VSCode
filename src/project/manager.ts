@@ -21,14 +21,15 @@ import {
 } from './tenant-binding';
 
 /**
- * Creates a new project by writing a `.construct` metadata file and a
- * `WELCOME.md` guide into the given folder.
+ * Creates a new project by writing a `WELCOME.md` guide and initialising git
+ * in the given folder. The project config is returned for the caller to persist
+ * via VS Code's Memento API (workspaceState) once the new workspace activates.
  *
  * @param repo - Project repository
  * @param name - Human-readable project name (non-empty)
  * @param backendUrl - Anthropic-compatible backend URL (valid URL format)
  * @param welcomeContent - Content of the WELCOME.md file
- * @returns The validated project configuration that was written
+ * @returns The project configuration — caller must persist it via Memento
  * @throws Error if the folder is not writable or file write fails
  */
 export async function createProject(
@@ -36,18 +37,17 @@ export async function createProject(
   name: string,
   backendUrl: string,
   welcomeContent: string,
-  auxiliaryServiceUrl?: string
+  auxiliaryServiceUrl: string
 ): Promise<ProjectConfig> {
   const createdAt = new Date().toISOString();
   const config: ProjectConfig = {
     name,
     createdAt,
     backendUrl,
-    ...(auxiliaryServiceUrl ? { auxiliaryServiceUrl } : {}),
+    auxiliaryServiceUrl,
     projectHash: computeProjectHash(name, createdAt),
   };
 
-  await repo.writeConfig(config);
   await repo.writeWelcomeFile(welcomeContent);
   await repo.initGitRepo();
 

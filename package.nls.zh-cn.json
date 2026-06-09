@@ -14,5 +14,7 @@
   "construct.command.setFeatureFlags": "Construct：设置功能标志",
   "construct.command.signIn": "Construct：登录",
   "construct.command.signOut": "Construct：退出登录",
-  "construct.command.resetBinding": "Construct：重置客户端绑定"
+  "construct.command.resetBinding": "Construct：重置客户端绑定",
+  "construct.command.editProjectSettings": "Construct：编辑项目设置",
+  "construct.command.showProjectInfo": "Construct：显示项目信息"
 }

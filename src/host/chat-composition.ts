@@ -161,7 +161,7 @@ export function createChatComposition(
   getAuthHeaders?: () => Promise<Record<string, string>>,
   keycloakAuth?: KeycloakAuthProvider
 ): ChatComposition {
-  const repo = workspaceFolder ? new VsCodeProjectRepository(workspaceFolder) : undefined;
+  const repo = workspaceFolder ? new VsCodeProjectRepository(workspaceFolder, context.workspaceState) : undefined;
   const noopRepo: ProjectRepository = {
     readConfig: async () => undefined,
     writeConfig: async () => {},
@@ -1118,6 +1118,7 @@ export function createChatComposition(
         }
       : undefined,
     onExecutionBlocked,
+    context.workspaceState,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };

@@ -14,5 +14,7 @@
   "construct.command.setFeatureFlags": "Construct: Definir sinalizadores de recurso",
   "construct.command.signIn": "Construct: Entrar",
   "construct.command.signOut": "Construct: Sair",
-  "construct.command.resetBinding": "Construct: Redefinir vínculo do cliente"
+  "construct.command.resetBinding": "Construct: Redefinir vínculo do cliente",
+  "construct.command.editProjectSettings": "Construct: Editar configurações do projeto",
+  "construct.command.showProjectInfo": "Construct: Mostrar informações do projeto"
 }
