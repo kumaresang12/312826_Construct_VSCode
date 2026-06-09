@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { KeycloakAuthProvider } from './auth/keycloakAuth';
 import { CONSTRUCT_SKILLS } from './brain/skills';
 import { registerCommands } from './commands/registry';
+import { SUBSCRIBE_EXECUTION_STREAM_CMD } from './commands/ids';
 import { createChatComposition } from './host/chat-composition';
 import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
 import { runStartupBehavior } from './host/startup';
@@ -34,17 +35,21 @@ const MCP_LOG_CHANNEL = vscode.l10n.t('Construct MCP');
  * @param extensionUri - Extension root URI for webview assets
  * @returns Disposables for the registered provider
  */
-function registerJourneyProviders(extensionUri: vscode.Uri): vscode.Disposable[] {
-  return [
-    vscode.window.registerCustomEditorProvider(
-      JourneyEditorProvider.viewType,
-      new JourneyEditorProvider(extensionUri)
-    ),
-    vscode.window.registerCustomEditorProvider(
-      BoardEditorProvider.viewType,
-      new BoardEditorProvider(extensionUri)
-    ),
-  ];
+function registerJourneyProviders(extensionUri: vscode.Uri): {
+  disposables: vscode.Disposable[];
+  boardProvider: BoardEditorProvider;
+} {
+  const boardProvider = new BoardEditorProvider(extensionUri);
+  return {
+    disposables: [
+      vscode.window.registerCustomEditorProvider(
+        JourneyEditorProvider.viewType,
+        new JourneyEditorProvider(extensionUri)
+      ),
+      vscode.window.registerCustomEditorProvider(BoardEditorProvider.viewType, boardProvider),
+    ],
+    boardProvider,
+  };
 }
 
 const MAX_REGISTRATION_RETRIES = 5;
@@ -144,7 +149,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { ...tenantHeader };
   };
 
-  const { chatViewProvider, mcpManager, executionWatcher } = createChatComposition(
+  const { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution } = createChatComposition(
     extensionUri,
     workspaceFolder,
     getClient,
@@ -157,7 +162,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const treeProvider = new FileTreeProvider(workspaceFolder);
   const extensionsViewProvider = new ExtensionsViewProvider(extensionUri);
 
-  registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth);
+  const { disposables: journeyDisposables, boardProvider } = registerJourneyProviders(extensionUri);
+
+  registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth, boardProvider);
+
+  // Register the execution stream subscription command so the board can re-subscribe
+  // to step lifecycle events after a pause/resume cycle.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(SUBSCRIBE_EXECUTION_STREAM_CMD, (workflowId: string) => {
+      subscribeToExecution(workflowId);
+    })
+  );
 
   context.subscriptions.push(
     logChannel,
@@ -181,7 +196,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),
-    ...registerJourneyProviders(extensionUri),
+    ...journeyDisposables,
     vscode.window.registerTreeDataProvider('construct.tree', treeProvider)
   );
 

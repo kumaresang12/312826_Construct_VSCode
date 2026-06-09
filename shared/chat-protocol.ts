@@ -140,4 +140,10 @@ export type ChatWebviewMessage =
    * Renders an inline card with a "Browse for folder…" button that triggers
    * VS Code's native folder picker when clicked.
    */
-  | { type: 'folderPickerPrompt'; defaultPath?: string };
+  | { type: 'folderPickerPrompt'; defaultPath?: string }
+  /**
+   * Sent on extension restart when a Temporal execution is still running.
+   * Locks the chat input (sets streaming = true) so the user cannot type
+   * while the resumed execution is in progress.
+   */
+  | { type: 'executionRunning' };

@@ -270,6 +270,46 @@ body,
   color: var(--board-muted);
 }
 
+/* Running — clickable (sends Pause), gentle pulse to indicate active */
+.board-execute-btn--running {
+  animation: board-pulse 2s ease-in-out infinite;
+}
+
+@keyframes board-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* Paused — outlined style so it reads clearly as "click to resume" */
+.board-execute-btn--paused {
+  background: transparent;
+  color: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+
+.board-execute-btn--paused:hover:not(:disabled) {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+/* Complete / Failed / Idle — all stay blue, no color change */
+
+/* Spinner kept for any future use */
+@keyframes board-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.board-execute-btn__spin {
+  display: inline-block;
+  animation: board-spin 1s linear infinite;
+}
+
 /* ── Unmapped banner ─────────────────────────────────────────────────────── */
 
 .board-unmapped-banner {
@@ -1021,11 +1061,7 @@ body,
   color: var(--vscode-inputValidation-errorForeground, #f48771);
 }
 
-@keyframes board-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* @keyframes board-spin is defined once near the top of this file */
 
 /* ============================================
    CONFIGURATION PANEL (fixed bottom drawer)
