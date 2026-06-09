@@ -1061,11 +1061,7 @@ body,
   color: var(--vscode-inputValidation-errorForeground, #f48771);
 }
 
-@keyframes board-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* @keyframes board-spin is defined once near the top of this file */
 
 /* ============================================
    CONFIGURATION PANEL (fixed bottom drawer)

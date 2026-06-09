@@ -1487,7 +1487,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
           <span className="codicon codicon-debug-stop" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
             <div style={styles.journeyCardTitle}>Stop workflow</div>
-            <div style={styles.journeyCardLabel}>{props.label}</div>
+            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
       </div>

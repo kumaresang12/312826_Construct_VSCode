@@ -897,6 +897,7 @@ export function createChatComposition(
     logChannel.appendLine(
       `[Construct] onStepFailed: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}: ${error}`
     );
+    await updateBoardActivityStatus(stepNumber, 'failed');
   };
 
   /**
