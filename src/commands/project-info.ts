@@ -39,15 +39,11 @@ export async function showProjectInfo(workspaceState: vscode.Memento): Promise<v
     { label: vscode.l10n.t('Created At'), description: project.createdAt },
     { label: vscode.l10n.t('Backend URL'), description: project.backendUrl },
     { label: vscode.l10n.t('Auxiliary Service URL'), description: project.auxiliaryServiceUrl ?? vscode.l10n.t('(not set)') },
-    { label: vscode.l10n.t('ID'), description: project.id ?? vscode.l10n.t('(not set)') },
-    {
-      label: vscode.l10n.t('MCP Servers'),
-      description:
-        project.mcpServers?.length
-          ? project.mcpServers.map((s) => s.name).join(', ')
-          : vscode.l10n.t('(none)'),
-    },
-  ];
+    project.id ? { label: vscode.l10n.t('ID'), description: project.id } : null,
+    project.mcpServers?.length
+      ? { label: vscode.l10n.t('MCP Servers'), description: project.mcpServers.map((s) => s.name).join(', ') }
+      : null,
+  ].filter((item): item is { label: string; description: string } => item !== null);
 
   await vscode.window.showQuickPick(items, {
     placeHolder: vscode.l10n.t('Project Info (read-only)'),
