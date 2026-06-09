@@ -27,6 +27,7 @@ import { getCachedModels } from '../transport/models';
 import { createOpenAICompatModelPort } from '../transport/openai-compat-model';
 import { UserDeclinedError } from '../util/errors';
 import { writeTextDocumentAndSave } from '../util/write-text-document';
+import { postAdaptiveAgentLifecycle } from '../views/admin/provider';
 import { BoardEditorProvider } from '../views/board/provider';
 import { ChatViewProvider } from '../views/chat/view-provider';
 import {
@@ -885,6 +886,9 @@ export function createChatComposition(
     onConversationTitle,
     onStepStarted,
     onJourneyThinking,
+    // Route IH create/build/deploy completion events to the admin panel so the
+    // build signal unlocks the Deploy step (the panel no longer builds directly).
+    postAdaptiveAgentLifecycle,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher };

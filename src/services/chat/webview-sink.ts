@@ -7,7 +7,7 @@
  */
 
 import type { EventSink } from '../../brain/ports';
-import type { BrainEvent } from '../../brain/types';
+import type { AdaptiveAgentLifecycleEvent, BrainEvent } from '../../brain/types';
 import type { ChatWebviewMessage } from './messages';
 
 type PostFn = (msg: ChatWebviewMessage) => void;
@@ -119,6 +119,7 @@ export function createWebviewSink(
   onConversationTitle?: (title: string, workflowId?: string) => void,
   onStepStarted?: OnStepStartedCallback,
   onJourneyThinking?: () => void,
+  onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
 ): EventSink {
   return {
     emit(event) {
@@ -169,6 +170,19 @@ export function createWebviewSink(
           eventMessage: ev.eventMessage,
           workflowId: ev.workflowId,
           adaptiveAgentSteps: ev.adaptiveAgentSteps,
+        });
+        return;
+      }
+
+      // IH create/build/deploy completion — routed to the host (admin panel),
+      // not the chat webview.
+      if (event.type === 'adaptiveAgentLifecycle') {
+        const ev = event as Extract<BrainEvent, { type: 'adaptiveAgentLifecycle' }>;
+        onAdaptiveAgentLifecycle?.({
+          eventStatus: ev.eventStatus,
+          status: ev.status,
+          result: ev.result,
+          eventMessage: ev.eventMessage,
         });
         return;
       }

@@ -9,11 +9,13 @@ POST /v1/adaptive-agents/test                — test agent functionality (futur
 """
 
 import logging
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.core.config import settings
 from services.adaptive_agents import builder, models, transformer
 
 logger = logging.getLogger(__name__)
@@ -163,14 +165,27 @@ async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgent
     kubectl port-forward service/<service_name> 8080:<port> -n <namespace>
     """
     try:
+        # Resolve the agent folder, then fill in image_name/agent_port from the
+        # agent's config.json when the caller did not provide them.
+        agent_folder = request.agent_folder or f"{settings.builder_output_dir}/{request.agent_id}"
+
+        image_name = request.image_name
+        agent_port = request.agent_port
+        if image_name is None or agent_port is None:
+            metadata = builder.load_agent_config_json(agent_folder)
+            if image_name is None:
+                image_name = Path(agent_folder).name
+            if agent_port is None:
+                agent_port = metadata["server"]["port"]
+
         result = await builder.deploy_agent_k8s(
             agent_id=request.agent_id,
-            image_name=request.image_name,
-            agent_port=request.agent_port,
+            image_name=image_name,
+            agent_port=agent_port,
             namespace=request.namespace,
             runtime_secrets=request.runtime_secrets,
             env_config=request.env_config,
-            agent_folder=request.agent_folder
+            agent_folder=agent_folder
         )
         return models.DeployAgentResponse(**result)
     except ValueError as e:

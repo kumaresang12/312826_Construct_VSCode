@@ -121,6 +121,24 @@ export type BrainEvent =
       agentName: string;
       agentId: string;
     }
+  /** Adaptive agent lifecycle — create/build/deploy completion signal from Integration Hub. */
+  | ({ type: 'adaptiveAgentLifecycle' } & AdaptiveAgentLifecycleEvent)
+
+/**
+ * Payload of an Integration Hub `adaptive_agent_lifecycle` SSE event, emitted
+ * when a create/build/deploy operation completes.
+ */
+export interface AdaptiveAgentLifecycleEvent {
+  /** Operation + outcome, e.g. `build_completed`, `deploy_failed`. */
+  eventStatus: string;
+  /** Coarse outcome from the event data: `success` | `error` (may be empty). */
+  status: string;
+  /** Structured result payload (e.g. build → `image_name`, deploy → `agent_url`). */
+  result: Record<string, unknown>;
+  /** Human-readable message describing the outcome. */
+  eventMessage: string;
+}
+
 /** SDK-agnostic representation of an assistant response. */
 export type AssistantContent = readonly AssistantBlock[];
 

@@ -583,6 +583,29 @@ def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, s
 # ── Build/Deploy/Test Functions ──────────────────────────────────────────────
 
 
+def load_agent_config_json(agent_folder: str) -> dict[str, Any]:
+    """Load the generated agent's config.json metadata.
+
+    Written by write_config_file() at create time, this holds agent/server
+    metadata (including server.port) used by deploy/test.
+
+    Args:
+        agent_folder: Generated agent folder, relative to ROOT_DIR
+
+    Returns:
+        Parsed config.json contents
+
+    Raises:
+        ValueError: If the agent folder or config.json does not exist
+    """
+    agent_path = (ROOT_DIR / agent_folder).resolve()
+    config_path = agent_path / "config.json"
+    if not config_path.exists():
+        raise ValueError(f"config.json not found for agent folder: {agent_folder}")
+    with open(config_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> dict[str, Any]:
     """Build agent Docker image using Minikube's Docker.
     

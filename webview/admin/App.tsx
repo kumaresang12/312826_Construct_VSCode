@@ -17,7 +17,7 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-type Step = 'identity' | 'instructions' | 'model' | 'intelligence' | 'build';
+type Step = 'identity' | 'instructions' | 'model' | 'intelligence' | 'build' | 'deploy';
 type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 
 interface AgentConfig {
@@ -81,6 +81,9 @@ const App: React.FC = () => {
   const [agentCreated, setAgentCreated] = useState(false);
   const [createdAgentId, setCreatedAgentId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [buildComplete, setBuildComplete] = useState(false);
+  const [builtImageName, setBuiltImageName] = useState<string>('');
+  const [deployTriggered, setDeployTriggered] = useState(false);
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
     description: '',
@@ -111,6 +114,31 @@ const App: React.FC = () => {
         setCreatedAgentId(message.agent_id ?? '');
         setCurrentStep('build');
         setIsSubmitting(false);
+      } else if (message.type === 'buildComplete') {
+        // Real build-completion signal from ASL — unlocks the Deploy button.
+        setBuildComplete(true);
+        setBuiltImageName(message.image_name ?? '');
+        setErrors(prev => {
+          const next = { ...prev };
+          delete next.build;
+          return next;
+        });
+      } else if (message.type === 'deployFailed') {
+        // Deploy failed — re-enable the Deploy button and surface the error.
+        setDeployTriggered(false);
+        const serverErrors = message.errors as string[] | undefined;
+        setErrors(prev => ({
+          ...prev,
+          deploy: serverErrors?.length ? serverErrors.join('. ') : 'Deploy failed',
+        }));
+      } else if (message.type === 'buildFailed') {
+        // Build failed — keep Deploy gated and let the user retry from the Build step.
+        setBuildComplete(false);
+        const serverErrors = message.errors as string[] | undefined;
+        setErrors(prev => ({
+          ...prev,
+          build: serverErrors?.length ? serverErrors.join('. ') : 'Build failed',
+        }));
       } else if (message.type === 'error') {
         setIsSubmitting(false);
         const serverErrors = message.errors as string[] | undefined;
@@ -238,6 +266,8 @@ const App: React.FC = () => {
       setCurrentStep('model');
     } else if (currentStep === 'build') {
       setCurrentStep('intelligence');
+    } else if (currentStep === 'deploy') {
+      setCurrentStep('build');
     }
   }, [currentStep]);
 
@@ -276,6 +306,15 @@ const App: React.FC = () => {
       type: 'buildAdaptiveAgent',
       agent_id: createdAgentId,
     });
+    // Advance to the final Deploy step. Deploy stays gated until the build
+    // actually completes (the 'buildComplete' message sets buildComplete).
+    setBuildComplete(false);
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next.build;
+      return next;
+    });
+    setCurrentStep('deploy');
   }, [createdAgentId]);
 
   const handleDeploy = useCallback(() => {
@@ -283,8 +322,15 @@ const App: React.FC = () => {
     vscode.postMessage({
       type: 'deployAdaptiveAgent',
       agent_id: createdAgentId,
+      image_name: builtImageName,
     });
-  }, [createdAgentId]);
+    setDeployTriggered(true);
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next.deploy;
+      return next;
+    });
+  }, [createdAgentId, builtImageName]);
 
   const handleTest = useCallback(() => {
     console.log('[AdminWebview] Testing agent:', createdAgentId);
@@ -364,10 +410,10 @@ const App: React.FC = () => {
   }, []);
 
   const getStepNumber = (step: Step): number => {
-    return { identity: 1, instructions: 2, model: 3, intelligence: 4, build: 5 }[step];
+    return { identity: 1, instructions: 2, model: 3, intelligence: 4, build: 5, deploy: 6 }[step];
   };
 
-  const progress = Math.round((getStepNumber(currentStep) / 5) * 100);
+  const progress = Math.round((getStepNumber(currentStep) / 6) * 100);
 
   return (
     <div className="wizard-container">
@@ -415,12 +461,20 @@ const App: React.FC = () => {
             <span className="step-label">Intelligence</span>
           </button>
           <button
-            className={`step-item ${currentStep === 'build' ? 'active' : ''}`}
+            className={`step-item ${currentStep === 'build' ? 'active' : ''} ${getStepNumber(currentStep) > 5 ? 'completed' : ''}`}
             onClick={() => getStepNumber(currentStep) > 4 && setCurrentStep('build')}
             disabled={getStepNumber(currentStep) < 5}
           >
             <span className="step-number">5</span>
             <span className="step-label">Build</span>
+          </button>
+          <button
+            className={`step-item ${currentStep === 'deploy' ? 'active' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 5 && setCurrentStep('deploy')}
+            disabled={getStepNumber(currentStep) < 6}
+          >
+            <span className="step-number">6</span>
+            <span className="step-label">Deploy</span>
           </button>
         </nav>
       </div>
@@ -961,17 +1015,81 @@ const App: React.FC = () => {
             <div className="build-section">
               <h3>Build Your Agent</h3>
               <p>Build a Docker image for your agent to prepare it for deployment.</p>
-              
+
               <button className="btn-primary" onClick={handleBuild}>
                 🔨 Build Agent
               </button>
-              
+
               <div className="build-info">
                 <p><strong>What happens next?</strong></p>
                 <ul>
                   <li>A Docker image will be built using Minikube's Docker environment</li>
                   <li>The image will contain your agent's code and dependencies</li>
-                  <li>Once built, you can deploy the agent to Kubernetes</li>
+                  <li>Once built, continue to the final step to deploy the agent to Kubernetes</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {currentStep === 'deploy' && (
+          <div className="step-content">
+            <div className="step-header">
+              <div className="success-icon">{buildComplete ? '🚀' : '🔨'}</div>
+              <h2>Deploy Your Agent</h2>
+              <p className="step-description">
+                {buildComplete
+                  ? <>Build complete for <strong>{config.name}</strong>. Deploy it to Kubernetes — this is the final step.</>
+                  : errors.build
+                    ? <>The build for <strong>{config.name}</strong> failed. Go back to the Build step to try again.</>
+                    : <>Building <strong>{config.name}</strong>… Deploy will unlock automatically once the image is ready.</>}
+                {createdAgentId && <><br/>Agent ID: <code>{createdAgentId}</code></>}
+              </p>
+            </div>
+
+            <div className="build-section">
+              <h3>Deploy to Kubernetes</h3>
+              <p>Deploy the built image to your Minikube cluster. This is the last step of the agent creation cycle.</p>
+
+              <button
+                className="btn-primary"
+                onClick={handleDeploy}
+                disabled={!buildComplete || deployTriggered}
+              >
+                {deployTriggered
+                  ? '⏳ Deploying…'
+                  : buildComplete
+                    ? '🚀 Deploy Agent'
+                    : '⏳ Waiting for build…'}
+              </button>
+
+              {!buildComplete && !errors.build && (
+                <span className="disabled-hint">
+                  Deploy unlocks once the Docker image finishes building.
+                </span>
+              )}
+              {deployTriggered && (
+                <span className="disabled-hint">
+                  Deploying to Kubernetes — this panel will close once the agent is running.
+                </span>
+              )}
+              {errors.build && (
+                <span className="error-text" style={{ display: 'block', marginTop: '8px' }}>
+                  {errors.build}
+                </span>
+              )}
+              {errors.deploy && (
+                <span className="error-text" style={{ display: 'block', marginTop: '8px' }}>
+                  {errors.deploy}
+                </span>
+              )}
+
+              <div className="build-info">
+                <p><strong>What happens next?</strong></p>
+                <ul>
+                  <li>The agent image is deployed to the <code>adaptive-agents</code> namespace</li>
+                  <li>A Deployment and ClusterIP Service are created for the agent</li>
+                  <li>Deployment progress is reported in the chat — you can close this panel once it's running</li>
                 </ul>
               </div>
             </div>
@@ -984,7 +1102,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {currentStep !== 'build' && (
+        {currentStep !== 'build' && currentStep !== 'deploy' && (
           <div className="wizard-actions">
             <button
               className="btn-secondary"

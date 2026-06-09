@@ -142,8 +142,8 @@ class DeployAgentRequest(BaseModel):
     """Request to deploy an agent to Kubernetes."""
 
     agent_id: str = Field(description="Agent ID (used for K8s resource names)")
-    image_name: str = Field(description="Docker image name (must be already built)")
-    agent_port: int = Field(description="Agent port number")
+    image_name: str | None = Field(default=None, description="Docker image name (must be already built); defaults to the agent folder name")
+    agent_port: int | None = Field(default=None, description="Agent port number; defaults to server.port from the agent's config.json")
     namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
     runtime_secrets: dict[str, str] | None = Field(default=None, description="Runtime secrets for K8s Secret (LLM keys, AWS creds, etc)")
     env_config: dict[str, str] | None = Field(default=None, description="Non-secret environment config for K8s ConfigMap")

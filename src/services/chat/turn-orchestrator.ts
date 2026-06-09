@@ -9,6 +9,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildGlobalInstructions } from '../../brain/instructions';
 import type { ModelPort, ToolExecutor, TurnContextRefresh } from '../../brain/ports';
+import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
 import { executeBrainTurn } from '../../brain/turn';
 import { addMessage } from '../../chat/session';
 import type { ChatTool, Session } from '../../chat/types';
@@ -93,6 +94,12 @@ export interface TurnOrchestratorDeps {
    * Used by the host to broadcast a boardLoading signal to open board panels.
    */
   onJourneyThinking?: () => void;
+  /**
+   * Optional callback invoked when IH emits an adaptive_agent_lifecycle event
+   * (create/build/deploy completion). Used by the host to route build completion
+   * back to the admin panel and unlock the Deploy step.
+   */
+  onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void;
 }
 
 /** Resolved tools and metadata ready for a brain turn. */
@@ -305,6 +312,7 @@ export async function executeChatTurn(
     deps.onConversationTitle,
     deps.onStepStarted,
     deps.onJourneyThinking,
+    deps.onAdaptiveAgentLifecycle,
   );
 
   const refresher =

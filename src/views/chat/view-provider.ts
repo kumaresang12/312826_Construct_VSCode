@@ -15,6 +15,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../../auth/keycloakAuth';
 import type { ModelPort } from '../../brain/ports';
+import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
 import type { ChatTool } from '../../chat/types';
 import type { ElicitationMediator } from '../../host/chat-composition';
 import type { JourneyActionMeta } from '../../journey/types';
@@ -99,6 +100,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onJourneyThinking?: () => void,
+    private readonly onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -282,6 +284,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
         onJourneyThinking: this.onJourneyThinking,
+        onAdaptiveAgentLifecycle: this.onAdaptiveAgentLifecycle,
         post: (msg) => this.post(msg),
         showView: () => this.view?.show?.(true),
         conversationStore,

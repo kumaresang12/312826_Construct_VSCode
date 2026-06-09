@@ -9,6 +9,7 @@
  */
 
 import * as vscode from 'vscode';
+import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
 import { getWebviewHtml } from '../webview-html';
 
 /** View type identifier for the Admin panel (used in serializer registration). */
@@ -27,6 +28,54 @@ let pendingSubmitHandler:
 
 function agentIdFromConfigName(name: string): string {
   return 'agent_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+}
+
+/**
+ * Routes an Integration Hub `adaptive_agent_lifecycle` event to the open admin
+ * panel so build/deploy completion drives the wizard UI.
+ *
+ * Build and deploy are performed by IH (not by this extension); IH signals
+ * completion over SSE, which the chat transport forwards here via the host
+ * composition. Build → unlocks the Deploy step; deploy → closes the panel on
+ * success. Other operations (e.g. create) are ignored.
+ *
+ * @param ev - Parsed lifecycle event (eventStatus, status, result, eventMessage).
+ */
+export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): void {
+  if (!currentPanel) {
+    return;
+  }
+  const op = ev.eventStatus.toLowerCase();
+  const failed = ev.status === 'error' || op.includes('fail');
+
+  if (op.includes('build')) {
+    if (failed) {
+      currentPanel.webview.postMessage({
+        type: 'buildFailed',
+        errors: [ev.eventMessage || 'Build failed'],
+      });
+      return;
+    }
+    const imageName = typeof ev.result.image_name === 'string' ? ev.result.image_name : undefined;
+    currentPanel.webview.postMessage({
+      type: 'buildComplete',
+      image_name: imageName,
+    });
+    return;
+  }
+
+  if (op.includes('deploy')) {
+    if (failed) {
+      currentPanel.webview.postMessage({
+        type: 'deployFailed',
+        errors: [ev.eventMessage || 'Deploy failed'],
+      });
+      return;
+    }
+    // Deployment succeeded — this is the final step, so close the panel.
+    console.log('[AdminPanel] Deploy succeeded — closing panel');
+    currentPanel.dispose();
+  }
 }
 
 /**
@@ -145,39 +194,47 @@ async function setupAdminWebview(
       }
     },
     buildAdaptiveAgent: async (msg) => {
-      const { agent_id } = msg;
+      const agent_id = msg.agent_id as string;
       console.log('[AdminPanel] Build agent requested:', agent_id);
-      
+
+      // Integration Hub owns the build. We only dispatch the request to chat;
+      // IH performs the Docker build and reports completion via the
+      // `adaptive_agent_lifecycle` SSE event, which is routed back to this panel
+      // (see postAdaptiveAgentLifecycle) to post `buildComplete`/`buildFailed`
+      // and unlock the Deploy step. No direct ASL /build call here — that would
+      // build the image a second time.
       try {
-        // Send build command via journey action
         await vscode.commands.executeCommand(
           'construct.buildAdaptiveAgent',
           { agent_id }
         );
-        panel.dispose();
       } catch (error) {
-        console.error('[AdminPanel] Error building agent:', error);
+        console.error('[AdminPanel] Error dispatching build to chat:', error);
         panel.webview.postMessage({
-          type: 'error',
-          errors: [error instanceof Error ? error.message : 'Failed to build agent'],
+          type: 'buildFailed',
+          errors: [error instanceof Error ? error.message : 'Failed to start build'],
         });
       }
     },
     deployAdaptiveAgent: async (msg) => {
-      const { agent_id } = msg;
+      const agent_id = msg.agent_id as string;
       console.log('[AdminPanel] Deploy agent requested:', agent_id);
-      
+
+      // Integration Hub owns the deploy. We only dispatch the request to chat;
+      // IH performs the deploy and reports completion via the
+      // `adaptive_agent_lifecycle` SSE event, which is routed back to this panel
+      // (see postAdaptiveAgentLifecycle) to close it on success or post
+      // `deployFailed`. No direct ASL /deploy call here.
       try {
-        // Send deploy command via journey action
         await vscode.commands.executeCommand(
           'construct.deployAdaptiveAgent',
           { agent_id }
         );
       } catch (error) {
-        console.error('[AdminPanel] Error deploying agent:', error);
+        console.error('[AdminPanel] Error dispatching deploy to chat:', error);
         panel.webview.postMessage({
-          type: 'error',
-          errors: [error instanceof Error ? error.message : 'Failed to deploy agent'],
+          type: 'deployFailed',
+          errors: [error instanceof Error ? error.message : 'Failed to start deploy'],
         });
       }
     },

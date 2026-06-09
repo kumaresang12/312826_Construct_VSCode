@@ -53,6 +53,13 @@ type SSEChunk =
       agentName: string;
       agentId: string;
     }
+  | {
+      kind: 'adaptiveAgentLifecycle';
+      eventStatus: string;
+      status: string;
+      result: Record<string, unknown>;
+      eventMessage: string;
+    }
 ;
 
 /**
@@ -556,6 +563,29 @@ function parseSSEData(raw: string): SSEChunk | null {
         };
       }
 
+      // Create/build/deploy completion from Integration Hub. Branch on data.status
+      // (success/error) or eventStatus (e.g. build_completed/build_failed); data.result
+      // carries the structured payload (build → image_name, deploy → agent_url, …).
+      if (
+        event.eventName === 'adaptive_agent_lifecycle' &&
+        typeof event.data === 'object' &&
+        event.data !== null
+      ) {
+        const d = event.data as Record<string, unknown>;
+        const eventStatus = typeof event.eventStatus === 'string' ? event.eventStatus : '';
+        const status = typeof d.status === 'string' ? d.status : '';
+        const result = isRecord(d.result) ? d.result : {};
+        const eventMessage = typeof event.eventMessage === 'string' ? event.eventMessage : '';
+        console.log('[Construct] adaptive_agent_lifecycle received:', { eventStatus, status });
+        return {
+          kind: 'adaptiveAgentLifecycle',
+          eventStatus,
+          status,
+          result,
+          eventMessage,
+        };
+      }
+
       // Step lifecycle events: { type:"event", eventName:"step_lifecycle", eventStatus:"started"|"completed", ... }
       if (event.eventName === 'step_lifecycle' && (event.eventStatus === 'started' || event.eventStatus === 'step_started')) {
         const dataObj =
@@ -868,6 +898,14 @@ export function createOpenAICompatModelPort(
             agentCard: chunk.agentCard,
             agentName: chunk.agentName,
             agentId: chunk.agentId,
+          });
+        } else if (chunk.kind === 'adaptiveAgentLifecycle') {
+          emit({
+            type: 'adaptiveAgentLifecycle',
+            eventStatus: chunk.eventStatus,
+            status: chunk.status,
+            result: chunk.result,
+            eventMessage: chunk.eventMessage,
           });
         }
       };
