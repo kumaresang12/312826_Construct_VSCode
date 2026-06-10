@@ -352,17 +352,17 @@ function PhaseRow({
   const totalActivities = allActivities.length;
 
   // Derive phase status from activity statuses:
-  // - all completed  → completed
-  // - any failed     → failed
+  // - all completed or skipped → completed
+  // - any failed               → failed
   // - any in_progress or at least one completed → in_progress
-  // - otherwise      → yet_to_start
+  // - otherwise                → yet_to_start
   const derivedPhaseStatus = ((): ActivityStatus => {
     if (totalActivities === 0) {
       return phase.status;
     }
     const statuses = allActivities.map((a) => a.status);
-    if (statuses.every((s) => s === 'completed')) {
-      return 'completed';
+    if (statuses.every((s) => s === 'completed' || s === 'yet_to_start')) {
+      return statuses.some((s) => s === 'completed') ? 'completed' : 'yet_to_start';
     }
     if (statuses.some((s) => s === 'failed')) {
       return 'failed';
