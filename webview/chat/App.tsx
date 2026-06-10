@@ -1265,6 +1265,14 @@ const JOURNEY_ACTION_BUILDERS: Record<
     const m = msg as Extract<JourneyActionMsg, { action: 'stopWorkflow' }>;
     return { ...base, action: 'stopWorkflow', nodeId: m.nodeId, label: m.label };
   },
+  pauseWorkflow: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'pauseWorkflow' }>;
+    return { ...base, action: 'pauseWorkflow', nodeId: m.nodeId, label: m.label };
+  },
+  resumeWorkflow: (base, msg) => {
+    const m = msg as Extract<JourneyActionMsg, { action: 'resumeWorkflow' }>;
+    return { ...base, action: 'resumeWorkflow', nodeId: m.nodeId, label: m.label };
+  },
 };
 
 const NODE_TYPE_ICONS: Record<string, string> = {
@@ -1561,7 +1569,6 @@ function JourneyActionCard(props: JourneyActionCardProps) {
           <span className={`codicon ${isPause ? 'codicon-debug-pause' : 'codicon-play'}`} style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
             <div style={styles.journeyCardTitle}>{isPause ? l10n.t('Pause workflow') : l10n.t('Resume workflow')}</div>
-            {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}
           </div>
         </div>
       </div>
