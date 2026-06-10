@@ -44,8 +44,10 @@ def build_health_response() -> dict:
         "agent_version": agent_config.AGENT_VERSION,
         "config_version": agent_config.CONFIG_VERSION,
         "template_version": agent_config.TEMPLATE_VERSION,
-        "skill_id": agent_config.SKILL_ID,
-        "skill_name": agent_config.SKILL_NAME,
+        "skills": [
+            {"id": skill["id"], "name": skill["name"]}
+            for skill in agent_config.SKILLS
+        ],
         "server": {
             "bind_host": agent_config.BIND_HOST,
             "public_host": agent_config.PUBLIC_HOST,
@@ -90,14 +92,15 @@ def build_agent_card(host: str, port: int) -> AgentCard:
         security_requirements=[],
         skills=[
             AgentSkill(
-                id=agent_config.SKILL_ID,
-                name=agent_config.SKILL_NAME,
-                description=agent_config.SKILL_DESCRIPTION,
-                tags=agent_config.SKILL_TAGS,
-                examples=agent_config.SKILL_EXAMPLES,
+                id=skill["id"],
+                name=skill["name"],
+                description=skill["description"],
+                tags=skill["tags"],
+                examples=skill["examples"],
                 input_modes=agent_config.A2A_INPUT_MODES,
                 output_modes=agent_config.A2A_OUTPUT_MODES,
             )
+            for skill in agent_config.SKILLS
         ],
     )
 

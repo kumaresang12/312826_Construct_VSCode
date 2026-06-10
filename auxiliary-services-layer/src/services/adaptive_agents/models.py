@@ -96,7 +96,9 @@ class Config(BaseModel):
 
     agent: AgentConfig
     server: ServerConfig
-    skill: SkillConfig
+    skills: list[SkillConfig] = Field(
+        min_length=1, description="One or more skills advertised by the agent"
+    )
     runtime: RuntimeConfig
     runtime_secrets: dict[str, str] = Field(
         default_factory=dict, 

@@ -5,10 +5,27 @@ This module performs simple structural transformation (1:1 field mapping).
 """
 
 import logging
+import re
 from typing import Any
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
+
+
+def _to_skill_id(value: str) -> str:
+    """Coerce an arbitrary string into a valid Python identifier for a skill id.
+
+    Integration Hub may send ids like "data-analyst" (kebab-case) or omit the id
+    entirely, in which case we derive one from the skill name. Non-identifier
+    characters are collapsed to underscores and a leading prefix is added when the
+    result would not start with a letter or underscore.
+    """
+    ident = re.sub(r"\W+", "_", (value or "").strip()).strip("_")
+    if not ident:
+        return "skill"
+    if not re.match(r"^[A-Za-z_]", ident):
+        ident = f"skill_{ident}"
+    return ident
 
 
 def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
@@ -43,15 +60,41 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
         public_host = parsed.hostname or "localhost"
         port = parsed.port or 8000
         
-        # Extract skill (use first skill from array)
-        skill = agent_card["skills"][0]
-        
+        # Map every skill from the array. Each skill keeps its own id, name,
+        # description, tags and examples so the agent advertises all of them in
+        # its A2A AgentCard (and therefore in LiteLLM after registration).
+        raw_skills = agent_card["skills"]
+        if not raw_skills:
+            raise ValueError("AgentCard must define at least one skill")
+
+        skills: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        for index, raw_skill in enumerate(raw_skills):
+            # Prefer the provided id; fall back to the skill name when absent.
+            skill_id = _to_skill_id(raw_skill.get("id") or raw_skill["name"])
+            # Guarantee uniqueness so two skills never collide in the AgentCard.
+            base_id = skill_id
+            suffix = 1
+            while skill_id in seen_ids:
+                skill_id = f"{base_id}_{suffix}"
+                suffix += 1
+            seen_ids.add(skill_id)
+
+            skills.append(
+                {
+                    "id": skill_id,
+                    "name": raw_skill["name"],
+                    "description": raw_skill["description"],
+                    "tags": raw_skill.get("tags", []),
+                    "examples": raw_skill.get("examples", []),
+                }
+            )
+
         # Sanitize IDs: Convert kebab-case to snake_case for Python identifier compatibility
         # Integration Hub may send IDs like "data-analyst" which need to become "data_analyst"
         agent_id = agent_card["id"].replace("-", "_")
         domain = agent_card["domain"].replace("-", "_")
-        skill_id = skill["id"].replace("-", "_")
-        
+
         # Build config in format expected by builder
         config = {
             "agent": {
@@ -66,13 +109,7 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
                 "public_host": public_host,
                 "port": port,
             },
-            "skill": {
-                "id": skill_id,
-                "name": skill["name"],
-                "description": skill["description"],
-                "tags": skill.get("tags", []),
-                "examples": skill.get("examples", []),
-            },
+            "skills": skills,
             "runtime": {
                 "system_prompt": agent_card["systemPrompt"],
             },

@@ -82,6 +82,7 @@ const App: React.FC = () => {
   const [createdAgentId, setCreatedAgentId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [buildComplete, setBuildComplete] = useState(false);
+  const [buildTriggered, setBuildTriggered] = useState(false);
   const [builtImageName, setBuiltImageName] = useState<string>('');
   const [deployTriggered, setDeployTriggered] = useState(false);
   const [config, setConfig] = useState<AgentConfig>({
@@ -117,6 +118,7 @@ const App: React.FC = () => {
       } else if (message.type === 'buildComplete') {
         // Real build-completion signal from ASL — unlocks the Deploy button.
         setBuildComplete(true);
+        setBuildTriggered(false);
         setBuiltImageName(message.image_name ?? '');
         setErrors(prev => {
           const next = { ...prev };
@@ -134,6 +136,7 @@ const App: React.FC = () => {
       } else if (message.type === 'buildFailed') {
         // Build failed — keep Deploy gated and let the user retry from the Build step.
         setBuildComplete(false);
+        setBuildTriggered(false);
         const serverErrors = message.errors as string[] | undefined;
         setErrors(prev => ({
           ...prev,
@@ -301,11 +304,18 @@ const App: React.FC = () => {
   }, [config]);
 
   const handleBuild = useCallback(() => {
+    // Guard against rapid/double clicks firing duplicate build requests at the
+    // backend. Reset by the 'buildComplete'/'buildFailed' signals so a retry is
+    // still possible if the user comes back to this step.
+    if (buildTriggered) {
+      return;
+    }
     console.log('[AdminWebview] Building agent:', createdAgentId);
     vscode.postMessage({
       type: 'buildAdaptiveAgent',
       agent_id: createdAgentId,
     });
+    setBuildTriggered(true);
     // Advance to the final Deploy step. Deploy stays gated until the build
     // actually completes (the 'buildComplete' message sets buildComplete).
     setBuildComplete(false);
@@ -315,7 +325,7 @@ const App: React.FC = () => {
       return next;
     });
     setCurrentStep('deploy');
-  }, [createdAgentId]);
+  }, [createdAgentId, buildTriggered]);
 
   const handleDeploy = useCallback(() => {
     console.log('[AdminWebview] Deploying agent:', createdAgentId);
@@ -1016,8 +1026,12 @@ const App: React.FC = () => {
               <h3>Build Your Agent</h3>
               <p>Build a Docker image for your agent to prepare it for deployment.</p>
 
-              <button className="btn-primary" onClick={handleBuild}>
-                🔨 Build Agent
+              <button
+                className="btn-primary"
+                onClick={handleBuild}
+                disabled={buildTriggered}
+              >
+                {buildTriggered ? '🔨 Building…' : '🔨 Build Agent'}
               </button>
 
               <div className="build-info">

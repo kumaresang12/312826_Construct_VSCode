@@ -28,8 +28,8 @@ def test_agent_config_imports():
 
     assert agent_config.AGENT_ID
     assert agent_config.AGENT_NAME
-    assert agent_config.SKILL_ID
-    assert agent_config.SKILL_NAME
+    assert isinstance(agent_config.SKILLS, list) and agent_config.SKILLS
+    assert all(skill["id"] and skill["name"] for skill in agent_config.SKILLS)
     assert isinstance(agent_config.A2A_INPUT_MODES, list)
     assert isinstance(agent_config.A2A_OUTPUT_MODES, list)
 

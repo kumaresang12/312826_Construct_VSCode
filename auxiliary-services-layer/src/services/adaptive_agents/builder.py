@@ -94,7 +94,7 @@ def validate_config(config: dict[str, Any]) -> None:
     required = [
         "agent",
         "server",
-        "skill",
+        "skills",
         "runtime",
     ]
     missing = [field for field in required if field not in config]
@@ -104,7 +104,6 @@ def validate_config(config: dict[str, Any]) -> None:
     required_sections = {
         "agent": ["id", "domain", "name", "description"],
         "server": ["bind_host", "public_host", "port"],
-        "skill": ["id", "name", "description", "tags", "examples"],
         "runtime": ["system_prompt"],
     }
     for section, fields in required_sections.items():
@@ -117,9 +116,23 @@ def validate_config(config: dict[str, Any]) -> None:
                 f"{missing_fields}"
             )
 
+    skills = config["skills"]
+    if not isinstance(skills, list) or not skills:
+        raise ValueError("Config field 'skills' must be a non-empty list")
+
+    skill_fields = ["id", "name", "description", "tags", "examples"]
+    for index, skill in enumerate(skills):
+        missing_fields = [field for field in skill_fields if field not in skill]
+        if missing_fields:
+            raise ValueError(
+                f"Missing required config fields in skills[{index}]: "
+                f"{missing_fields}"
+            )
+
     assert_identifier(config["agent"]["id"], "agent id")
     assert_identifier(config["agent"]["domain"], "agent domain")
-    assert_identifier(config["skill"]["id"], "skill id")
+    for index, skill in enumerate(skills):
+        assert_identifier(skill["id"], f"skills[{index}] id")
 
     for tool in config.get("tools", []):
         assert_identifier(tool["name"], "tool name")
@@ -198,9 +211,22 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
     """
     agent = config["agent"]
     server = config["server"]
-    skill = config["skill"]
+    skills = config["skills"]
     runtime = config["runtime"]
     provider = agent.get("provider", {})
+
+    # Serialize every skill into a single list literal the agent template can
+    # iterate over when building its A2A AgentCard.
+    skills_literal = [
+        {
+            "id": skill["id"],
+            "name": skill["name"],
+            "description": skill["description"],
+            "tags": skill.get("tags", []),
+            "examples": skill.get("examples", []),
+        }
+        for skill in skills
+    ]
 
     return {
         "CONFIG_VERSION": repr(DEFAULT_CONFIG_VERSION),
@@ -219,11 +245,7 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
         "MODEL_NAME": DEFAULT_MODEL_NAME,
         "MODEL_TEMPERATURE": str(DEFAULT_MODEL_TEMPERATURE),
         "SYSTEM_PROMPT": repr(runtime["system_prompt"]),
-        "SKILL_ID": skill["id"],
-        "SKILL_NAME": skill["name"],
-        "SKILL_DESCRIPTION": repr(skill["description"]),
-        "SKILL_TAGS": repr(skill.get("tags", [])),
-        "SKILL_EXAMPLES": repr(skill.get("examples", [])),
+        "SKILLS": repr(skills_literal),
         "A2A_INPUT_MODES": repr(DEFAULT_A2A_INPUT_MODES),
         "A2A_OUTPUT_MODES": repr(DEFAULT_A2A_OUTPUT_MODES),
         "A2A_STREAMING": repr(DEFAULT_A2A_STREAMING),
