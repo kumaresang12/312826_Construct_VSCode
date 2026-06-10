@@ -131,7 +131,13 @@ export function App() {
         const message = {
           type: 'openAdminPanel',
           nodeId: node.id,
-          nodeData: node.data,
+          // workflowId lives on the journey root, not the node — merge it in so
+          // the admin panel can remap the deployed agent onto this step. (.journey
+          // files don't carry planVersion, and the remap doesn't need it.)
+          nodeData: {
+            ...node.data,
+            workflowId: (journey as { workflowId?: string }).workflowId ?? '',
+          },
         };
         console.log('[Journey] Posting message:', message);
         console.log('[Journey] vscode object:', typeof vscode);

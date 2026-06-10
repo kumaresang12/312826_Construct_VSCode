@@ -77,6 +77,18 @@ export class ChatSessionCoordinator {
   private inProgressTurn: ResumeTurnSnapshot | undefined;
   private turnAbort: AbortController | undefined;
   private persisting = false;
+  /**
+   * Journey actions submitted while a turn was already streaming. Starting a
+   * second concurrent turn races on shared turn state (inProgressTurn/turnAbort)
+   * and can drop the request, so such actions are queued here and flushed one at
+   * a time as each turn completes. Primary case: the adaptive-agent remap, which
+   * is dispatched from inside the deploy turn's SSE handler.
+   */
+  private queuedJourneyActions: Array<{
+    meta: JourneyActionMeta;
+    prompt: string;
+    attachment?: ChatFileAttachment;
+  }> = [];
 
   constructor(private readonly deps: ChatSessionCoordinatorDeps) {}
 
@@ -298,6 +310,8 @@ export class ChatSessionCoordinator {
       this.currentExecutingSessionId = undefined;
       this.turnAbort = undefined;
       this.inProgressTurn = undefined;
+      // Now idle — send any journey action queued while this turn was streaming.
+      this.flushQueuedJourneyActions();
     }
   }
 
@@ -618,7 +632,31 @@ export class ChatSessionCoordinator {
   /** Submits a journey action and prompt to the active session. */
   async submitJourneyAction(meta: JourneyActionMeta, prompt: string, attachment?: ChatFileAttachment): Promise<void> {
     this.deps.post({ type: 'journeyAction', ...meta });
+    // If a turn is already streaming (e.g. the deploy turn that triggered an
+    // adaptive-agent remap), don't start a concurrent turn — queue it and flush
+    // when the active turn completes (see handlePrompt's finally).
+    if (this.inProgressTurn) {
+      this.queuedJourneyActions.push({ meta, prompt, attachment });
+      return;
+    }
     await this.handlePrompt(prompt, ACTION_TOOL_MAP[meta.action], undefined, attachment);
+  }
+
+  /** Dispatches the next queued journey action, if any, once the coordinator is idle. */
+  private flushQueuedJourneyActions(): void {
+    if (this.inProgressTurn) {
+      return;
+    }
+    const next = this.queuedJourneyActions.shift();
+    if (!next) {
+      return;
+    }
+    void this.handlePrompt(
+      next.prompt,
+      ACTION_TOOL_MAP[next.meta.action],
+      undefined,
+      next.attachment
+    );
   }
 
   /** Returns the display title for the active session. */

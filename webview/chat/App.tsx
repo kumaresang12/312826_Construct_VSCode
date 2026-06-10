@@ -1473,14 +1473,14 @@ function JourneyActionCard(props: JourneyActionCardProps) {
         <div style={styles.journeyCardHeader}>
           <span className="codicon codicon-hubot" style={{ fontSize: 16, flexShrink: 0 }} />
           <div>
-            <div style={styles.journeyCardTitle}>Map agent</div>
+            <div style={styles.journeyCardTitle}>Using this agent</div>
             <div style={styles.journeyCardLabel}>{agentDisplay}</div>
           </div>
         </div>
         {detail && <div style={styles.journeyCardDesc}>{detail}</div>}
         <div style={styles.journeyCardMeta}>
           <span className="codicon codicon-arrow-right" style={{ fontSize: 10, opacity: 0.5 }} />
-          <span>{props.label ?? props.nodeId}</span>
+          <span>for {props.label ?? props.nodeId}</span>
         </div>
       </div>
     );

@@ -10,6 +10,8 @@
 
 import * as vscode from 'vscode';
 import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
+import { SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
+import type { JourneyActionMeta } from '../../journey/types';
 import { getWebviewHtml } from '../webview-html';
 
 /** View type identifier for the Admin panel (used in serializer registration). */
@@ -28,6 +30,101 @@ let pendingSubmitHandler:
 
 function agentIdFromConfigName(name: string): string {
   return 'agent_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+}
+
+/**
+ * Context for the step the open admin panel was launched from, plus the agent
+ * the user is configuring. Captured when the panel opens (step) and on config
+ * submit (agent), then used at deploy-completion to remap the freshly deployed
+ * adaptive agent onto its originating step.
+ */
+interface AdaptiveAgentMappingContext {
+  nodeId: string;
+  workflowId?: string;
+  stepNumber?: string;
+  planVersion?: number;
+  stepLabel?: string;
+  agentId?: string;
+  agentName?: string;
+}
+
+/** Step + agent context for the currently open panel (cleared on dispose). */
+let currentPanelContext: AdaptiveAgentMappingContext | undefined = undefined;
+
+/** Extracts the step/workflow context from the node data the panel was opened with. */
+function readMappingContext(
+  nodeId: string,
+  nodeData: Record<string, unknown>
+): AdaptiveAgentMappingContext {
+  const stepNumberRaw = nodeData.stepNumber;
+  return {
+    nodeId,
+    workflowId: typeof nodeData.workflowId === 'string' ? nodeData.workflowId : undefined,
+    stepNumber:
+      typeof stepNumberRaw === 'string'
+        ? stepNumberRaw
+        : typeof stepNumberRaw === 'number'
+          ? String(stepNumberRaw)
+          : undefined,
+    planVersion: typeof nodeData.planVersion === 'number' ? nodeData.planVersion : undefined,
+    stepLabel: typeof nodeData.stepName === 'string' ? nodeData.stepName : undefined,
+  };
+}
+
+/**
+ * Remaps a freshly created/deployed adaptive agent onto the step the user
+ * launched the panel from.
+ *
+ * Sent as a structured JSON control action using IH's `mapAgent` action (not
+ * `use_alternate_agent`): `use_alternate_agent` requires the agent to already be
+ * in the step's `secondaryAgents`, which a brand-new adaptive agent is not.
+ * `mapAgent` instead supplies the agent directly via `agentMapping`, so IH
+ * resolves it and updates the execution payload — regenerating the
+ * .journey/.board/plan with the new agent on the step.
+ *
+ * No-op (with a log) if the step/workflow or agent identity is unknown.
+ */
+function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): void {
+  if (!ctx.workflowId || !ctx.stepNumber || !ctx.agentId) {
+    console.warn(
+      '[AdminPanel] Skipping agent remap — missing step/workflow or agent context:',
+      ctx
+    );
+    return;
+  }
+
+  // Field shape must match IH's _try_parse_map_agent_action (allowed fields:
+  // action, workflow_id, step_number, node_id, agentMapping, plan_version) — any
+  // extra top-level field causes IH to reject the payload.
+  const actionPayload: Record<string, unknown> = {
+    action: 'mapAgent',
+    workflow_id: ctx.workflowId,
+    step_number: ctx.stepNumber,
+    node_id: ctx.nodeId,
+    agentMapping: {
+      agentId: ctx.agentId,
+      agentName: ctx.agentName || ctx.agentId,
+    },
+  };
+  if (ctx.planVersion !== undefined) {
+    actionPayload['plan_version'] = ctx.planVersion;
+  }
+
+  const meta: JourneyActionMeta = {
+    action: 'mapAgent',
+    nodeId: ctx.nodeId,
+    // Prefer the step number ("Step: N") so the chat card reads "for Step: N".
+    label: ctx.stepNumber ?? ctx.stepLabel,
+    agentId: ctx.agentId,
+    agentName: ctx.agentName,
+  };
+
+  console.log('[AdminPanel] Remapping deployed agent to step (structured mapAgent):', actionPayload);
+  void vscode.commands.executeCommand(
+    SEND_JOURNEY_ACTION_CMD,
+    meta,
+    JSON.stringify(actionPayload)
+  );
 }
 
 /**
@@ -72,9 +169,15 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
       });
       return;
     }
-    // Deployment succeeded — this is the final step, so close the panel.
-    console.log('[AdminPanel] Deploy succeeded — closing panel');
+    // Deployment (and LiteLLM registration) succeeded. Remap the just-deployed
+    // agent onto the step the panel was launched from, then close the panel.
+    // Capture the context first — dispose() clears it via onDidDispose.
+    const ctx = currentPanelContext;
+    console.log('[AdminPanel] Deploy succeeded — remapping agent to step and closing panel');
     currentPanel.dispose();
+    if (ctx) {
+      remapDeployedAgentToStep(ctx);
+    }
   }
 }
 
@@ -95,6 +198,10 @@ export function createAdminPanel(
 ): vscode.WebviewPanel {
   console.log('[AdminPanel] createAdminPanel called with:', { nodeId, nodeData });
   
+  // Remember the step/workflow this panel was launched from so the deployed
+  // agent can be remapped onto it once the create→build→deploy flow completes.
+  currentPanelContext = readMappingContext(nodeId, nodeData);
+
   // Reveal existing panel if already open
   if (currentPanel) {
     console.log('[AdminPanel] Revealing existing panel');
@@ -123,6 +230,7 @@ export function createAdminPanel(
   panel.onDidDispose(() => {
     currentPanel = undefined;
     pendingSubmitHandler = undefined;
+    currentPanelContext = undefined;
   });
 
   return panel;
@@ -179,7 +287,14 @@ async function setupAdminWebview(
         // Submit the simple config directly to backend (backend will handle A2A transformation)
         if (pendingSubmitHandler) {
           await pendingSubmitHandler(simpleConfig);
-          const agentId = agentIdFromConfigName(simpleConfig.name as string);
+          const agentName = simpleConfig.name as string;
+          const agentId = agentIdFromConfigName(agentName);
+          // Remember which agent this panel is creating so it can be remapped
+          // onto its originating step once deployed.
+          if (currentPanelContext) {
+            currentPanelContext.agentId = agentId;
+            currentPanelContext.agentName = agentName;
+          }
           panel.webview.postMessage({
             type: 'agentCreated',
             agent_id: agentId,
