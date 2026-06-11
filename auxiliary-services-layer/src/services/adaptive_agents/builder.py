@@ -48,7 +48,7 @@ DEFAULT_A2A_OUTPUT_MODES = ["text", "text/plain"]
 DEFAULT_A2A_STREAMING = True
 DEFAULT_A2A_PUSH_NOTIFICATIONS = False
 DEFAULT_AGENT_DEPENDENCIES = [
-    "a2a-sdk",
+    "a2a-sdk==1.0.3",
     "fastapi",
     "uvicorn",
     "httpx",
