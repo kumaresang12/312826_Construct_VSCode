@@ -15,7 +15,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.core.config import settings
 from services.adaptive_agents import builder, models, transformer
 
 logger = logging.getLogger(__name__)
@@ -167,7 +166,7 @@ async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgent
     try:
         # Resolve the agent folder, then fill in image_name/agent_port from the
         # agent's config.json when the caller did not provide them.
-        agent_folder = request.agent_folder or f"{settings.builder_output_dir}/{request.agent_id}"
+        agent_folder = request.agent_folder or f"{builder.BUILDER_OUTPUT_DIR}/{request.agent_id}"
 
         image_name = request.image_name
         agent_port = request.agent_port

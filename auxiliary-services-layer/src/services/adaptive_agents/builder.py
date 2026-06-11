@@ -29,6 +29,11 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"  # services/adaptive_agents/templates
 ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 
+# Fixed output directory for generated agents, relative to ROOT_DIR.
+# Hardcoded (not configurable) — agents live under tmp/ so they are treated as
+# disposable build artifacts.
+BUILDER_OUTPUT_DIR = "tmp/agents"
+
 # Constants
 DEFAULT_CONFIG_VERSION = "1.0"
 DEFAULT_TEMPLATE_VERSION = "0.1.0"
@@ -152,7 +157,7 @@ def output_folder_from_config(config: dict[str, Any]) -> str:
     Returns:
         Relative path like "agents/my_agent_id"
     """
-    return f"{settings.builder_output_dir}/{config['agent']['id']}"
+    return f"{BUILDER_OUTPUT_DIR}/{config['agent']['id']}"
 
 
 def ensure_safe_output_dir(output_dir: Path) -> None:

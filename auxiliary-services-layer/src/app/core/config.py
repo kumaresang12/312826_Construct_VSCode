@@ -44,7 +44,6 @@ class Settings(BaseSettings):
     builder_litellm_base_url: str = Field(default="http://host.docker.internal:4000")
     builder_litellm_api_key: str = Field(default="sk-local-test")
     builder_litellm_default_model: str = Field(default="claude-4-6-sonnet")
-    builder_output_dir: str = Field(default="agents")
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

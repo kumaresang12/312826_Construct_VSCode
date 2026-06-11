@@ -11,6 +11,7 @@
 import * as vscode from 'vscode';
 import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
 import { SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
+import { resolveStepNumberFromJourney } from '../../journey/node-lookup';
 import type { JourneyActionMeta } from '../../journey/types';
 import { getWebviewHtml } from '../webview-html';
 
@@ -28,8 +29,22 @@ let pendingSubmitHandler:
   | ((config: Record<string, unknown>) => void | Promise<void>)
   | undefined = undefined;
 
+/**
+ * Predicts the agent_id Integration Hub assigns to a freshly configured agent.
+ *
+ * Must match IH's slug rule exactly — the FE has no synchronous access to the
+ * id IH generates, yet uses this value for the build/deploy/remap requests.
+ * IH strips apostrophes ("Raksha's" → "rakshas") rather than turning them into a
+ * separator, then collapses other non-alphanumeric runs to underscores. Getting
+ * this wrong produces a "No stored artifact for agent_id …" mismatch on the BE.
+ */
 function agentIdFromConfigName(name: string): string {
-  return 'agent_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const slug = name
+    .toLowerCase()
+    .replace(/['’`]/g, '') // strip apostrophes/quotes (IH removes, doesn't separate)
+    .replace(/[^a-z0-9]+/g, '_') // other non-alphanumeric runs → underscore
+    .replace(/^_+|_+$/g, ''); // trim leading/trailing underscores
+  return 'agent_' + slug;
 }
 
 /**
@@ -84,11 +99,50 @@ function readMappingContext(
  *
  * No-op (with a log) if the step/workflow or agent identity is unknown.
  */
+/**
+ * Finds the open `.journey` document for a workflow and returns its raw text.
+ *
+ * Used to recover a missing `stepNumber` at remap time. Returns undefined if no
+ * matching journey doc is open (the remap then degrades to a logged no-op).
+ */
+function findJourneyTextForWorkflow(workflowId: string): string | undefined {
+  for (const doc of vscode.workspace.textDocuments) {
+    if (!doc.fileName.endsWith('.journey')) {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(doc.getText()) as { workflowId?: string };
+      if (parsed.workflowId === workflowId) {
+        return doc.getText();
+      }
+    } catch {
+      // Skip malformed/partial docs.
+    }
+  }
+  return undefined;
+}
+
 function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): void {
-  if (!ctx.workflowId || !ctx.stepNumber || !ctx.agentId) {
+  // The panel may open from a node that doesn't carry a stepNumber (e.g. a
+  // journey agent node — only its linked step node has one). Recover it from the
+  // open journey doc by following the agent→step edge before bailing.
+  let stepNumber = ctx.stepNumber;
+  if (!stepNumber && ctx.workflowId) {
+    const journeyText = findJourneyTextForWorkflow(ctx.workflowId);
+    if (journeyText) {
+      stepNumber = resolveStepNumberFromJourney(journeyText, ctx.nodeId);
+      if (stepNumber) {
+        console.log(
+          `[AdminPanel] Recovered stepNumber '${stepNumber}' for node ${ctx.nodeId} from journey doc`
+        );
+      }
+    }
+  }
+
+  if (!ctx.workflowId || !stepNumber || !ctx.agentId) {
     console.warn(
       '[AdminPanel] Skipping agent remap — missing step/workflow or agent context:',
-      ctx
+      { ...ctx, resolvedStepNumber: stepNumber }
     );
     return;
   }
@@ -99,7 +153,7 @@ function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): void {
   const actionPayload: Record<string, unknown> = {
     action: 'mapAgent',
     workflow_id: ctx.workflowId,
-    step_number: ctx.stepNumber,
+    step_number: stepNumber,
     node_id: ctx.nodeId,
     agentMapping: {
       agentId: ctx.agentId,
@@ -114,7 +168,7 @@ function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): void {
     action: 'mapAgent',
     nodeId: ctx.nodeId,
     // Prefer the step number ("Step: N") so the chat card reads "for Step: N".
-    label: ctx.stepNumber ?? ctx.stepLabel,
+    label: stepNumber ?? ctx.stepLabel,
     agentId: ctx.agentId,
     agentName: ctx.agentName,
   };
