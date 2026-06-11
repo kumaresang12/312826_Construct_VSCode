@@ -1093,9 +1093,6 @@ export function createChatComposition(
     onStepStarted,
     onStepFailed,
     onJourneyThinking,
-    // Route IH create/build/deploy completion events to the admin panel so the
-    // build signal unlocks the Deploy step (the panel no longer builds directly).
-    postAdaptiveAgentLifecycle,
     // On the first webview-ready after a VS Code restart, if a Temporal execution
     // was in progress (currentWorkflowId persisted), restore the correct execution
     // state. If the execution was paused, broadcast paused so the board button
@@ -1123,6 +1120,9 @@ export function createChatComposition(
       : undefined,
     onExecutionBlocked,
     context.workspaceState,
+    // Route IH create/build/deploy completion events to the admin panel so the
+    // build signal unlocks the Deploy step (the panel no longer builds directly).
+    postAdaptiveAgentLifecycle,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };

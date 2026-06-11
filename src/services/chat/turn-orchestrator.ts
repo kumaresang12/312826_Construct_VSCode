@@ -321,8 +321,8 @@ export async function executeChatTurn(
     deps.onStepStarted,
     deps.onStepFailed,
     deps.onJourneyThinking,
-    deps.onAdaptiveAgentLifecycle,
     deps.onExecutionBlocked,
+    deps.onAdaptiveAgentLifecycle,
   );
 
   const refresher =
