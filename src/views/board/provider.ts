@@ -10,7 +10,7 @@
  */
 
 import * as vscode from 'vscode';
-import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
+import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD, SUBSCRIBE_EXECUTION_STREAM_CMD } from '../../commands/ids';
 import { handleAddNodeRequest, handleRemoveNodeRequest } from '../../journey/actions';
 import type { JourneyActionMeta } from '../../journey/types';
 import { getNonce } from '../webview-html';
@@ -25,7 +25,8 @@ const journeyLogChannel = vscode.window.createOutputChannel('Construct Journey')
  */
 async function getBoardCombinedHtml(
   webview: vscode.Webview,
-  extensionUri: vscode.Uri
+  extensionUri: vscode.Uri,
+  l10nBundle?: Readonly<Record<string, string>>,
 ): Promise<string> {
   const nonce = getNonce();
 
@@ -124,7 +125,14 @@ async function getBoardCombinedHtml(
     <button id="btn-journey" title="Journey graph view">&#9741; Journey</button>
   </div>
   <div id="board-root"></div>
-  <div id="journey-root" data-embedded="true" style="opacity:0;pointer-events:none"></div>
+  <!--
+    inert + pointer-events:none + opacity:0 on journey-root in board view.
+    "inert" is the browser-native guarantee: it disables ALL user interaction
+    (clicks, scroll, focus) on the element and every descendant, regardless of
+    any pointer-events:auto set by ReactFlow's internal pane elements.
+    CSS pointer-events:none alone is not enough because children can override it.
+  -->
+  <div id="journey-root" data-embedded="true" style="opacity:0;pointer-events:none" inert></div>
   <script nonce="${nonce}">
     (function() {
       // VS Code overwrites <body class="..."> with its own theme classes.
@@ -145,16 +153,24 @@ async function getBoardCombinedHtml(
         // visibility:visible on its internal elements, which would override a
         // parent's visibility:hidden and cause the journey graph to bleed through
         // into the board view. opacity:0 is multiplicative and cannot be overridden.
+        //
+        // "inert" completely disables all user interaction (click, scroll, focus,
+        // pointer events) on the inactive root and all its children at the browser
+        // level — no child CSS or JS can override this.
         if (view === 'journey') {
           boardRoot.style.opacity = '0';
           boardRoot.style.pointerEvents = 'none';
+          boardRoot.setAttribute('inert', '');
           journeyRoot.style.opacity = '';
           journeyRoot.style.pointerEvents = '';
+          journeyRoot.removeAttribute('inert');
         } else {
           boardRoot.style.opacity = '';
           boardRoot.style.pointerEvents = '';
+          boardRoot.removeAttribute('inert');
           journeyRoot.style.opacity = '0';
           journeyRoot.style.pointerEvents = 'none';
+          journeyRoot.setAttribute('inert', '');
         }
         btnBoard.classList.toggle('active',   view === 'board');
         btnJourney.classList.toggle('active', view === 'journey');
@@ -167,6 +183,7 @@ async function getBoardCombinedHtml(
       switchTo('board');
     })();
   </script>
+  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null).replace(/</g, '\\u003c')};</script>
   <script nonce="${nonce}" src="${boardScript}"></script>
   <script nonce="${nonce}" src="${journeyScript}"></script>
 </body>
@@ -216,6 +233,27 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   private static readonly activeWebviews = new Set<vscode.Webview>();
 
   /**
+   * Last known execution state, used to restore the board button label when a
+   * board panel opens or remounts after a VS Code restart or view re-activation.
+   * Null means no execution has occurred in this session yet.
+   */
+  private static _lastExecutionState: 'running' | 'paused' | null = null;
+
+  /**
+   * Optional callback invoked whenever execution state changes (running/paused).
+   * Registered by chat-composition to persist the state across VS Code restarts.
+   */
+  static onExecutionStateChanged: ((state: 'running' | 'paused') => void) | null = null;
+
+  /**
+   * Seeds the last-known execution state from persisted storage on startup,
+   * so that board panels opened before any live event receive the correct state.
+   */
+  static setInitialExecutionState(state: 'running' | 'paused' | null): void {
+    BoardEditorProvider._lastExecutionState = state;
+  }
+
+  /**
    * Broadcasts a `boardLoading` message to all open board panels.
    * Called by the host when a new journey generation starts so panels
    * immediately switch to the OrbitLoader animation.
@@ -226,12 +264,64 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  /**
+   * Broadcasts an `executionBlocked` message to all open board panels.
+   * Called by the host when the IH backend rejects execution due to unmapped steps,
+   * so the board dismisses the OrbitLoader and displays the blocked banner.
+   */
+  public static broadcastExecutionBlocked(unmappedSteps: string[], message: string): void {
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'executionBlocked', unmappedSteps, message });
+    }
+  }
+
   /** Returns true when at least one board panel is currently open. */
   public static get hasActiveBoards(): boolean {
     return BoardEditorProvider.activeWebviews.size > 0;
   }
 
+  /** All currently open board webview panels — used to broadcast execution state. */
+  private readonly _activePanels = new Set<vscode.WebviewPanel>();
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  /**
+   * Broadcast an execution state change to every open board panel.
+   * Called when execution starts or is cancelled from any source (board or chat).
+   * Also updates the static last-known state so newly opened boards get the correct label.
+   */
+  broadcastExecutionState(state: 'running' | 'paused'): void {
+    BoardEditorProvider._lastExecutionState = state;
+    BoardEditorProvider.onExecutionStateChanged?.(state);
+    for (const panel of this._activePanels) {
+      void panel.webview.postMessage({ type: 'executionStateChanged', state });
+    }
+  }
+
+  /**
+   * Static broadcast sent by the host when the first step starts executing.
+   * Ensures that when execution is resumed via chat (not via the board button),
+   * the board resets its isPaused state and shows the running UI.
+   */
+  static broadcastExecutionRunning(): void {
+    BoardEditorProvider._lastExecutionState = 'running';
+    BoardEditorProvider.onExecutionStateChanged?.('running');
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'executionStateChanged', state: 'running' });
+    }
+  }
+
+  /**
+   * Static broadcast used on restart when a workflow was paused before VS Code closed.
+   * Sets the last-known state to paused so any board panel that opens later will also
+   * receive the correct state via the `ready` handler.
+   */
+  static broadcastExecutionPaused(): void {
+    BoardEditorProvider._lastExecutionState = 'paused';
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'executionStateChanged', state: 'paused' });
+    }
+  }
 
   private buildAddStepPrompt(input: {
     relativePath: string;
@@ -365,7 +455,9 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       BoardEditorProvider.activeWebviews.delete(webviewPanel.webview);
     });
 
-    webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri);
+    webviewPanel.webview.html = await getBoardCombinedHtml(webviewPanel.webview, this.extensionUri, vscode.l10n.bundle);
+
+    this._activePanels.add(webviewPanel);
 
     /** Derive the companion .journey file URI from the .board URI.
      * Board files are named `board-{prefix}.board` (optionally versioned as
@@ -457,6 +549,15 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       
       if (msg?.type === 'ready') {
         pushDocumentToWebview();
+        // Replay the last known execution state so the board button shows the
+        // correct label (Execute / Pause / Resume) even after a VS Code restart
+        // or when the panel opens after the initial broadcast has already fired.
+        if (BoardEditorProvider._lastExecutionState) {
+          void webviewPanel.webview.postMessage({
+            type: 'executionStateChanged',
+            state: BoardEditorProvider._lastExecutionState,
+          });
+        }
         return;
       }
 
@@ -1023,11 +1124,57 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           label: 'Execute Workflow',
         };
 
+        this.broadcastExecutionState('running');
         void vscode.commands.executeCommand(
           SEND_JOURNEY_ACTION_CMD,
           meta,
           JSON.stringify(actionPayload)
         );
+        return;
+      }
+
+      if (msg?.type === 'pauseRequest') {
+        const workflowId = typeof msg.workflowId === 'string' ? msg.workflowId.trim() : '';
+        if (!workflowId) {
+          return;
+        }
+        // Abort the current execution streaming turn so chat input unlocks.
+        void vscode.commands.executeCommand(CANCEL_TURN_CMD);
+        const actionPayload = { action: 'pause_execution', workflow_id: workflowId };
+        const meta: JourneyActionMeta = {
+          action: 'pauseWorkflow',
+          nodeId: workflowId,
+          label: 'Pause Workflow',
+        };
+        this.broadcastExecutionState('paused');
+        void vscode.commands.executeCommand(
+          SEND_JOURNEY_ACTION_CMD,
+          meta,
+          JSON.stringify(actionPayload)
+        );
+        return;
+      }
+
+      if (msg?.type === 'resumeRequest') {
+        const workflowId = typeof msg.workflowId === 'string' ? msg.workflowId.trim() : '';
+        if (!workflowId) {
+          return;
+        }
+        const actionPayload = { action: 'resume_execution', workflow_id: workflowId };
+        const meta: JourneyActionMeta = {
+          action: 'resumeWorkflow',
+          nodeId: workflowId,
+          label: 'Resume Workflow',
+        };
+        this.broadcastExecutionState('running');
+        void vscode.commands.executeCommand(
+          SEND_JOURNEY_ACTION_CMD,
+          meta,
+          JSON.stringify(actionPayload)
+        );
+        // The chat SSE closed after the resume ack, so re-subscribe to the
+        // execution stream so step lifecycle events keep updating the board.
+        void vscode.commands.executeCommand(SUBSCRIBE_EXECUTION_STREAM_CMD, workflowId);
         return;
       }
 
@@ -1077,6 +1224,7 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.onDidDispose(() => {
+      this._activePanels.delete(webviewPanel);
       docChange.dispose();
       viewStateChange.dispose();
       journeyWatcher.dispose();

@@ -11,6 +11,7 @@ import * as vscode from 'vscode';
 import { createProject } from '../../project/manager';
 import { getRecentProjects, removeProject, trackProject } from '../../project/recent-projects';
 import { VsCodeProjectRepository } from '../../project/vscode-repository';
+import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from '../../project/schema';
 import { getWebviewHtml } from '../webview-html';
 
 /** View type identifier for the Home panel (used in serializer registration). */
@@ -50,7 +51,7 @@ async function setupHomeWebview(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento
 ): Promise<void> {
-  webview.html = await getWebviewHtml(webview, extensionUri, 'home');
+  webview.html = await getWebviewHtml(webview, extensionUri, 'home', vscode.l10n.bundle);
 
   const handlers: Record<
     string,
@@ -80,7 +81,7 @@ const DEFAULT_BACKEND_URL = 'https://dev01.riai-le.accenture.com/riai/integratio
 /** Default ASL URL for new projects (until officially deployed). */
 const DEFAULT_ASL_URL = 'https://dev01.riai-le.accenture.com/riai/construct-auxiliary-services';
 
-/** Handles createProject message: folder picker, create, track, open. */
+/** Handles createProject message: folder picker, create, stage pending config, track, open. */
 async function handleCreateProject(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
@@ -96,8 +97,12 @@ async function handleCreateProject(
   }
   const welcomeUri = vscode.Uri.joinPath(extensionUri, 'resources/WELCOME.md');
   const welcomeContent = Buffer.from(await vscode.workspace.fs.readFile(welcomeUri)).toString();
+  // Repo only used for writeWelcomeFile + initGitRepo — no workspaceState needed.
   const repo = new VsCodeProjectRepository(folders[0]);
-  await createProject(repo, name, DEFAULT_BACKEND_URL, welcomeContent, DEFAULT_ASL_URL);
+  const config = await createProject(repo, name, DEFAULT_BACKEND_URL, welcomeContent, DEFAULT_ASL_URL);
+  // Stage the config in globalState so the new workspace's activate() can claim it.
+  const pending: PendingProjectConfig = { folderUri: folders[0].toString(), config };
+  await globalState.update(PENDING_PROJECT_CONFIG_KEY, pending);
   await trackProject(globalState, name, folders[0].toString(), DEFAULT_BACKEND_URL);
   vscode.commands.executeCommand('vscode.openFolder', folders[0]);
 }

@@ -1,0 +1,20 @@
+{
+  "construct.activityBar.chat": "Chat",
+  "construct.activityBar.extensions": "Erweiterungen",
+  "construct.view.files": "Dateien",
+  "construct.view.chat": "Chat",
+  "construct.view.extensions": "Erweiterungen",
+  "construct.command.createProject": "Construct: Projekt erstellen",
+  "construct.command.openHome": "Construct: Startseite öffnen",
+  "construct.command.setHubKey": "Construct: Hub-Schlüssel festlegen",
+  "construct.command.openExtensions": "Construct: Erweiterungen öffnen",
+  "construct.command.openChat": "Construct: Chat öffnen",
+  "construct.command.newChat": "Neuer Chat",
+  "construct.command.switchSession": "Chat-Sitzung wechseln",
+  "construct.command.setFeatureFlags": "Construct: Feature-Flags festlegen",
+  "construct.command.signIn": "Construct: Anmelden",
+  "construct.command.signOut": "Construct: Abmelden",
+  "construct.command.resetBinding": "Construct: Client-Bindung zurücksetzen",
+  "construct.command.editProjectSettings": "Construct: Projekteinstellungen bearbeiten",
+  "construct.command.showProjectInfo": "Construct: Projektinformationen anzeigen"
+}

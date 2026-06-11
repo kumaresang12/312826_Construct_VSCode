@@ -7,11 +7,14 @@ import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
 import type { JourneyActionMeta } from '../journey/types';
 import { HUB_KEY_SECRET } from '../util/secrets';
+import type { BoardEditorProvider } from '../views/board/provider';
 import type { ChatViewProvider } from '../views/chat/view-provider';
 import type { ExtensionsViewProvider } from '../views/extensions/provider';
 import { createHomePanel } from '../views/home/provider';
 import { createAdminPanel } from '../views/admin/provider';
-import { OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
+import { editProjectSettings } from './project-settings';
+import { showProjectInfo } from './project-info';
+import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD } from './ids';
 
 /**
  * Registers all extension commands.
@@ -27,7 +30,8 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   chatViewProvider: ChatViewProvider,
   extensionsViewProvider: ExtensionsViewProvider,
-  keycloakAuth: KeycloakAuthProvider
+  keycloakAuth: KeycloakAuthProvider,
+  boardEditorProvider: BoardEditorProvider
 ): void {
   const extensionUri = context.extensionUri;
 
@@ -76,22 +80,22 @@ export function registerCommands(
     vscode.commands.registerCommand('construct.setApiKey', async () => {
       const value = await vscode.window.showInputBox({
         password: true,
-        prompt: 'Enter your Hub key',
+        prompt: vscode.l10n.t('Enter your Hub key'),
         placeHolder: 'hub-...',
       });
       if (value !== undefined && value.trim()) {
         await context.secrets.store(HUB_KEY_SECRET, value.trim());
-        vscode.window.showInformationMessage('Hub key saved.');
+        vscode.window.showInformationMessage(vscode.l10n.t('Hub key saved.'));
       }
     }),
 
     vscode.commands.registerCommand('construct.setFeatureFlags', async () => {
-      vscode.window.showInformationMessage('No feature flags to configure.');
+      vscode.window.showInformationMessage(vscode.l10n.t('No feature flags to configure.'));
     }),
 
     vscode.commands.registerCommand('construct.signIn', () => {
       void keycloakAuth.login().catch((err: Error) => {
-        void vscode.window.showErrorMessage(`Construct: Sign in failed — ${err.message}`);
+        void vscode.window.showErrorMessage(vscode.l10n.t('Construct: Sign in failed — {0}', err.message));
       });
     }),
 
@@ -102,6 +106,21 @@ export function registerCommands(
     vscode.commands.registerCommand('construct.resetClientBinding', () => {
       void chatViewProvider.resetClientBinding();
     }),
+
+    vscode.commands.registerCommand(CANCEL_TURN_CMD, () => {
+      chatViewProvider.cancelTurn();
+      // Keep the board button in sync when cancel is triggered from the chat.
+      boardEditorProvider.broadcastExecutionState('paused');
+    }),
+
+    vscode.commands.registerCommand('construct.editProjectSettings', () => {
+      void editProjectSettings(context.workspaceState);
+    }),
+
+    vscode.commands.registerCommand('construct.showProjectInfo', () => {
+      void showProjectInfo(context.workspaceState);
+    }),
+    
 
     vscode.commands.registerCommand(
       'construct.openAdminPanel',

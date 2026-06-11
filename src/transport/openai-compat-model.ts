@@ -41,6 +41,8 @@ type SSEChunk =
   | { kind: 'contextGathering'; fields: ContextGatheringField[] }
   | { kind: 'stepCompleted'; stepNumber: number; output: string }
   | { kind: 'stepStarted'; stepNumber: number; stepName?: string }
+  | { kind: 'stepFailed'; stepNumber: number; error: string; stepName?: string }
+  | { kind: 'executionBlocked'; unmappedSteps: string[]; message: string }
   | {
       kind: 'adaptiveAgentNotification';
       eventMessage: string;
@@ -660,6 +662,52 @@ function parseSSEData(raw: string): SSEChunk | null {
         }
       }
 
+      if (event.eventName === 'step_lifecycle' && (event.eventStatus === 'failed' || event.eventStatus === 'skipped')) {
+        // Extract error message from event.error or result.error
+        const errorStr = typeof event.error === 'string' ? event.error : '';
+        const resultObj =
+          typeof event.result === 'object' && event.result !== null
+            ? (event.result as Record<string, unknown>)
+            : null;
+        const resultError = resultObj && typeof resultObj.error === 'string' ? resultObj.error : null;
+        const error = errorStr || resultError || `Step ${event.eventStatus as string}`;
+
+        // Get step number and name from step object
+        const stepObj =
+          typeof event.step === 'object' && event.step !== null
+            ? (event.step as Record<string, unknown>)
+            : null;
+        let stepNum: number | null = null;
+        if (stepObj && typeof stepObj.step_number === 'number') {
+          stepNum = stepObj.step_number;
+        } else if (stepObj && typeof stepObj.step_number === 'string') {
+          const m = String(stepObj.step_number).match(/\d+/);
+          if (m) { stepNum = parseInt(m[0], 10); }
+        }
+        const stepName = stepObj && typeof stepObj.name === 'string' ? stepObj.name : undefined;
+        if (stepNum !== null) {
+          return { kind: 'stepFailed', stepNumber: stepNum, error, stepName };
+        }
+      }
+
+      // Backend blocked execution because one or more steps have no agent/tool mapped.
+      if (event.eventName === 'execution_blocked') {
+        const dataObj =
+          typeof event.data === 'object' && event.data !== null
+            ? (event.data as Record<string, unknown>)
+            : {};
+        const unmappedSteps = Array.isArray(dataObj.unmapped_steps)
+          ? (dataObj.unmapped_steps as unknown[])
+              .map((s) => (typeof s === 'string' || typeof s === 'number' ? String(s) : null))
+              .filter((s): s is string => s !== null)
+          : [];
+        const message =
+          typeof event.eventMessage === 'string' && event.eventMessage.length > 0
+            ? event.eventMessage
+            : 'Execution blocked: unmapped steps detected.';
+        return { kind: 'executionBlocked', unmappedSteps, message };
+      }
+
       return null;
     }
 
@@ -884,6 +932,10 @@ export function createOpenAICompatModelPort(
           });
         } else if (chunk.kind === 'stepStarted') {
           emit({ type: 'stepStarted', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
+        } else if (chunk.kind === 'stepFailed') {
+          emit({ type: 'stepFailed', stepNumber: chunk.stepNumber, error: chunk.error, stepName: chunk.stepName });
+        } else if (chunk.kind === 'executionBlocked') {
+          emit({ type: 'executionBlocked', unmappedSteps: chunk.unmappedSteps, message: chunk.message });
         } else if (chunk.kind === 'adaptiveAgentNotification') {
           emit({
             type: 'adaptiveAgentNotification',

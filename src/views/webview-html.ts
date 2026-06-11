@@ -50,6 +50,7 @@ export async function getWebviewHtml(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
   viewName: string,
+  l10nBundle?: Readonly<Record<string, string>>,
 ): Promise<string> {
   const scriptUri = webview.asWebviewUri(
     vscode.Uri.joinPath(extensionUri, "dist", "webview", viewName, "index.js"),
@@ -81,6 +82,7 @@ export async function getWebviewHtml(
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   ${cssUri ? `<link href="${cssUri}" rel="stylesheet">` : ""}
+  <script nonce="${nonce}">window.__L10N_BUNDLE__=${JSON.stringify(l10nBundle ?? null).replace(/</g, '\\u003c')};</script>
 </head>
 <body>
   <div id="root"></div>

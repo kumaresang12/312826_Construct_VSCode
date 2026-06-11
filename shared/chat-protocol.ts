@@ -10,6 +10,13 @@
 import type { ElicitationSchema } from './elicitation';
 import type { JourneyActionMeta } from './journey-actions';
 
+/**
+ * Sentinel workflowId written into placeholder boards while the AI is generating.
+ * The board webview checks for this value to show the OrbitLoader animation.
+ * Shared here so both sides have a compiler-enforced contract.
+ */
+export const LOADING_BOARD_WORKFLOW_ID = '__loading__' as const;
+
 export interface ResumeToolState {
   name: string;
   status: 'pending' | 'running' | 'done' | 'failed';
@@ -133,6 +140,13 @@ export type ChatWebviewMessage =
    * Renders an inline card with a "Browse for folder…" button that triggers
    * VS Code's native folder picker when clicked.
    */
+  | { type: 'folderPickerPrompt'; defaultPath?: string }
+  /**
+   * Sent on extension restart when a Temporal execution is still running.
+   * Locks the chat input (sets streaming = true) so the user cannot type
+   * while the resumed execution is in progress.
+   */
+  | { type: 'executionRunning' }
   /** Adaptive agent notification — informational banner about adaptive agents. */
   | {
       type: 'adaptiveAgentNotification';

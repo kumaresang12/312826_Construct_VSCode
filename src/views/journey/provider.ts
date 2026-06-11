@@ -84,6 +84,7 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
       webviewPanel.webview,
       this.extensionUri,
       "journey",
+      vscode.l10n.bundle,
     );
 
     const pushDocumentToWebview = () => {

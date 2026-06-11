@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { KeycloakAuthProvider } from './auth/keycloakAuth';
 import { CONSTRUCT_SKILLS } from './brain/skills';
 import { registerCommands } from './commands/registry';
+import { SUBSCRIBE_EXECUTION_STREAM_CMD } from './commands/ids';
 import { createChatComposition } from './host/chat-composition';
 import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
 import { runStartupBehavior } from './host/startup';
@@ -15,6 +16,7 @@ import type { McpServerConfig } from './mcp/types';
 import { readProject } from './project/manager';
 import { trackProject } from './project/recent-projects';
 import { VsCodeProjectRepository } from './project/vscode-repository';
+import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from './project/schema';
 import { configureHubFetch, hubFetch } from './transport/hub-fetch';
 import { configureAslFetch } from './transport/asl-fetch';
 import { toErrorMessage } from './util/errors';
@@ -27,7 +29,7 @@ import { JourneyEditorProvider } from './views/journey/provider';
 import { FileTreeProvider } from './views/tree/provider';
 
 /** Output channel name for MCP connection and server logs. */
-const MCP_LOG_CHANNEL = 'Construct MCP';
+const MCP_LOG_CHANNEL = vscode.l10n.t('Construct MCP');
 
 /**
  * Registers the journey editor provider for `.journey` files.
@@ -35,17 +37,21 @@ const MCP_LOG_CHANNEL = 'Construct MCP';
  * @param extensionUri - Extension root URI for webview assets
  * @returns Disposables for the registered provider
  */
-function registerJourneyProviders(extensionUri: vscode.Uri): vscode.Disposable[] {
-  return [
-    vscode.window.registerCustomEditorProvider(
-      JourneyEditorProvider.viewType,
-      new JourneyEditorProvider(extensionUri)
-    ),
-    vscode.window.registerCustomEditorProvider(
-      BoardEditorProvider.viewType,
-      new BoardEditorProvider(extensionUri)
-    ),
-  ];
+function registerJourneyProviders(extensionUri: vscode.Uri): {
+  disposables: vscode.Disposable[];
+  boardProvider: BoardEditorProvider;
+} {
+  const boardProvider = new BoardEditorProvider(extensionUri);
+  return {
+    disposables: [
+      vscode.window.registerCustomEditorProvider(
+        JourneyEditorProvider.viewType,
+        new JourneyEditorProvider(extensionUri)
+      ),
+      vscode.window.registerCustomEditorProvider(BoardEditorProvider.viewType, boardProvider),
+    ],
+    boardProvider,
+  };
 }
 
 const MAX_REGISTRATION_RETRIES = 5;
@@ -145,7 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return { ...tenantHeader };
   };
 
-  const { chatViewProvider, mcpManager, executionWatcher } = createChatComposition(
+  const { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution } = createChatComposition(
     extensionUri,
     workspaceFolder,
     getClient,
@@ -158,7 +164,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const treeProvider = new FileTreeProvider(workspaceFolder);
   const extensionsViewProvider = new ExtensionsViewProvider(extensionUri);
 
-  registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth);
+  const { disposables: journeyDisposables, boardProvider } = registerJourneyProviders(extensionUri);
+
+  registerCommands(context, chatViewProvider, extensionsViewProvider, keycloakAuth, boardProvider);
+
+  // Register the execution stream subscription command so the board can re-subscribe
+  // to step lifecycle events after a pause/resume cycle.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(SUBSCRIBE_EXECUTION_STREAM_CMD, (workflowId: string) => {
+      subscribeToExecution(workflowId);
+    })
+  );
 
   context.subscriptions.push(
     logChannel,
@@ -186,7 +202,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.window.registerWebviewViewProvider(EXTENSIONS_VIEW_TYPE, extensionsViewProvider),
     vscode.window.registerWebviewViewProvider(CHAT_VIEW_TYPE, chatViewProvider),
-    ...registerJourneyProviders(extensionUri),
+    ...journeyDisposables,
     vscode.window.registerTreeDataProvider('construct.tree', treeProvider)
   );
 
@@ -214,7 +230,19 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         }
 
-        const repo = new VsCodeProjectRepository(workspaceFolder);
+        const repo = new VsCodeProjectRepository(workspaceFolder, context.workspaceState);
+
+        // Activation handoff: if a pending config was staged during project creation
+        // and it targets this workspace folder, claim it into workspaceState now.
+        const pending = context.globalState.get<PendingProjectConfig>(PENDING_PROJECT_CONFIG_KEY);
+        if (pending) {
+          if (pending.folderUri === workspaceFolder.toString()) {
+            await repo.writeConfig(pending.config);
+            // Clear the pending config so it doesn't interfere with future activations.
+            await context.globalState.update(PENDING_PROJECT_CONFIG_KEY, undefined);
+          }
+        }
+
         const project = await readProject(repo);
         if (project) {
           // Wire ASL URL into the auth provider so it can reach the ASL for
@@ -249,14 +277,14 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (error) {
         logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);
         void vscode.window.showErrorMessage(
-          `Construct: Failed to read .construct project file — it may be corrupted. ${toErrorMessage(error)}`
+          vscode.l10n.t('Construct: Failed to read project configuration — it may be corrupted. {0}', toErrorMessage(error))
         );
       }
     })();
   }
 
   runStartupBehavior(extensionUri, context.globalState, workspaceFolder, () =>
-    chatViewProvider.reveal()
+    chatViewProvider.reveal(), context.workspaceState
   );
 }
 

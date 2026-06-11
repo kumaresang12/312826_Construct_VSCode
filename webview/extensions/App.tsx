@@ -10,6 +10,7 @@
  * selected extension to the journey agent node.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import * as l10n from "@vscode/l10n";
 import { vscode } from "../shared/vscode";
 
 interface StepContext {
@@ -154,7 +155,7 @@ export function App() {
         setErrorMessage("");
       } else if (msg?.type === "assetsError") {
         setLoadState("error");
-        setErrorMessage(msg.message ?? "Failed to load assets.");
+        setErrorMessage(msg.message ?? l10n.t('Failed to load assets.'));
       }
     };
     window.addEventListener("message", handler);
@@ -212,14 +213,14 @@ export function App() {
         <div style={styles.header}>
           <div style={styles.headerRow}>
             <div>
-              <h2 style={styles.title}>Extensions</h2>
-              <p style={styles.subtitle}>Agents and Tools for your workspace</p>
+              <h2 style={styles.title}>{l10n.t('Extensions')}</h2>
+              <p style={styles.subtitle}>{l10n.t('Agents and Tools for your workspace')}</p>
             </div>
             <button
               className="btn-refresh"
               style={styles.refreshButton}
               onClick={handleRefresh}
-              title="Refresh"
+              title={l10n.t('Refresh')}
             >
               <span className="codicon codicon-refresh" />
             </button>
@@ -241,7 +242,7 @@ export function App() {
               className="btn-cancel-context"
               style={styles.stepBannerClose}
               onClick={handleCancelStepContext}
-              title="Cancel selection"
+              title={l10n.t('Cancel selection')}
             >
               <span className="codicon codicon-close" />
             </button>
@@ -258,7 +259,7 @@ export function App() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search extensions…"
+              placeholder={l10n.t('Search extensions…')}
               style={styles.searchInput}
             />
           </div>
@@ -273,7 +274,7 @@ export function App() {
                 }}
                 onClick={() => setFilter(f)}
               >
-                {f === "all" ? "All" : f === "agent" ? "Agents" : "Tools"}
+                {f === "all" ? l10n.t('All') : f === "agent" ? l10n.t('Agents') : l10n.t('Tools')}
               </button>
             ))}
           </div>
@@ -331,7 +332,7 @@ export function App() {
                     className="codicon codicon-hubot"
                     style={styles.sectionIcon}
                   />
-                  <span style={styles.sectionLabel}>Agents</span>
+                  <span style={styles.sectionLabel}>{l10n.t('Agents')}</span>
                   <span style={styles.sectionCount}>{agents.length}</span>
                 </div>
                 <div style={styles.grid}>
@@ -355,7 +356,7 @@ export function App() {
                     className="codicon codicon-tools"
                     style={styles.sectionIcon}
                   />
-                  <span style={styles.sectionLabel}>Tools</span>
+                  <span style={styles.sectionLabel}>{l10n.t('Tools')}</span>
                   <span style={styles.sectionCount}>{tools.length}</span>
                 </div>
                 <div style={styles.grid}>

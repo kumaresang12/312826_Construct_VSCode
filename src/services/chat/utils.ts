@@ -4,11 +4,12 @@
  * @module services/chat/utils
  */
 
+import * as vscode from 'vscode';
 import type { ChatTool } from '../../chat/types';
 import { collectNamesFromTools } from '../../util/tools';
 
 /** Default panel title before first message. */
-export const DEFAULT_PANEL_TITLE = 'New Chat';
+export const DEFAULT_PANEL_TITLE = vscode.l10n.t('New Chat');
 
 /** Max length for title derived from first user message. */
 export const TITLE_TRUNCATE_LEN = 40;
@@ -20,7 +21,7 @@ export const TRUNCATE_SUFFIX = '...';
 const ELICITATION_ACTIONS = ['accept', 'decline', 'cancel'] as const;
 
 /** Session picker description for the currently active session. */
-export const ACTIVE_SESSION_DESCRIPTION = 'active';
+export const ACTIVE_SESSION_DESCRIPTION = vscode.l10n.t('active');
 
 export type ElicitationAction = (typeof ELICITATION_ACTIONS)[number];
 

@@ -1,0 +1,20 @@
+{
+  "construct.activityBar.chat": "Чат",
+  "construct.activityBar.extensions": "Расширения",
+  "construct.view.files": "Файлы",
+  "construct.view.chat": "Чат",
+  "construct.view.extensions": "Расширения",
+  "construct.command.createProject": "Construct: Создать проект",
+  "construct.command.openHome": "Construct: Открыть главную",
+  "construct.command.setHubKey": "Construct: Установить ключ Hub",
+  "construct.command.openExtensions": "Construct: Открыть расширения",
+  "construct.command.openChat": "Construct: Открыть чат",
+  "construct.command.newChat": "Новый чат",
+  "construct.command.switchSession": "Переключить сеанс чата",
+  "construct.command.setFeatureFlags": "Construct: Установить флаги функций",
+  "construct.command.signIn": "Construct: Войти",
+  "construct.command.signOut": "Construct: Выйти",
+  "construct.command.resetBinding": "Construct: Сбросить привязку клиента",
+  "construct.command.editProjectSettings": "Construct: Изменить настройки проекта",
+  "construct.command.showProjectInfo": "Construct: Показать информацию о проекте"
+}

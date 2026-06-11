@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState, type CSSProperties } from 'react';
+import * as l10n from '@vscode/l10n';
 import { vscode } from '../shared/vscode';
 
 interface RecentProject {
@@ -21,13 +22,13 @@ interface RecentProject {
  */
 function formatTimeAgo(iso: string): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return l10n.t('just now');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return l10n.t('{0}m ago', minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return l10n.t('{0}h ago', hours);
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return l10n.t('{0}d ago', days);
   return new Date(iso).toLocaleDateString();
 }
 
@@ -66,22 +67,22 @@ function NewProjectForm({ onCancel }: { onCancel: () => void }) {
 
   return (
     <div style={styles.formCard}>
-      <label style={styles.label}>Project Name</label>
+      <label style={styles.label}>{l10n.t('Project Name')}</label>
       <input
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="My Project"
+        placeholder={l10n.t('My Project')}
         autoFocus
         style={styles.input}
       />
       <div style={styles.formActions}>
         <button onClick={handleCreate} style={styles.primaryButton}>
-          Create
+          {l10n.t('Create')}
         </button>
         <button onClick={onCancel} style={styles.secondaryButton}>
-          Cancel
+          {l10n.t('Cancel')}
         </button>
       </div>
     </div>
@@ -113,7 +114,7 @@ function ProjectRow({
           onRemove();
         }}
         style={styles.removeButton}
-        title="Remove from recents"
+        title={l10n.t('Remove from recents')}
       >
         <span className="codicon codicon-close" />
       </button>
@@ -151,8 +152,8 @@ export function App() {
       <style>{globalCSS}</style>
       <div style={styles.container}>
         <div style={styles.header}>
-          <h2 style={styles.title}>Construct</h2>
-          <p style={styles.subtitle}>AI orchestration workspace</p>
+          <h2 style={styles.title}>{l10n.t('Construct')}</h2>
+          <p style={styles.subtitle}>{l10n.t('AI orchestration workspace')}</p>
         </div>
 
         <div style={styles.section}>
@@ -161,14 +162,14 @@ export function App() {
           ) : (
             <button onClick={() => setShowForm(true)} style={styles.newProjectButton}>
               <span className="codicon codicon-add" style={{ marginRight: 6 }} />
-              New Project
+              {l10n.t('New Project')}
             </button>
           )}
         </div>
 
         {recentProjects.length > 0 && (
           <div style={styles.section}>
-            <div style={styles.sectionLabel}>Recent Projects</div>
+            <div style={styles.sectionLabel}>{l10n.t('Recent Projects')}</div>
             <div style={styles.projectList}>
               {recentProjects.map((project) => (
                 <ProjectRow
@@ -189,7 +190,7 @@ export function App() {
               style={{ fontSize: 28, marginBottom: 8, opacity: 0.25 }}
             />
             <span style={{ opacity: 0.5, fontSize: 12 }}>
-              No recent projects. Create one to get started.
+              {l10n.t('No recent projects. Create one to get started.')}
             </span>
           </div>
         )}

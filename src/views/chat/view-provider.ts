@@ -13,6 +13,7 @@ import * as https from 'https';
 import * as http from 'http';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import * as l10n from '@vscode/l10n';
 import type { KeycloakAuthProvider } from '../../auth/keycloakAuth';
 import type { ModelPort } from '../../brain/ports';
 import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
@@ -30,6 +31,7 @@ import {
 } from '../../services/chat/session-coordinator';
 import { parseElicitationAction } from '../../services/chat/utils';
 import type { ElicitationRequestParams } from '../../tools/types';
+import type { OnStepFailedCallback } from '../../services/chat/webview-sink';
 import { PLACEHOLDER_MODEL } from '../../transport/client';
 import { clearModelsCache, fetchAvailableModels } from '../../transport/models';
 import { getWebviewHtml } from '../webview-html';
@@ -99,7 +101,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly keycloakAuth?: KeycloakAuthProvider,
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
+    private readonly onStepFailed?: OnStepFailedCallback,
     private readonly onJourneyThinking?: () => void,
+    private readonly onWebviewReady?: () => void,
+    private readonly onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
+    private readonly workspaceState?: vscode.Memento,
     private readonly onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
   ) {
     this.currentModel = this.getModel();
@@ -125,7 +131,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.view) {
       return;
     }
-    this.view.webview.html = await getWebviewHtml(this.view.webview, this.extensionUri, 'chat');
+    this.view.webview.html = await getWebviewHtml(this.view.webview, this.extensionUri, 'chat', vscode.l10n.bundle);
     this.view.webview.onDidReceiveMessage((msg: unknown) => {
       dispatchChatMessage(
         msg,
@@ -142,6 +148,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
               .then(() => {
                 this.getCoordinator().handleWebviewReady();
                 this.updateViewState();
+                this.onWebviewReady?.();
                 return this.initAuthAndModels();
               })
               .catch((e) => console.error('Failed to initialize from disk:', e));
@@ -158,7 +165,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             }
             // Block free-text sends until a client binding is verified in .rai/.tenant.
             if (this.workspaceFolder) {
-              const repo = new VsCodeProjectRepository(this.workspaceFolder);
+              const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
               void readProject(repo).then(async (project) => {
                 if (!project?.projectHash) {
                   // No project at all — let the turn through.
@@ -172,7 +179,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   // Await S3 upload — if it fails, abort the turn and show an error.
                   if (attachment) {
                     if (!project?.auxiliaryServiceUrl) {
-                      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
+                      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured. Please set the Auxiliary Service URL in Construct settings.'));
                       return;
                     }
                     const aslUrl = project.auxiliaryServiceUrl;
@@ -183,7 +190,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                       // S3 upload failed — fall back to inline content so the turn
                       // still fires using the file already held in memory locally.
                       void vscode.window.showWarningMessage(
-                        `Storage upload failed for '${attachment.filename}' — using local copy instead.`
+                        vscode.l10n.t("Storage upload failed for '{0}' — using local copy instead.", attachment.filename)
                       );
                       const inlineAttachment = {
                         filename: attachment.filename,
@@ -206,7 +213,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
                   }
                 } else {
                   void vscode.window.showWarningMessage(
-                    'Please select a client engagement from the chat to continue.'
+                    vscode.l10n.t('Please select a client engagement from the chat to continue.')
                   );
                 }
               });
@@ -283,7 +290,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onStepCompleted: this.onStepCompleted,
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
+        onStepFailed: this.onStepFailed,
         onJourneyThinking: this.onJourneyThinking,
+        onExecutionBlocked: this.onExecutionBlocked,
         onAdaptiveAgentLifecycle: this.onAdaptiveAgentLifecycle,
         post: (msg) => this.post(msg),
         showView: () => this.view?.show?.(true),
@@ -297,7 +306,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   private updateViewState(): void {
     if (this.view) {
-      this.view.title = 'Chat';
+      this.view.title = vscode.l10n.t('Chat');
     }
     void vscode.commands.executeCommand(
       'setContext',
@@ -329,7 +338,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   async showSessionPicker(): Promise<void> {
     const items = this.getCoordinator().getSessionsForPicker();
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: 'Switch to chat session',
+      placeHolder: vscode.l10n.t('Switch to chat session'),
     });
     if (picked) {
       this.switchSession(picked.sessionId);
@@ -379,6 +388,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return showNativeElicitation(params);
   }
 
+  /** Aborts the currently running turn. Safe to call when nothing is running. */
+  cancelTurn(): void {
+    this.getCoordinator().cancelTurn();
+  }
+
   /**
    * Called when the user clicks "Yes, Generate PPT" in the webview.
    * Calls the BFF POST /v1/tools/generate-ppt, then posts pptReady or pptError.
@@ -389,9 +403,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'pptError', message: 'Backend URL not configured.' });
       return;
     }
-      // Immediately notify webview so it can show a spinner.
-      this.post({ type: 'pptGenerating', chatId });
-
+    // Immediately notify webview so it can show a spinner.
+    this.post({ type: 'pptGenerating', chatId });
 
     let token: string | undefined;
     if (this.keycloakAuth) {
@@ -430,39 +443,44 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
-    private async _handleDownloadPpt(presignedUrl: string, _chatId: string): Promise<void> {
-      // Determine workspace root — fall back to home dir if no folder is open.
-      const workspaceRoot =
-        vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env['HOME'] ?? '.';
-      const slideDir = path.join(workspaceRoot, 'slide-deck');
-      fs.mkdirSync(slideDir, { recursive: true });
+  private async _handleDownloadPpt(presignedUrl: string, _chatId: string): Promise<void> {
+    // Determine workspace root — fall back to home dir if no folder is open.
+    const workspaceRoot =
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env['HOME'] ?? '.';
+    const slideDir = path.join(workspaceRoot, 'slide-deck');
+    fs.mkdirSync(slideDir, { recursive: true });
 
-      // Derive a timestamped filename.
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const destPath = path.join(slideDir, `presentation-${timestamp}.pptx`);
-      const dest = fs.createWriteStream(destPath);
+    // Derive a timestamped filename.
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const destPath = path.join(slideDir, `presentation-${timestamp}.pptx`);
+    const dest = fs.createWriteStream(destPath);
 
-      const protocol = presignedUrl.startsWith('https') ? https : http;
-      await new Promise<void>((resolve, reject) => {
-        protocol.get(presignedUrl, (res) => {
+    const protocol = presignedUrl.startsWith('https') ? https : http;
+    await new Promise<void>((resolve, reject) => {
+      protocol
+        .get(presignedUrl, (res) => {
           if (res.statusCode !== 200) {
             dest.destroy();
             reject(new Error(`Download failed: HTTP ${res.statusCode ?? 'unknown'}`));
             return;
           }
           res.pipe(dest);
-          dest.on('finish', () => { dest.close(); resolve(); });
+          dest.on('finish', () => {
+            dest.close();
+            resolve();
+          });
           dest.on('error', reject);
           res.on('error', reject);
-        }).on('error', reject);
-      });
+        })
+        .on('error', reject);
+    });
 
-      const destUri = vscode.Uri.file(destPath);
-      void vscode.window.showInformationMessage(
-        `PPT saved to slide-deck/${path.basename(destPath)}`,
-        'Open Folder'
-      ).then((choice) => {
-        if (choice === 'Open Folder') {
+    const destUri = vscode.Uri.file(destPath);
+    const openFolderLabel = l10n.t('Open Folder');
+    void vscode.window
+      .showInformationMessage(l10n.t('PPT saved to slide-deck/{0}', path.basename(destPath)), openFolderLabel)
+      .then((choice) => {
+        if (choice === openFolderLabel) {
           void vscode.commands.executeCommand('revealFileInOS', destUri);
         }
       });
@@ -527,7 +545,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
     // Push authRequired so the webview reverts to the welcome/sign-in screen.
     this.post({ type: 'authRequired' });
-    vscode.window.showInformationMessage('Construct: Signed out successfully.');
+    vscode.window.showInformationMessage(vscode.l10n.t('Construct: Signed out successfully.'));
   }
 
   /**
@@ -623,7 +641,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.workspaceFolder) {
       return;
     }
-    const repo = new VsCodeProjectRepository(this.workspaceFolder);
+    const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
     const project = await readProject(repo);
 
     if (project?.projectHash) {
@@ -654,7 +672,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
     // Fetch client list from ASL.
     if (!project?.auxiliaryServiceUrl) {
-      void vscode.window.showErrorMessage('Auxiliary service URL not configured in your .construct file.');
+      void vscode.window.showErrorMessage(vscode.l10n.t('Auxiliary service URL not configured. Please set the Auxiliary Service URL in Construct settings.'));
       return;
     }
     const aslUrl = project.auxiliaryServiceUrl;
@@ -707,7 +725,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this._pendingClients = [];
 
         if (!this.workspaceFolder) return;
-        const repo = new VsCodeProjectRepository(this.workspaceFolder);
+        const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
         const project = await readProject(repo);
         if (!project?.projectHash) return;
 
@@ -777,7 +795,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.workspaceFolder) {
       return;
     }
-    const repo = new VsCodeProjectRepository(this.workspaceFolder);
+    const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
     await resetTenantBinding(repo);
     // Reset selection state so the picker flow starts clean.
     this._selectionState = 'idle';
@@ -810,5 +828,43 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   private post(message: ChatWebviewMessage): void {
     this.view?.webview.postMessage(message);
+  }
+
+  /**
+   * Sends an `executionRunning` message to the chat webview, locking the input
+   * while a Temporal execution is in progress (e.g. after VS Code restart).
+   */
+  notifyExecutionRunning(): void {
+    this.post({ type: 'executionRunning' });
+  }
+
+  /**
+   * Sends a `messageDone` to the chat webview, unlocking the input after a
+   * restored Temporal execution stream completes.
+   */
+  notifyExecutionDone(): void {
+    this.post({ type: 'messageDone' });
+  }
+
+  /**
+   * Forwards a `journeyLifecycle` event to the chat webview so that the
+   * thinking block phase status (Validating → Executing → Complete) stays in
+   * sync when re-subscribing to an execution stream after VS Code restart or
+   * after a pause/resume cycle.
+   */
+  postJourneyLifecycle(
+    eventStatus: string,
+    eventMessage: string,
+    data: Record<string, unknown>
+  ): void {
+    this.post({ type: 'journeyLifecycle', eventStatus, eventMessage, data });
+  }
+
+  /**
+   * Forwards a `stepStarted` event to the chat webview so that the thinking
+   * block is updated with \"Executing Step N: name...\" when re-subscribing.
+   */
+  postStepStarted(stepNumber: number, stepName?: string): void {
+    this.post({ type: 'stepStarted', stepNumber, ...(stepName ? { stepName } : {}) });
   }
 }

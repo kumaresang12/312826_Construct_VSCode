@@ -15,6 +15,7 @@
     "Other"
   ],
   "main": "./dist/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [
     "onStartupFinished",
     "onUri",
@@ -28,12 +29,12 @@
       "activitybar": [
         {
           "id": "construct",
-          "title": "Chat",
+          "title": "%construct.activityBar.chat%",
           "icon": "resources/construct.svg"
         },
         {
           "id": "constructExtensions",
-          "title": "Extensions",
+          "title": "%construct.activityBar.extensions%",
           "icon": "resources/extensions.svg"
         }
       ]
@@ -42,20 +43,20 @@
       "construct": [
         {
           "id": "construct.tree",
-          "name": "Files",
+          "name": "%construct.view.files%",
           "type": "tree",
           "visibility": "collapsed"
         },
         {
           "id": "construct.chat",
-          "name": "Chat",
+          "name": "%construct.view.chat%",
           "type": "webview"
         }
       ],
       "constructExtensions": [
         {
           "id": "construct.extensions",
-          "name": "Extensions",
+          "name": "%construct.view.extensions%",
           "type": "webview"
         }
       ]
@@ -85,49 +86,57 @@
     "commands": [
       {
         "command": "construct.createProject",
-        "title": "Construct: Create Project"
+        "title": "%construct.command.createProject%"
       },
       {
         "command": "construct.home.open",
-        "title": "Construct: Open Home"
+        "title": "%construct.command.openHome%"
       },
       {
         "command": "construct.setApiKey",
-        "title": "Construct: Set Hub Key"
+        "title": "%construct.command.setHubKey%"
       },
       {
         "command": "construct.extensions.open",
-        "title": "Construct: Open Extensions"
+        "title": "%construct.command.openExtensions%"
       },
       {
         "command": "construct.chat.open",
-        "title": "Construct: Open Chat"
+        "title": "%construct.command.openChat%"
       },
       {
         "command": "construct.chat.newChat",
-        "title": "New Chat",
+        "title": "%construct.command.newChat%",
         "icon": "$(add)"
       },
       {
         "command": "construct.chat.switchSession",
-        "title": "Switch Chat Session",
+        "title": "%construct.command.switchSession%",
         "icon": "$(list-unordered)"
       },
       {
         "command": "construct.setFeatureFlags",
-        "title": "Construct: Set Feature Flags"
+        "title": "%construct.command.setFeatureFlags%"
       },
       {
         "command": "construct.signIn",
-        "title": "Construct: Sign In"
+        "title": "%construct.command.signIn%"
       },
       {
         "command": "construct.signOut",
-        "title": "Construct: Sign Out"
+        "title": "%construct.command.signOut%"
       },
       {
         "command": "construct.resetClientBinding",
-        "title": "Construct: Reset Client Binding"
+        "title": "%construct.command.resetBinding%"
+      },
+      {
+        "command": "construct.editProjectSettings",
+        "title": "%construct.command.editProjectSettings%"
+      },
+      {
+        "command": "construct.showProjectInfo",
+        "title": "%construct.command.showProjectInfo%"
       }
     ],
     "menus": {
@@ -175,7 +184,7 @@
     }
   },
   "scripts": {
-    "compile": "npm run check-types && node esbuild.js",
+    "compile": "npm run check-types && npm run validate-bundles && node esbuild.js",
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
@@ -186,6 +195,7 @@
     "pretest": "npm run compile-tests",
     "test": "vscode-test",
     "lint": "eslint src",
+    "validate-bundles": "node scripts/validate-bundles.js",
     "create-extension": "vsce package --no-dependencies --allow-missing-repository",
     "package:vsix": "pnpm run create-extension"
   },
@@ -194,6 +204,7 @@
     "@dagrejs/dagre": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@vscode/codicons": "^0.0.44",
+    "@vscode/l10n": "^0.0.18",
     "@xyflow/react": "^12.10.1",
     "fuse.js": "^7.1.0",
     "marked": "^17.0.3",
