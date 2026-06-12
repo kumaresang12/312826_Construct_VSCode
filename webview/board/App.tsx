@@ -361,8 +361,8 @@ function PhaseRow({
       return phase.status;
     }
     const statuses = allActivities.map((a) => a.status);
-    if (statuses.every((s) => s === 'completed' || s === 'yet_to_start')) {
-      return statuses.some((s) => s === 'completed') ? 'completed' : 'yet_to_start';
+    if (statuses.every((s) => s === 'completed')) {
+      return 'completed';
     }
     if (statuses.some((s) => s === 'failed')) {
       return 'failed';
