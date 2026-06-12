@@ -114,7 +114,7 @@ class CreateAgentRequest(BaseModel):
     """Request to create a new agent from configuration."""
 
     config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
-    overwrite: bool = Field(default=False, description="Overwrite existing agent folder if present")
+    overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
 
 
 class CreateAgentResponse(BaseModel):

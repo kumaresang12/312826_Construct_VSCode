@@ -25,7 +25,7 @@ router = APIRouter()
 class CreateFromAgentCardRequest(BaseModel):
     """Request to create an agent from an A2A AgentCard."""
     agent_card: dict[str, Any]
-    overwrite: bool = False
+    overwrite: bool = True
 
 
 @router.post("/create", response_model=models.CreateAgentResponse, status_code=201)

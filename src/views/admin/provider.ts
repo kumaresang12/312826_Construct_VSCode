@@ -100,35 +100,53 @@ function readMappingContext(
  * No-op (with a log) if the step/workflow or agent identity is unknown.
  */
 /**
- * Finds the open `.journey` document for a workflow and returns its raw text.
+ * Returns the raw text of the workflow's `.journey` document.
  *
- * Used to recover a missing `stepNumber` at remap time. Returns undefined if no
- * matching journey doc is open (the remap then degrades to a logged no-op).
+ * Checks open editors first (fast), then falls back to scanning the workspace on
+ * disk. The `.journey` is generated alongside the `.board`, so it exists on disk
+ * even when the panel was opened from the board view (where the journey file
+ * isn't open). Returns undefined if no matching journey is found.
  */
-function findJourneyTextForWorkflow(workflowId: string): string | undefined {
-  for (const doc of vscode.workspace.textDocuments) {
-    if (!doc.fileName.endsWith('.journey')) {
-      continue;
-    }
+async function findJourneyTextForWorkflow(workflowId: string): Promise<string | undefined> {
+  const matchesWorkflow = (text: string): boolean => {
     try {
-      const parsed = JSON.parse(doc.getText()) as { workflowId?: string };
-      if (parsed.workflowId === workflowId) {
-        return doc.getText();
+      return (JSON.parse(text) as { workflowId?: string }).workflowId === workflowId;
+    } catch {
+      return false;
+    }
+  };
+
+  // 1. Open editors — no disk I/O.
+  for (const doc of vscode.workspace.textDocuments) {
+    if (doc.fileName.endsWith('.journey') && matchesWorkflow(doc.getText())) {
+      return doc.getText();
+    }
+  }
+
+  // 2. Workspace files on disk (covers board-view deploys, where the journey
+  //    file is generated but not open).
+  const files = await vscode.workspace.findFiles('**/*.journey', '**/node_modules/**');
+  for (const uri of files) {
+    try {
+      const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+      if (matchesWorkflow(text)) {
+        return text;
       }
     } catch {
-      // Skip malformed/partial docs.
+      // Skip unreadable/malformed files.
     }
   }
   return undefined;
 }
 
-function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): void {
+async function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): Promise<void> {
   // The panel may open from a node that doesn't carry a stepNumber (e.g. a
-  // journey agent node — only its linked step node has one). Recover it from the
-  // open journey doc by following the agent→step edge before bailing.
+  // journey agent node — only its linked step node has one), or from the board
+  // view (journey file not open). Recover it from the workflow's journey doc by
+  // following the agent→step edge before bailing.
   let stepNumber = ctx.stepNumber;
   if (!stepNumber && ctx.workflowId) {
-    const journeyText = findJourneyTextForWorkflow(ctx.workflowId);
+    const journeyText = await findJourneyTextForWorkflow(ctx.workflowId);
     if (journeyText) {
       stepNumber = resolveStepNumberFromJourney(journeyText, ctx.nodeId);
       if (stepNumber) {
@@ -230,7 +248,7 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
     console.log('[AdminPanel] Deploy succeeded — remapping agent to step and closing panel');
     currentPanel.dispose();
     if (ctx) {
-      remapDeployedAgentToStep(ctx);
+      void remapDeployedAgentToStep(ctx);
     }
   }
 }
