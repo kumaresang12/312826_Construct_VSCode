@@ -229,7 +229,7 @@ function _inlineFmt(text: string): string {
 
 /**
  * Converts a plan markdown string to safe HTML.
- * Supports: H1-H3, unordered lists, horizontal rules, bold/italic/code inline.
+ * Supports: H1-H6, unordered lists, horizontal rules, bold/italic/code inline.
  * HTML entities are escaped before processing so injected content is safe.
  */
 function _markdownToHtml(md: string): string {
