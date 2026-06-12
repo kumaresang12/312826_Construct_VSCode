@@ -85,6 +85,8 @@ export function App() {
     const el = document.getElementById('journey-root');
     return el?.dataset.embedded === 'true';
   });
+  // Set to true when the extension host broadcasts sign-out; shows a lock screen.
+  const [authRequired, setAuthRequired] = useState(false);
 
   const handleAddNode = useCallback((nodeId: string) => {
     setDrawerSourceNodeId(nodeId);
@@ -147,6 +149,16 @@ export function App() {
         } catch {
           setJourney(null);
         }
+      }
+      // Sign-out broadcast from the extension host — show lock screen so project
+      // data is no longer visible after the session ends.
+      if (msg.type === 'authRequired') {
+        setAuthRequired(true);
+      }
+      // Sign-in broadcast from the extension host — unlock the journey so project
+      // data is visible again after successful authentication.
+      if (msg.type === 'authSignedIn') {
+        setAuthRequired(false);
       }
     };
     window.addEventListener('message', handler);
@@ -255,6 +267,18 @@ export function App() {
     rfInstanceRef.current = instance;
     instance.fitView({ padding: 0.15, maxZoom: 1.2 });
   }, []);
+
+  if (authRequired) {
+    return (
+      <div className="journey-signed-out">
+        <span className="codicon codicon-lock journey-signed-out__icon" />
+        <p className="journey-signed-out__title">Session ended</p>
+        <p className="journey-signed-out__body">
+          You have been signed out. Please sign in via the chat panel to continue.
+        </p>
+      </div>
+    );
+  }
 
   if (!journey) {
     return (
