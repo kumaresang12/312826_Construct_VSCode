@@ -8,6 +8,7 @@ import {
   type Node,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import * as l10n from '@vscode/l10n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { vscode } from '../shared/vscode';
 import { AddNodeDrawer } from './AddNodeDrawer';
@@ -272,9 +273,9 @@ export function App() {
     return (
       <div className="journey-signed-out">
         <span className="codicon codicon-lock journey-signed-out__icon" />
-        <p className="journey-signed-out__title">Session ended</p>
+        <p className="journey-signed-out__title">{l10n.t('Session ended')}</p>
         <p className="journey-signed-out__body">
-          You have been signed out. Please sign in via the chat panel to continue.
+          {l10n.t('You have been signed out. Please sign in via the chat panel to continue.')}
         </p>
       </div>
     );

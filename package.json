@@ -87,7 +87,10 @@
         "displayName": "Plan Preview",
         "selector": [
           {
-            "filenamePattern": "plan-*.md"
+            "filenamePattern": "**/plan-*.md"
+          },
+          {
+            "filenamePattern": "**/output-*/**.md"
           }
         ],
         "priority": "default"

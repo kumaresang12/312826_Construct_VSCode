@@ -496,7 +496,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     const ok = await this.keycloakAuth.refreshSession();
-    this.post(ok ? { type: 'sessionRefreshed' } : { type: 'authRequired' });
+    if (ok) {
+      this.post({ type: 'sessionRefreshed' });
+    } else {
+      this.post({ type: 'authRequired' });
+      // Lock all open board/journey/plan panels — token refresh failed mid-session.
+      BoardEditorProvider.broadcastSignedOut();
+    }
   }
 
   /**
