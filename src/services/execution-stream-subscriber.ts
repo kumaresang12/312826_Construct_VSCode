@@ -16,6 +16,7 @@ export interface ExecutionStreamCallbacks {
   onStepStarted?: (stepNumber: number, stepName?: string) => void;
   onStepCompleted?: (stepNumber: number, output: string) => void;
   onStepFailed?: (stepNumber: number, error: string, stepName?: string) => void;
+  onStepSkipped?: (stepNumber: number, stepName?: string) => void;
   /**
    * Forwarded from `agent_activity` SSE events.  These drive the "Executing
    * Step X" bullet points inside the chat thinking block.
@@ -121,7 +122,7 @@ function parseStepCompleted(
 }
 
 /**
- * Parses a `step_lifecycle failed/skipped` SSE data payload.
+ * Parses a `step_lifecycle failed` SSE data payload.
  */
 function parseStepFailed(
   event: Record<string, unknown>
@@ -129,7 +130,7 @@ function parseStepFailed(
   if (
     event.type !== 'event' ||
     event.eventName !== 'step_lifecycle' ||
-    (event.eventStatus !== 'failed' && event.eventStatus !== 'skipped')
+    event.eventStatus !== 'failed'
   ) {
     return null;
   }
@@ -139,7 +140,7 @@ function parseStepFailed(
       ? (event.result as Record<string, unknown>)
       : null;
   const resultError = resultObj && typeof resultObj.error === 'string' ? resultObj.error : null;
-  const error = errorStr || resultError || `Step ${event.eventStatus as string}`;
+  const error = errorStr || resultError || 'Step failed';
   const stepObj =
     typeof event.step === 'object' && event.step !== null
       ? (event.step as Record<string, unknown>)
@@ -156,6 +157,37 @@ function parseStepFailed(
   const stepName = stepObj && typeof stepObj.name === 'string' ? stepObj.name : undefined;
   if (stepNum === null) { return null; }
   return { stepNumber: stepNum, error, stepName };
+}
+
+/**
+ * Parses a `step_lifecycle skipped` SSE data payload.
+ */
+function parseStepSkipped(
+  event: Record<string, unknown>
+): { stepNumber: number; stepName?: string } | null {
+  if (
+    event.type !== 'event' ||
+    event.eventName !== 'step_lifecycle' ||
+    event.eventStatus !== 'skipped'
+  ) {
+    return null;
+  }
+  const stepObj =
+    typeof event.step === 'object' && event.step !== null
+      ? (event.step as Record<string, unknown>)
+      : null;
+  let stepNum: number | null = null;
+  if (stepObj) {
+    if (typeof stepObj.step_number === 'number') {
+      stepNum = stepObj.step_number;
+    } else if (typeof stepObj.step_number === 'string') {
+      const m = String(stepObj.step_number).match(/\d+/);
+      if (m) { stepNum = parseInt(m[0], 10); }
+    }
+  }
+  const stepName = stepObj && typeof stepObj.name === 'string' ? stepObj.name : undefined;
+  if (stepNum === null) { return null; }
+  return { stepNumber: stepNum, stepName };
 }
 
 /**
@@ -225,6 +257,11 @@ export function subscribeToExecutionStream(
         const failed = parseStepFailed(event);
         if (failed) {
           callbacks.onStepFailed?.(failed.stepNumber, failed.error, failed.stepName);
+          return;
+        }
+        const skipped = parseStepSkipped(event);
+        if (skipped) {
+          callbacks.onStepSkipped?.(skipped.stepNumber, skipped.stepName);
           return;
         }
 

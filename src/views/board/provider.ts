@@ -1127,19 +1127,9 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           return;
         }
         // Abort the current execution streaming turn so chat input unlocks.
+        // The CANCEL_TURN_CMD handler and onCancelTurn hook are solely responsible
+        // for broadcasting the paused state and sending pause_execution to the backend.
         void vscode.commands.executeCommand(CANCEL_TURN_CMD);
-        const actionPayload = { action: 'pause_execution', workflow_id: workflowId };
-        const meta: JourneyActionMeta = {
-          action: 'pauseWorkflow',
-          nodeId: workflowId,
-          label: 'Pause Workflow',
-        };
-        this.broadcastExecutionState('paused');
-        void vscode.commands.executeCommand(
-          SEND_JOURNEY_ACTION_CMD,
-          meta,
-          JSON.stringify(actionPayload)
-        );
         return;
       }
 

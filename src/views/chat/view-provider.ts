@@ -30,7 +30,7 @@ import {
 } from '../../services/chat/session-coordinator';
 import { parseElicitationAction } from '../../services/chat/utils';
 import type { ElicitationRequestParams } from '../../tools/types';
-import type { OnStepFailedCallback } from '../../services/chat/webview-sink';
+import type { OnStepFailedCallback, OnStepSkippedCallback } from '../../services/chat/webview-sink';
 import { PLACEHOLDER_MODEL } from '../../transport/client';
 import { clearModelsCache, fetchAvailableModels } from '../../transport/models';
 import { getWebviewHtml } from '../webview-html';
@@ -101,10 +101,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onStepFailed?: OnStepFailedCallback,
+    private readonly onStepSkipped?: OnStepSkippedCallback,
     private readonly onJourneyThinking?: () => void,
     private readonly onWebviewReady?: () => void,
     private readonly onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
     private readonly workspaceState?: vscode.Memento,
+    private readonly onCancelTurn?: () => void,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -240,7 +242,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             void this.gatherAndPostAgentContext();
           },
           onCancelTurn: () => {
-            this.getCoordinator().cancelTurn();
+            this.cancelTurn();
           },
           onRequestIhModels: () => {
             void this.handleRequestIhModels();
@@ -289,6 +291,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
         onStepFailed: this.onStepFailed,
+        onStepSkipped: this.onStepSkipped,
         onJourneyThinking: this.onJourneyThinking,
         onExecutionBlocked: this.onExecutionBlocked,
         post: (msg) => this.post(msg),
@@ -388,6 +391,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** Aborts the currently running turn. Safe to call when nothing is running. */
   cancelTurn(): void {
     this.getCoordinator().cancelTurn();
+    this.onCancelTurn?.();
   }
 
   /**
