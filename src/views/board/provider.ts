@@ -1459,6 +1459,7 @@ export class PlanEditorProvider implements vscode.CustomTextEditorProvider {
     const slug = baseName
       .replace(/^plan-/, '')
       .replace(/-[a-f0-9]{8}(\.md)?$/, '')
+      .replace(/\.md$/i, '')  // Remove .md extension before title-casing
       .replace(/-/g, ' ')
       .replace(/\b\w/g, (c) => c.toUpperCase());
     webviewPanel.title = slug ? `Plan: ${slug}` : 'Plan';
