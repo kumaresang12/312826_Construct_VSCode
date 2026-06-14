@@ -637,7 +637,7 @@ export function createChatComposition(
       await writeTextDocumentAndSave(planUri, planMarkdown);
       // Open with our custom editor — PlanEditorProvider intercepts this and every
       // other open (explorer click, session restore) so the lock screen is always enforced.
-      void vscode.commands.executeCommand('vscode.openWith', planUri, 'construct.planPreview');
+      await vscode.commands.executeCommand('vscode.openWith', planUri, 'construct.planPreview');
       logChannel.appendLine(`[Construct] Created plan file: ${planFileName}`);
     } catch (err) {
       logChannel.appendLine(
