@@ -79,6 +79,9 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.l10n.bundle,
     );
 
+    // Register this webview to receive auth broadcasts (sign-out/sign-in)
+    BoardEditorProvider.registerWebview(webviewPanel.webview);
+
     const pushDocumentToWebview = () => {
       webviewPanel.webview.postMessage({
         type: "update",
@@ -112,6 +115,7 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.onDidDispose(() => {
+      BoardEditorProvider.unregisterWebview(webviewPanel.webview);
       docChange.dispose();
       viewStateChange.dispose();
     });
