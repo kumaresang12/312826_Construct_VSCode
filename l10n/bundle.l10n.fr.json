@@ -140,6 +140,8 @@
   "Session ended": "Session terminée",
   "Session expiring soon": "La session expire bientôt",
   "Sign In": "Se connecter",
+  "Sign in to view content": "Connectez-vous pour voir le contenu",
+  "Sign in to view plan": "Connectez-vous pour voir le plan",
   "Sign Out": "Se déconnecter",
   "Sign in to access your AI assistant and models.": "Connectez-vous pour accéder à votre assistant IA et aux modèles.",
   "Start a conversation": "Démarrer une conversation",
@@ -177,5 +179,6 @@
   "just now": "à l'instant",
   "{0}d ago": "il y a {0} j",
   "{0}h ago": "il y a {0} h",
-  "{0}m ago": "il y a {0} min"
+  "{0}m ago": "il y a {0} min",
+  "Use the Construct chat panel to sign in.": "Utilisez le panneau de discussion Construct pour vous connecter."
 }

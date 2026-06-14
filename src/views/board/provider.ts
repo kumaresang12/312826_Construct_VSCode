@@ -284,6 +284,9 @@ function _markdownToHtml(md: string): string {
 function _getPlanPreviewHtml(
   contentHtml: string,
   isSignedOut: boolean,
+  fileType: 'plan' | 'output' = 'plan',
+  lockScreenTitle: string = 'Sign in to view plan',
+  lockScreenBody: string = 'Use the Construct chat panel to sign in.',
 ): string {
   const nonce = getNonce();
   const csp = [
@@ -335,8 +338,8 @@ function _getPlanPreviewHtml(
         2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2
         2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
     </svg>
-    <h2>Sign in to view plan</h2>
-    <p>Use the Construct chat panel to sign in.</p>
+    <h2>${lockScreenTitle}</h2>
+    <p>${lockScreenBody}</p>
   </div>
   <div id="content">${contentHtml}</div>
   <script nonce="${nonce}">
@@ -1472,9 +1475,22 @@ export class PlanEditorProvider implements vscode.CustomTextEditorProvider {
 
     const getContentHtml = () => _markdownToHtml(document.getText());
 
+    // Detect file type: output files are in "output-*" folders, others are plan files
+    const isOutputFile = document.uri.path.includes('/output-');
+    const fileType: 'plan' | 'output' = isOutputFile ? 'output' : 'plan';
+
+    // Get localized lock screen strings
+    const lockScreenTitle = fileType === 'plan'
+      ? vscode.l10n.t('Sign in to view plan')
+      : vscode.l10n.t('Sign in to view content');
+    const lockScreenBody = vscode.l10n.t('Use the Construct chat panel to sign in.');
+
     webviewPanel.webview.html = _getPlanPreviewHtml(
       getContentHtml(),
       BoardEditorProvider.isSignedOut,
+      fileType,
+      lockScreenTitle,
+      lockScreenBody,
     );
 
     const pushContent = () => {

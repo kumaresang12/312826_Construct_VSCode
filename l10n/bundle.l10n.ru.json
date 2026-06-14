@@ -140,6 +140,8 @@
   "Session ended": "Сеанс завершён",
   "Session expiring soon": "Сеанс скоро истечёт",
   "Sign In": "Войти",
+  "Sign in to view content": "Войдите, чтобы просмотреть содержимое",
+  "Sign in to view plan": "Войдите, чтобы просмотреть план",
   "Sign Out": "Выйти",
   "Sign in to access your AI assistant and models.": "Войдите, чтобы получить доступ к ИИ-ассистенту и моделям.",
   "Start a conversation": "Начать разговор",
@@ -177,5 +179,6 @@
   "just now": "только что",
   "{0}d ago": "{0} д. назад",
   "{0}h ago": "{0} ч. назад",
-  "{0}m ago": "{0} мин. назад"
+  "{0}m ago": "{0} мин. назад",
+  "Use the Construct chat panel to sign in.": "Используйте панель чата Construct для входа."
 }

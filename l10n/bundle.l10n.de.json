@@ -140,6 +140,8 @@
   "Session ended": "Sitzung beendet",
   "Session expiring soon": "Sitzung läuft bald ab",
   "Sign In": "Anmelden",
+  "Sign in to view content": "Melden Sie sich an, um den Inhalt anzuzeigen",
+  "Sign in to view plan": "Melden Sie sich an, um den Plan anzuzeigen",
   "Sign Out": "Abmelden",
   "Sign in to access your AI assistant and models.": "Melden Sie sich an, um auf Ihren KI-Assistenten und Modelle zuzugreifen.",
   "Start a conversation": "Gespräch beginnen",
@@ -177,5 +179,6 @@
   "just now": "gerade eben",
   "{0}d ago": "vor {0} T.",
   "{0}h ago": "vor {0} Std.",
-  "{0}m ago": "vor {0} Min."
+  "{0}m ago": "vor {0} Min.",
+  "Use the Construct chat panel to sign in.": "Verwenden Sie das Construct-Chat-Panel, um sich anzumelden."
 }
