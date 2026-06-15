@@ -144,6 +144,10 @@ export interface AdaptiveAgentLifecycleEvent {
   result: Record<string, unknown>;
   /** Human-readable message describing the outcome. */
   eventMessage: string;
+  /** Agent ID from event data (e.g. `agent_solution_architect`). */
+  agentId?: string;
+  /** Human-readable agent name from event data (e.g. `Solution Architect`). */
+  agentName?: string;
 }
 
 /** SDK-agnostic representation of an assistant response. */

@@ -61,6 +61,8 @@ type SSEChunk =
       status: string;
       result: Record<string, unknown>;
       eventMessage: string;
+      agentId?: string;
+      agentName?: string;
     }
 ;
 
@@ -578,6 +580,8 @@ function parseSSEData(raw: string): SSEChunk | null {
         const status = typeof d.status === 'string' ? d.status : '';
         const result = isRecord(d.result) ? d.result : {};
         const eventMessage = typeof event.eventMessage === 'string' ? event.eventMessage : '';
+        const agentId = typeof d.agent_id === 'string' ? d.agent_id : undefined;
+        const agentName = typeof d.agent_name === 'string' ? d.agent_name : undefined;
         console.log('[Construct] adaptive_agent_lifecycle received:', { eventStatus, status });
         return {
           kind: 'adaptiveAgentLifecycle',
@@ -585,6 +589,8 @@ function parseSSEData(raw: string): SSEChunk | null {
           status,
           result,
           eventMessage,
+          agentId,
+          agentName,
         };
       }
 
@@ -958,6 +964,8 @@ export function createOpenAICompatModelPort(
             status: chunk.status,
             result: chunk.result,
             eventMessage: chunk.eventMessage,
+            agentId: chunk.agentId,
+            agentName: chunk.agentName,
           });
         }
       };

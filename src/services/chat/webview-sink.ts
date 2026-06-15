@@ -191,6 +191,8 @@ export function createWebviewSink(
           status: ev.status,
           result: ev.result,
           eventMessage: ev.eventMessage,
+          agentId: ev.agentId,
+          agentName: ev.agentName,
         });
         return;
       }
