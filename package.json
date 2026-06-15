@@ -81,6 +81,19 @@
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "construct.planPreview",
+        "displayName": "Plan Preview",
+        "selector": [
+          {
+            "filenamePattern": "**/plan-*.md"
+          },
+          {
+            "filenamePattern": "**/output-*/**.md"
+          }
+        ],
+        "priority": "default"
       }
     ],
     "commands": [

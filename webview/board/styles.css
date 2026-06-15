@@ -859,6 +859,38 @@ body,
   animation: board-spin 1.2s linear infinite;
 }
 
+.board-signed-out {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  gap: 8px;
+  color: var(--vscode-foreground);
+  text-align: center;
+  padding: 24px;
+}
+
+.board-signed-out__icon {
+  font-size: 32px;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 8px;
+}
+
+.board-signed-out__title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.board-signed-out__body {
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground);
+  margin: 0;
+  max-width: 320px;
+  line-height: 1.5;
+}
+
 .board-error {
   display: flex;
   align-items: center;

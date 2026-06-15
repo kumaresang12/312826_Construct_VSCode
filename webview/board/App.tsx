@@ -484,6 +484,8 @@ export function App() {
     unmappedSteps: string[];
     message: string;
   } | null>(null);
+  // Set to true when the extension host broadcasts sign-out; shows a lock screen.
+  const [authRequired, setAuthRequired] = useState(false);
   // Toggle between kanban board view and embedded journey graph view.
   const [activeView, setActiveView] = useState<'board' | 'journey'>('board');
   const ready = useRef(false);
@@ -752,6 +754,16 @@ export function App() {
         const after = (msg as { insertAfterPhaseName?: string | null }).insertAfterPhaseName;
         openAddPhase(after);
       }
+      // Sign-out broadcast from the extension host — show lock screen so project
+      // data is no longer visible after the session ends.
+      if (msg.type === 'authRequired') {
+        setAuthRequired(true);
+      }
+      // Sign-in broadcast from the extension host — unlock the board so project
+      // data is visible again after successful authentication.
+      if (msg.type === 'authSignedIn') {
+        setAuthRequired(false);
+      }
     };
     window.addEventListener('message', handler);
 
@@ -811,6 +823,18 @@ export function App() {
         return <span className="codicon codicon-run" />;
     }
   };
+
+  if (authRequired) {
+    return (
+      <div className="board-signed-out">
+        <span className="codicon codicon-lock board-signed-out__icon" />
+        <p className="board-signed-out__title">{l10n.t('Session ended')}</p>
+        <p className="board-signed-out__body">
+          {l10n.t('You have been signed out. Please sign in via the chat panel to continue.')}
+        </p>
+      </div>
+    );
+  }
 
   if (error) {
     return <div className="board-error">{error}</div>;

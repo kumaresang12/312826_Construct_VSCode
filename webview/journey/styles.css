@@ -29,6 +29,38 @@ body:not(.view-board):not(.view-journey) {
   position: relative;
 }
 
+.journey-signed-out {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 8px;
+  color: var(--vscode-foreground);
+  text-align: center;
+  padding: 24px;
+}
+
+.journey-signed-out__icon {
+  font-size: 32px;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 8px;
+}
+
+.journey-signed-out__title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.journey-signed-out__body {
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground);
+  margin: 0;
+  max-width: 320px;
+  line-height: 1.5;
+}
+
 .journey-empty {
   display: flex;
   align-items: center;

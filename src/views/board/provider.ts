@@ -215,6 +215,158 @@ function findActivityById(
   return undefined;
 }
 
+// ---------------------------------------------------------------------------
+// Plan preview helpers
+// ---------------------------------------------------------------------------
+
+/** Minimal inline-format pass: bold, italic, code. */
+function _inlineFmt(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<code>$1</code>');
+}
+
+/**
+ * Converts a plan markdown string to safe HTML.
+ * Supports: H1-H6, unordered lists, horizontal rules, bold/italic/code inline.
+ * HTML entities are escaped before processing so injected content is safe.
+ */
+function _markdownToHtml(md: string): string {
+  const lines = md
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .split('\n');
+
+  const out: string[] = [];
+  let inList = false;
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+
+    if (inList && !line.match(/^[\-\*\+] /)) {
+      out.push('</ul>');
+      inList = false;
+    }
+
+    const m6 = line.match(/^###### (.+)/);
+    const m5 = line.match(/^##### (.+)/);
+    const m4 = line.match(/^#### (.+)/);
+    const m3 = line.match(/^### (.+)/);
+    const m2 = line.match(/^## (.+)/);
+    const m1 = line.match(/^# (.+)/);
+    if (m1) { out.push(`<h1>${_inlineFmt(m1[1])}</h1>`); continue; }
+    if (m2) { out.push(`<h2>${_inlineFmt(m2[1])}</h2>`); continue; }
+    if (m3) { out.push(`<h3>${_inlineFmt(m3[1])}</h3>`); continue; }
+    if (m4) { out.push(`<h4>${_inlineFmt(m4[1])}</h4>`); continue; }
+    if (m5) { out.push(`<h5>${_inlineFmt(m5[1])}</h5>`); continue; }
+    if (m6) { out.push(`<h6>${_inlineFmt(m6[1])}</h6>`); continue; }
+
+    const li = line.match(/^[\-\*\+] (.+)/);
+    if (li) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push(`<li>${_inlineFmt(li[1])}</li>`);
+      continue;
+    }
+
+    if (line.match(/^---+$|^\*\*\*+$|^___+$/)) { out.push('<hr>'); continue; }
+    if (!line.trim()) { out.push(''); continue; }
+
+    out.push(`<p>${_inlineFmt(line)}</p>`);
+  }
+
+  if (inList) { out.push('</ul>'); }
+  return out.join('\n');
+}
+
+/** Builds the full HTML page for the plan preview webview. */
+function _getPlanPreviewHtml(
+  contentHtml: string,
+  isSignedOut: boolean,
+  fileType: 'plan' | 'output' = 'plan',
+  lockScreenTitle: string = 'Sign in to view plan',
+  lockScreenBody: string = 'Use the Construct chat panel to sign in.',
+): string {
+  const nonce = getNonce();
+  const csp = [
+    "default-src 'none'",
+    `script-src 'nonce-${nonce}'`,
+    "style-src 'unsafe-inline'",
+  ].join('; ');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;padding:0;overflow-y:auto;
+      background:var(--vscode-editor-background,#1e1e1e);
+      color:var(--vscode-editor-foreground,#d4d4d4);
+      font-family:var(--vscode-font-family,'Segoe UI',system-ui,sans-serif);
+      font-size:14px;line-height:1.6}
+    #content{max-width:900px;margin:0;padding:10px 48px 32px;
+      display:${isSignedOut ? 'none' : 'block'}}
+    h1,h2,h3{color:var(--vscode-editor-foreground);
+      border-bottom:1px solid var(--vscode-editorWidget-border,#454545);
+      padding-bottom:6px;margin-top:24px}
+    h1{font-size:1.8em}h2{font-size:1.4em}h3{font-size:1.1em}
+    h4,h5,h6{color:var(--vscode-editor-foreground);margin-top:10px;margin-bottom:4px}
+    h4{font-size:1em;font-weight:600}h5{font-size:.95em;font-weight:600}h6{font-size:.9em;font-weight:600}
+    p{margin:8px 0}
+    ul{padding-left:20px;margin:8px 0}li{margin:4px 0}
+    code{background:var(--vscode-textCodeBlock-background,#2d2d2d);
+      padding:1px 5px;border-radius:3px;font-size:.9em}
+    hr{border:none;border-top:1px solid var(--vscode-editorWidget-border,#454545);margin:16px 0}
+    strong{font-weight:600}
+    #lock-screen{display:${isSignedOut ? 'flex' : 'none'};
+      flex-direction:column;align-items:center;justify-content:center;
+      height:100vh;gap:16px;color:var(--vscode-descriptionForeground,#848484)}
+    #lock-screen svg{opacity:.5}
+    #lock-screen h2{font-size:1.1em;font-weight:500;
+      color:var(--vscode-foreground,#ccc);border:none;margin:0;padding:0}
+    #lock-screen p{font-size:.875em;margin:0}
+  </style>
+</head>
+<body>
+  <div id="lock-screen">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9
+        2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2
+        2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+    </svg>
+    <h2>${lockScreenTitle}</h2>
+    <p>${lockScreenBody}</p>
+  </div>
+  <div id="content">${contentHtml}</div>
+  <script nonce="${nonce}">
+    (function(){
+      var api=acquireVsCodeApi();
+      var lock=document.getElementById('lock-screen');
+      var content=document.getElementById('content');
+      window.addEventListener('message',function(e){
+        var msg=e.data;
+        if(!msg)return;
+        if(msg.type==='authRequired'){
+          lock.style.display='flex';content.style.display='none';
+        } else if(msg.type==='authSignedIn'){
+          lock.style.display='none';content.style.display='block';
+        } else if(msg.type==='updateContent'){
+          content.innerHTML=msg.html;
+        }
+      });
+      api.postMessage({type:'ready'});
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+// ---------------------------------------------------------------------------
+
 /**
  * CustomTextEditorProvider for `*.board` files.
  *
@@ -226,8 +378,18 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** View type registered in package.json contributes.customEditors. */
   public static readonly viewType = 'construct.board';
 
-  /** All currently active board webview instances, for broadcasting messages. */
+  /** All currently active board/plan webview instances, for broadcasting messages. */
   private static readonly activeWebviews = new Set<vscode.Webview>();
+
+  /** Register an external webview (e.g. PlanEditorProvider) to receive auth broadcasts. */
+  public static registerWebview(wv: vscode.Webview): void {
+    BoardEditorProvider.activeWebviews.add(wv);
+  }
+
+  /** Unregister a previously registered external webview. */
+  public static unregisterWebview(wv: vscode.Webview): void {
+    BoardEditorProvider.activeWebviews.delete(wv);
+  }
 
   /**
    * Last known execution state, used to restore the board button label when a
@@ -235,6 +397,19 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
    * Null means no execution has occurred in this session yet.
    */
   private static _lastExecutionState: 'running' | 'paused' | null = null;
+
+  /**
+   * Tracks whether the user is currently signed out.
+   * Defaults to true so boards are locked on every VS Code restart until the
+   * chat view confirms a valid token via broadcastSignedIn(). Replayed on
+   * every `ready` message so panels stay locked through tab switches.
+   */
+  private static _isSignedOut = true;
+
+  /** Public read accessor used by the journey provider to replay auth state. */
+  public static get isSignedOut(): boolean {
+    return BoardEditorProvider._isSignedOut;
+  }
 
   /**
    * Optional callback invoked whenever execution state changes (running/paused).
@@ -275,6 +450,30 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** Returns true when at least one board panel is currently open. */
   public static get hasActiveBoards(): boolean {
     return BoardEditorProvider.activeWebviews.size > 0;
+  }
+
+  /**
+   * Broadcasts an `authRequired` message to every open board panel and marks
+   * the signed-out state so any panel that remounts (tab switch) stays locked.
+   * Called by the chat view provider on sign-out.
+   */
+  public static broadcastSignedOut(): void {
+    BoardEditorProvider._isSignedOut = true;
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'authRequired' });
+    }
+  }
+
+  /**
+   * Broadcasts an `authSignedIn` message to every open board panel and clears
+   * the signed-out state so remounting panels start unlocked.
+   * Called by the chat view provider after successful sign-in.
+   */
+  public static broadcastSignedIn(): void {
+    BoardEditorProvider._isSignedOut = false;
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'authSignedIn' });
+    }
   }
 
   /** All currently open board webview panels — used to broadcast execution state. */
@@ -543,6 +742,11 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
 
     webviewPanel.webview.onDidReceiveMessage(async (msg) => {
       if (msg?.type === 'ready') {
+        // Replay auth state first — if signed out, lock the panel before showing
+        // any board content so data is never briefly visible on remount.
+        if (BoardEditorProvider._isSignedOut) {
+          void webviewPanel.webview.postMessage({ type: 'authRequired' });
+        }
         pushDocumentToWebview();
         // Replay the last known execution state so the board button shows the
         // correct label (Execute / Pause / Resume) even after a VS Code restart
@@ -557,6 +761,10 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       }
 
       if (msg?.type === 'journeyReady') {
+        // Replay auth state to the journey app on remount — same reason as 'ready'.
+        if (BoardEditorProvider._isSignedOut) {
+          void webviewPanel.webview.postMessage({ type: 'authRequired' });
+        }
         void pushJourneyToWebview();
         return;
       }
@@ -1206,6 +1414,103 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
       docChange.dispose();
       viewStateChange.dispose();
       journeyWatcher.dispose();
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Plan editor provider
+// ---------------------------------------------------------------------------
+
+/**
+ * CustomTextEditorProvider for `plan-*.md` files.
+ *
+ * Registered with `priority: "default"` in package.json so VS Code routes
+ * EVERY open of a plan markdown file — explorer click, session restore,
+ * `vscode.open`, etc. — through this provider instead of the plain text editor.
+ *
+ * The webview participates in `BoardEditorProvider.activeWebviews` so it
+ * receives `authRequired` / `authSignedIn` broadcasts and shows a lock screen
+ * identical to the board and journey panels.
+ */
+export class PlanEditorProvider implements vscode.CustomTextEditorProvider {
+  public static readonly viewType = 'construct.planPreview';
+
+  constructor(private readonly extensionUri: vscode.Uri) {}
+
+  async resolveCustomTextEditor(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
+  ): Promise<void> {
+    webviewPanel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [this.extensionUri],
+    };
+
+    // Show a short human-readable title in the tab instead of the raw filename.
+    const baseName = document.uri.path.split('/').pop() ?? 'plan.md';
+    const slug = baseName
+      .replace(/^plan-/, '')
+      .replace(/-[a-f0-9]{8}(\.md)?$/, '')
+      .replace(/\.md$/i, '')  // Remove .md extension before title-casing
+      .replace(/-/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    webviewPanel.title = slug ? `Plan: ${slug}` : 'Plan';
+
+    // Participate in auth broadcasts — same set as board/journey.
+    BoardEditorProvider.registerWebview(webviewPanel.webview);
+    webviewPanel.onDidDispose(() => {
+      BoardEditorProvider.unregisterWebview(webviewPanel.webview);
+    });
+
+    const getContentHtml = () => _markdownToHtml(document.getText());
+
+    // Detect file type: output files are in "output-*" folders, others are plan files
+    const isOutputFile = document.uri.path.includes('/output-');
+    const fileType: 'plan' | 'output' = isOutputFile ? 'output' : 'plan';
+
+    // Get localized lock screen strings
+    const lockScreenTitle = fileType === 'plan'
+      ? vscode.l10n.t('Sign in to view plan')
+      : vscode.l10n.t('Sign in to view content');
+    const lockScreenBody = vscode.l10n.t('Use the Construct chat panel to sign in.');
+
+    webviewPanel.webview.html = _getPlanPreviewHtml(
+      getContentHtml(),
+      BoardEditorProvider.isSignedOut,
+      fileType,
+      lockScreenTitle,
+      lockScreenBody,
+    );
+
+    const pushContent = () => {
+      void webviewPanel.webview.postMessage({
+        type: 'updateContent',
+        html: getContentHtml(),
+      });
+    };
+
+    // Keep content in sync when the file is edited/saved.
+    const docChange = vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.document.uri.toString() === document.uri.toString()) {
+        pushContent();
+      }
+    });
+
+    webviewPanel.webview.onDidReceiveMessage((msg) => {
+      if (msg?.type !== 'ready') { return; }
+      // Replay current auth state — the webview may have remounted after a tab
+      // switch (React state reset) or VS Code restart.
+      if (BoardEditorProvider.isSignedOut) {
+        void webviewPanel.webview.postMessage({ type: 'authRequired' });
+      } else {
+        void webviewPanel.webview.postMessage({ type: 'authSignedIn' });
+      }
+      pushContent();
+    });
+
+    webviewPanel.onDidDispose(() => {
+      docChange.dispose();
     });
   }
 }

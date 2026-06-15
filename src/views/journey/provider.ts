@@ -13,6 +13,7 @@
  */
 
 import * as vscode from "vscode";
+import { BoardEditorProvider } from "../board/provider";
 import { getWebviewHtml } from "../webview-html";
 import {
   handleAddNodeRequest,
@@ -78,6 +79,9 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.l10n.bundle,
     );
 
+    // Register this webview to receive auth broadcasts (sign-out/sign-in)
+    BoardEditorProvider.registerWebview(webviewPanel.webview);
+
     const pushDocumentToWebview = () => {
       webviewPanel.webview.postMessage({
         type: "update",
@@ -99,6 +103,11 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
 
     webviewPanel.webview.onDidReceiveMessage((msg) => {
       if (msg?.type === "ready") {
+        // Replay auth state on remount so standalone journey panels stay locked
+        // after a tab switch resets React state.
+        if (BoardEditorProvider.isSignedOut) {
+          void webviewPanel.webview.postMessage({ type: "authRequired" });
+        }
         pushDocumentToWebview();
         return;
       }
@@ -106,6 +115,7 @@ export class JourneyEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     webviewPanel.onDidDispose(() => {
+      BoardEditorProvider.unregisterWebview(webviewPanel.webview);
       docChange.dispose();
       viewStateChange.dispose();
     });
