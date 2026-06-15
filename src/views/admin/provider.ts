@@ -19,7 +19,7 @@ import { getWebviewHtml } from '../webview-html';
 export const ADMIN_VIEW_TYPE = 'construct.admin';
 
 /** Display title shown in the panel tab. */
-const ADMIN_PANEL_TITLE = 'Construct Admin';
+const ADMIN_PANEL_TITLE = 'Adaptive Agent Configuration';
 
 /** Singleton panel instance — only one admin panel open at a time. */
 let currentPanel: vscode.WebviewPanel | undefined = undefined;

@@ -2,6 +2,13 @@
  * Admin Panel Styles - Multi-step Wizard Design
  */
 
+:root {
+  --accent: #46afb8;
+  --accent-hover: #3a9aa3;
+  --accent-glow: rgba(70, 175, 184, 0.15);
+  --accent-text: #6dc4cc;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -56,7 +63,7 @@ body, html {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #e8720c 0%, #f57c0f 100%);
+  background: var(--accent);
   transition: width 0.3s ease;
   border-radius: 3px;
 }
@@ -78,15 +85,16 @@ body, html {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 10px 16px;
   background: transparent;
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  color: var(--vscode-foreground);
+  color: var(--vscode-descriptionForeground);
   text-align: left;
   transition: all 0.2s ease;
   position: relative;
+  width: 100%;
 }
 
 .step-item:hover:not(:disabled) {
@@ -100,7 +108,7 @@ body, html {
 
 .step-item.active {
   background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
+  color: var(--vscode-foreground);
 }
 
 .step-item.active::before {
@@ -110,33 +118,36 @@ body, html {
   top: 0;
   bottom: 0;
   width: 3px;
-  background: #e8720c;
+  background: var(--accent);
   border-radius: 0 3px 3px 0;
 }
 
 .step-item.completed .step-number {
-  background: #4caf50;
+  background: var(--accent);
   color: white;
+  border-color: var(--accent);
 }
 
 .step-number {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+  background: transparent;
+  border: 1.5px solid var(--vscode-descriptionForeground);
+  color: var(--vscode-descriptionForeground);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
 .step-item.active .step-number {
-  background: #e8720c;
+  background: var(--accent);
   color: white;
+  border-color: var(--accent);
 }
 
 .step-label {
@@ -151,6 +162,7 @@ body, html {
   padding: 48px 64px;
   display: flex;
   flex-direction: column;
+  background: var(--vscode-editor-background);
 }
 
 .step-content {
@@ -163,11 +175,12 @@ body, html {
 }
 
 .step-title {
-  font-size: 32px;
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 700;
   margin: 0 0 12px 0;
   color: var(--vscode-foreground);
   letter-spacing: -0.5px;
+  line-height: 1.15;
 }
 
 .step-subtitle {
@@ -184,14 +197,16 @@ body, html {
 
 .form-label {
   display: block;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
   margin-bottom: 8px;
   color: var(--vscode-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
 }
 
 .form-label .required {
-  color: #e8720c;
+  color: var(--accent);
 }
 
 .form-input, .form-textarea {
@@ -212,8 +227,8 @@ body, html {
 
 .form-input:focus, .form-textarea:focus {
   outline: none;
-  border-color: #e8720c;
-  box-shadow: 0 0 0 3px rgba(232, 114, 12, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .form-textarea {
@@ -234,38 +249,7 @@ body, html {
   font-style: italic;
 }
 
-/* Icon Grid */
-.icon-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.icon-button {
-  width: 60px;
-  height: 60px;
-  font-size: 28px;
-  background: var(--vscode-button-secondaryBackground);
-  border: 2px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-button:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
-  transform: scale(1.05);
-}
-
-.icon-button.selected {
-  border-color: #e8720c;
-  background: rgba(232, 114, 12, 0.1);
-  box-shadow: 0 0 0 3px rgba(232, 114, 12, 0.1);
-}
+/* Icon Grid — removed (icon selection feature disabled) */
 
 /* Protocol Options */
 .protocol-options {
@@ -291,9 +275,9 @@ body, html {
 }
 
 .protocol-card.selected {
-  border-color: #e8720c;
-  background: rgba(232, 114, 12, 0.1);
-  box-shadow: 0 4px 12px rgba(232, 114, 12, 0.2);
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  box-shadow: 0 4px 12px var(--accent-glow);
 }
 
 .protocol-name {
@@ -355,7 +339,7 @@ body, html {
 
 .add-button {
   padding: 6px 12px;
-  background: #e8720c;
+  background: var(--accent);
   color: white;
   border: none;
   border-radius: 6px;
@@ -369,7 +353,7 @@ body, html {
 }
 
 .add-button:hover {
-  background: #f57c0f;
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -415,10 +399,11 @@ body, html {
 /* Wizard Actions */
 .wizard-actions {
   margin-top: auto;
-  padding-top: 32px;
+  padding-top: 24px;
   border-top: 1px solid var(--vscode-panel-border);
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
 }
 
@@ -450,15 +435,15 @@ body, html {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #e8720c 0%, #d66509 100%);
+  background: var(--accent);
   color: white;
-  box-shadow: 0 2px 8px rgba(232, 114, 12, 0.3);
+  box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #f57c0f 0%, #e06508 100%);
+  background: var(--accent-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(232, 114, 12, 0.4);
+  box-shadow: 0 4px 12px var(--accent-glow);
 }
 
 .btn-primary:active {
@@ -548,7 +533,7 @@ body, html {
 
 .add-skill-button:hover {
   background: var(--vscode-button-secondaryHoverBackground);
-  border-color: #e8720c;
+  border-color: var(--accent);
   transform: translateY(-1px);
 }
 
@@ -606,9 +591,9 @@ body, html {
 }
 
 .provider-card.selected {
-  border-color: #e8720c;
-  background: rgba(232, 114, 12, 0.1);
-  box-shadow: 0 4px 12px rgba(232, 114, 12, 0.25);
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  box-shadow: 0 4px 12px var(--accent-glow);
 }
 
 .provider-card .provider-icon {
@@ -936,4 +921,135 @@ select.form-input {
 
 .build-info li:last-child {
   margin-bottom: 0;
+}
+
+/* ── Sidebar Redesign ────────────────────────────────────────────────── */
+
+.wizard-sidebar-header {
+  margin-bottom: 28px;
+}
+
+.setup-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--vscode-descriptionForeground);
+  text-transform: uppercase;
+}
+
+.wizard-sidebar-footer {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+
+.sidebar-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sidebar-progress-label {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.sidebar-progress-count {
+  font-size: 12px;
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
+
+/* ── Breadcrumb ──────────────────────────────────────────────────────── */
+
+.wizard-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  margin-bottom: 48px;
+  font-size: 13px;
+}
+
+.breadcrumb-item {
+  color: var(--vscode-descriptionForeground);
+}
+
+.breadcrumb-sep {
+  color: var(--vscode-panel-border);
+  font-size: 14px;
+  user-select: none;
+}
+
+.breadcrumb-active {
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
+
+.draft-badge {
+  margin-left: auto;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-panel-border);
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ── Step Tag ────────────────────────────────────────────────────────── */
+
+.step-tag {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-text, var(--accent));
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+/* ── Form Enhancements ───────────────────────────────────────────────── */
+
+.form-hint {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.char-count {
+  display: block;
+  text-align: right;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* ── Autosave + Action Buttons ───────────────────────────────────────── */
+
+.autosave-hint {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.autosave-hint kbd {
+  background: var(--vscode-keybindingLabel-background, var(--vscode-button-secondaryBackground));
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--vscode-panel-border));
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-family: var(--vscode-font-family);
+  font-size: 11px;
+  color: var(--vscode-keybindingLabel-foreground, var(--vscode-descriptionForeground));
+}
+
+.wizard-actions-buttons {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }

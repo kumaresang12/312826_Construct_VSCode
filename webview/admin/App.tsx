@@ -23,7 +23,6 @@ type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 interface AgentConfig {
   name: string;
   description: string;
-  icon: string;
   instructions: string;
   provider: Provider;
   runtimeSecrets: {
@@ -46,8 +45,6 @@ interface AgentConfig {
     examples: string[];
   }>;
 }
-
-const DEFAULT_ICONS = ['🤖', '💬', '⚡', '📊', '⭐', '🎯', '🔍', '🛠️'];
 
 const QUICK_TEMPLATES = [
   {
@@ -88,7 +85,6 @@ const App: React.FC = () => {
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
     description: '',
-    icon: '🤖',
     instructions: '',
     provider: 'aws-bedrock',
     runtimeSecrets: {
@@ -354,7 +350,6 @@ const App: React.FC = () => {
     setConfig(prev => ({
       ...prev,
       instructions: template.instructions,
-      icon: template.icon,
     }));
   }, []);
 
@@ -428,14 +423,8 @@ const App: React.FC = () => {
   return (
     <div className="wizard-container">
       <div className="wizard-sidebar">
-        <div className="wizard-header">
-          <h2 className="wizard-title">Create Agent</h2>
-          <div className="wizard-progress">
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${progress}%` }} />
-            </div>
-            <span className="progress-text">{progress}% complete</span>
-          </div>
+        <div className="wizard-sidebar-header">
+          <span className="setup-label">SETUP WIZARD</span>
         </div>
 
         <nav className="wizard-steps">
@@ -487,20 +476,42 @@ const App: React.FC = () => {
             <span className="step-label">Deploy</span>
           </button>
         </nav>
+
+        <div className="wizard-sidebar-footer">
+          <div className="sidebar-progress-row">
+            <span className="sidebar-progress-label">Progress</span>
+            <span className="sidebar-progress-count">{getStepNumber(currentStep)} of 6</span>
+          </div>
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
       </div>
 
       <div className="wizard-content">
+        <div className="wizard-breadcrumb">
+          <span className="breadcrumb-item">Agents</span>
+          <span className="breadcrumb-sep">/</span>
+          <span className="breadcrumb-item">New agent</span>
+          <span className="breadcrumb-sep">/</span>
+          <span className="breadcrumb-item breadcrumb-active">
+            {currentStep.charAt(0).toUpperCase() + currentStep.slice(1)}
+          </span>
+        </div>
+
         {currentStep === 'identity' && (
           <div className="step-content">
             <div className="step-header">
-              <h1 className="step-title">Create Your Agent Identity</h1>
-              <p className="step-subtitle">Start with the basics - what to call this agent and how to identify it across your workspace</p>
+              <span className="step-tag">STEP 1 — IDENTITY</span>
+              <h1 className="step-title">Who is this agent?</h1>
+              <p className="step-subtitle">Define how your agent presents itself across your workspace — its name and purpose.</p>
             </div>
 
             <div className="form-section">
-              <label className="form-label">
-                Agent Name <span className="required">*</span>
-              </label>
+              <div className="label-row">
+                <label className="form-label">Agent Name <span className="required">*</span></label>
+                <span className="form-hint">Visible to all users</span>
+              </div>
               <input
                 type="text"
                 className="form-input"
@@ -512,40 +523,31 @@ const App: React.FC = () => {
             </div>
 
             <div className="form-section">
-              <label className="form-label">
-                Agent Description <span className="required">*</span>
-              </label>
+              <div className="label-row">
+                <label className="form-label">Description <span className="required">*</span></label>
+                <span className="form-hint">Used by the model to understand context</span>
+              </div>
               <textarea
                 className="form-textarea"
                 placeholder="Describe what your agent does..."
                 value={config.description}
                 onChange={(e) => setConfig({ ...config, description: e.target.value })}
                 rows={4}
+                maxLength={300}
               />
+              <span className="char-count">{config.description.length} / 300</span>
               {errors.description && <span className="error-text">{errors.description}</span>}
             </div>
 
-            <div className="form-section">
-              <label className="form-label">Select Agent Icon</label>
-              <div className="icon-grid">
-                {DEFAULT_ICONS.map((icon) => (
-                  <button
-                    key={icon}
-                    className={`icon-button ${config.icon === icon ? 'selected' : ''}`}
-                    onClick={() => setConfig({ ...config, icon })}
-                  >
-                    {icon}
-                  </button>
-                ))}
-              </div>
-            </div>
+
           </div>
         )}
 
         {currentStep === 'instructions' && (
           <div className="step-content">
             <div className="step-header">
-              <h1 className="step-title">Define Agent Instructions</h1>
+              <span className="step-tag">STEP 2 — INSTRUCTIONS</span>
+              <h1 className="step-title">How should it behave?</h1>
               <p className="step-subtitle">Tell your agent how to behave and what to prioritize</p>
             </div>
 
@@ -586,7 +588,8 @@ const App: React.FC = () => {
         {currentStep === 'model' && (
           <div className="step-content">
             <div className="step-header">
-              <h1 className="step-title">Configure AI Model</h1>
+              <span className="step-tag">STEP 3 — MODEL</span>
+              <h1 className="step-title">How does it think?</h1>
               <p className="step-subtitle">Select your LLM provider and provide necessary credentials</p>
             </div>
 
@@ -914,7 +917,8 @@ const App: React.FC = () => {
         {currentStep === 'intelligence' && (
           <div className="step-content">
             <div className="step-header">
-              <h1 className="step-title">Define Agent Skills</h1>
+              <span className="step-tag">STEP 4 — INTELLIGENCE</span>
+              <h1 className="step-title">What can it do?</h1>
               <p className="step-subtitle">Specify the capabilities and example prompts to guide users</p>
             </div>
 
@@ -1014,11 +1018,11 @@ const App: React.FC = () => {
         {currentStep === 'build' && (
           <div className="step-content">
             <div className="step-header">
-              <div className="success-icon">✓</div>
-              <h2>Agent Created Successfully!</h2>
-              <p className="step-description">
-                Your agent <strong>{config.name}</strong> has been configured.
-                {createdAgentId && <><br/>Agent ID: <code>{createdAgentId}</code></>}
+              <span className="step-tag">STEP 5 — BUILD</span>
+              <h1 className="step-title">Build Your Agent</h1>
+              <p className="step-subtitle">
+                Agent <strong>{config.name}</strong> configured successfully.
+                {createdAgentId && <> &middot; ID: <code>{createdAgentId}</code></>}
               </p>
             </div>
 
@@ -1049,15 +1053,15 @@ const App: React.FC = () => {
         {currentStep === 'deploy' && (
           <div className="step-content">
             <div className="step-header">
-              <div className="success-icon">{buildComplete ? '🚀' : '🔨'}</div>
-              <h2>Deploy Your Agent</h2>
-              <p className="step-description">
+              <span className="step-tag">STEP 6 — DEPLOY</span>
+              <h1 className="step-title">Deploy to Kubernetes</h1>
+              <p className="step-subtitle">
                 {buildComplete
-                  ? <>Build complete for <strong>{config.name}</strong>. Deploy it to Kubernetes — this is the final step.</>
+                  ? <>Build complete for <strong>{config.name}</strong>. This is the final step.</>
                   : errors.build
-                    ? <>The build for <strong>{config.name}</strong> failed. Go back to the Build step to try again.</>
-                    : <>Building <strong>{config.name}</strong>… Deploy will unlock automatically once the image is ready.</>}
-                {createdAgentId && <><br/>Agent ID: <code>{createdAgentId}</code></>}
+                    ? <>The build for <strong>{config.name}</strong> failed. Go back to retry.</>
+                    : <>Building <strong>{config.name}</strong>… Deploy unlocks once the image is ready.</>}
+                {createdAgentId && <> &middot; ID: <code>{createdAgentId}</code></>}
               </p>
             </div>
 
@@ -1118,22 +1122,24 @@ const App: React.FC = () => {
 
         {currentStep !== 'build' && currentStep !== 'deploy' && (
           <div className="wizard-actions">
-            <button
-              className="btn-secondary"
-              onClick={handlePrevious}
-              disabled={currentStep === 'identity'}
-            >
-              Previous
-            </button>
-            <button
-              className="btn-primary"
-              onClick={handleNext}
-              disabled={isSubmitting}
-            >
-              {currentStep === 'intelligence'
-                ? (isSubmitting ? 'Creating...' : 'Create Agent')
-                : 'Next'}
-            </button>
+            <div className="wizard-actions-buttons">
+              <button
+                className="btn-secondary"
+                onClick={handlePrevious}
+                disabled={currentStep === 'identity'}
+              >
+                Back
+              </button>
+              <button
+                className="btn-primary"
+                onClick={handleNext}
+                disabled={isSubmitting}
+              >
+                {currentStep === 'intelligence'
+                  ? (isSubmitting ? 'Creating...' : 'Create Agent')
+                  : 'Continue'}
+              </button>
+            </div>
           </div>
         )}
       </div>
