@@ -11,6 +11,8 @@ import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
 import type { ModelPort } from '../brain/ports';
 import { BOARD_EXTENSION } from '../journey/board-schema';
+import { SEND_JOURNEY_ACTION_CMD } from '../commands/ids';
+import type { JourneyActionMeta } from '../../shared/journey-actions';
 import { LOADING_BOARD_WORKFLOW_ID } from '../../shared/chat-protocol';
 import { buildBoardFromPayload } from '../journey/build-board-from-payload';
 import { buildJourneyFromPayload } from '../journey/from-execution-payload';
@@ -637,8 +639,9 @@ export function createChatComposition(
 
 
       await writeTextDocumentAndSave(planUri, planMarkdown);
-      // Open plan.md as a rendered markdown preview; .board opens after and becomes the active tab.
-      await vscode.commands.executeCommand('markdown.showPreview', planUri);
+      // Open with our custom editor — PlanEditorProvider intercepts this and every
+      // other open (explorer click, session restore) so the lock screen is always enforced.
+      await vscode.commands.executeCommand('vscode.openWith', planUri, 'construct.planPreview');
       logChannel.appendLine(`[Construct] Created plan file: ${planFileName}`);
     } catch (err) {
       logChannel.appendLine(
@@ -892,7 +895,7 @@ export function createChatComposition(
   const mcpManager = new McpClientManager(mcpCallbacks, actionRegistry, getAuthHeaders);
 
   /**
-   * Callback invoked when the backend signals a step has failed or been skipped.
+   * Callback invoked when the backend signals a step has failed.
    * Marks the matching activity in the .board file as failed.
    */
   const onStepFailed = async (stepNumber: number, error: string, stepName?: string): Promise<void> => {
@@ -900,6 +903,16 @@ export function createChatComposition(
       `[Construct] onStepFailed: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}: ${error}`
     );
     await updateBoardActivityStatus(stepNumber, 'failed');
+  };
+
+  /**
+   * Callback invoked when the backend signals a step was skipped (not a failure).
+   * Marks the matching activity in the .board file as skipped.
+   */
+  const onStepSkipped = (stepNumber: number, stepName?: string): void => {
+    logChannel.appendLine(
+      `[Construct] onStepSkipped: step ${stepNumber}${stepName ? ` "${stepName}"` : ''} — leaving as Not Started`
+    );
   };
 
   /**
@@ -1054,6 +1067,9 @@ export function createChatComposition(
         onStepFailed: (stepNumber, error, stepName) => {
           void onStepFailed(stepNumber, error, stepName);
         },
+        onStepSkipped: (stepNumber, stepName) => {
+          void onStepSkipped(stepNumber, stepName);
+        },
         // Forward agent_activity and journey_lifecycle events to the chat webview
         // so the thinking block content stays live (phase labels, step labels).
         onAgentActivity: (eventStatus, eventMessage, data) => {
@@ -1093,6 +1109,7 @@ export function createChatComposition(
     onConversationTitle,
     onStepStarted,
     onStepFailed,
+    onStepSkipped,
     onJourneyThinking,
     // On the first webview-ready after a VS Code restart, if a Temporal execution
     // was in progress (currentWorkflowId persisted), restore the correct execution
@@ -1121,6 +1138,19 @@ export function createChatComposition(
       : undefined,
     onExecutionBlocked,
     context.workspaceState,
+    () => {
+      if (!currentWorkflowId) {
+        return;
+      }
+      BoardEditorProvider.broadcastExecutionPaused();
+      const actionPayload = { action: 'pause_execution', workflow_id: currentWorkflowId };
+      const meta: JourneyActionMeta = {
+        action: 'pauseWorkflow',
+        nodeId: currentWorkflowId,
+        label: 'Pause Workflow',
+      };
+      void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, JSON.stringify(actionPayload));
+    },
     // Route IH create/build/deploy completion events to the admin panel so the
     // build signal unlocks the Deploy step (the panel no longer builds directly).
     // On create_completed, also create adaptive_agents/<agent_name>/ in the workspace

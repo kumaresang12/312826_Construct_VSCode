@@ -30,7 +30,7 @@
         {
           "id": "construct",
           "title": "%construct.activityBar.chat%",
-          "icon": "resources/construct.svg"
+          "icon": "resources/construct-sidebar.svg"
         },
         {
           "id": "constructExtensions",
@@ -78,6 +78,19 @@
         "selector": [
           {
             "filenamePattern": "*.board"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "construct.planPreview",
+        "displayName": "Plan Preview",
+        "selector": [
+          {
+            "filenamePattern": "**/plan-*.md"
+          },
+          {
+            "filenamePattern": "**/output-*/**.md"
           }
         ],
         "priority": "default"

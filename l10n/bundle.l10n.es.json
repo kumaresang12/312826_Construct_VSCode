@@ -137,8 +137,11 @@
   "Select model": "Seleccionar modelo",
   "Select...": "Seleccionar...",
   "Send message": "Enviar mensaje",
+  "Session ended": "Sesión finalizada",
   "Session expiring soon": "La sesión expira pronto",
   "Sign In": "Iniciar sesión",
+  "Sign in to view content": "Inicia sesión para ver el contenido",
+  "Sign in to view plan": "Inicia sesión para ver el plan",
   "Sign Out": "Cerrar sesión",
   "Sign in to access your AI assistant and models.": "Inicia sesión para acceder a tu asistente de IA y modelos.",
   "Start a conversation": "Iniciar una conversación",
@@ -163,6 +166,7 @@
   "Welcome to ReInvention AI": "Bienvenido a ReInvention AI",
   "Yes, Remove": "Sí, eliminar",
   "You": "Tú",
+  "You have been signed out. Please sign in via the chat panel to continue.": "Has cerrado sesión. Por favor, inicia sesión a través del panel de chat para continuar.",
   "You've been inactive. Your session will sign out in": "Has estado inactivo. Tu sesión se cerrará en",
   "active": "activo",
   "e.g. Also validate null values and log errors to the audit trail": "p. ej. También validar valores nulos y registrar errores en el registro de auditoría",
@@ -175,5 +179,6 @@
   "just now": "ahora mismo",
   "{0}d ago": "hace {0} d",
   "{0}h ago": "hace {0} h",
-  "{0}m ago": "hace {0} min"
+  "{0}m ago": "hace {0} min",
+  "Use the Construct chat panel to sign in.": "Usa el panel de chat de Construct para iniciar sesión."
 }

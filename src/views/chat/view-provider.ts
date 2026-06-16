@@ -31,9 +31,10 @@ import {
 } from '../../services/chat/session-coordinator';
 import { parseElicitationAction } from '../../services/chat/utils';
 import type { ElicitationRequestParams } from '../../tools/types';
-import type { OnStepFailedCallback } from '../../services/chat/webview-sink';
+import type { OnStepFailedCallback, OnStepSkippedCallback } from '../../services/chat/webview-sink';
 import { PLACEHOLDER_MODEL } from '../../transport/client';
 import { clearModelsCache, fetchAvailableModels } from '../../transport/models';
+import { BoardEditorProvider } from '../board/provider';
 import { getWebviewHtml } from '../webview-html';
 import { dispatchChatMessage } from './chat-message-handler';
 import { showNativeElicitation } from './native-elicitation';
@@ -102,10 +103,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onConversationTitle?: (title: string, workflowId?: string) => void,
     private readonly onStepStarted?: (stepNumber: number, stepName?: string) => void,
     private readonly onStepFailed?: OnStepFailedCallback,
+    private readonly onStepSkipped?: OnStepSkippedCallback,
     private readonly onJourneyThinking?: () => void,
     private readonly onWebviewReady?: () => void,
     private readonly onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
     private readonly workspaceState?: vscode.Memento,
+    private readonly onCancelTurn?: () => void,
     private readonly onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
   ) {
     this.currentModel = this.getModel();
@@ -242,7 +245,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             void this.gatherAndPostAgentContext();
           },
           onCancelTurn: () => {
-            this.getCoordinator().cancelTurn();
+            this.cancelTurn();
           },
           onRequestIhModels: () => {
             void this.handleRequestIhModels();
@@ -291,6 +294,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onConversationTitle: this.onConversationTitle,
         onStepStarted: this.onStepStarted,
         onStepFailed: this.onStepFailed,
+        onStepSkipped: this.onStepSkipped,
         onJourneyThinking: this.onJourneyThinking,
         onExecutionBlocked: this.onExecutionBlocked,
         onAdaptiveAgentLifecycle: this.onAdaptiveAgentLifecycle,
@@ -391,6 +395,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** Aborts the currently running turn. Safe to call when nothing is running. */
   cancelTurn(): void {
     this.getCoordinator().cancelTurn();
+    this.onCancelTurn?.();
   }
 
   /**
@@ -498,7 +503,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     const ok = await this.keycloakAuth.refreshSession();
-    this.post(ok ? { type: 'sessionRefreshed' } : { type: 'authRequired' });
+    if (ok) {
+      this.post({ type: 'sessionRefreshed' });
+    } else {
+      this.post({ type: 'authRequired' });
+      // Lock all open board/journey/plan panels — token refresh failed mid-session.
+      BoardEditorProvider.broadcastSignedOut();
+    }
   }
 
   /**
@@ -543,8 +554,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (this.keycloakAuth) {
       await this.keycloakAuth.signOut();
     }
-    // Push authRequired so the webview reverts to the welcome/sign-in screen.
+    // Push authRequired so the chat webview reverts to the welcome/sign-in screen.
     this.post({ type: 'authRequired' });
+    // Notify all open board/journey/plan panels so they show a lock screen immediately.
+    BoardEditorProvider.broadcastSignedOut();
     vscode.window.showInformationMessage(vscode.l10n.t('Construct: Signed out successfully.'));
   }
 
@@ -561,13 +574,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       if (authMode === 'keycloak') {
         const token = await this.keycloakAuth.getValidToken();
         if (!token) {
-          // No valid token — ask the webview to show the sign-in screen.
+          // No valid token — lock chat and all board/journey/plan panels.
+          // broadcastSignedOut sets _isSignedOut=true so any panel that opens
+          // later also receives authRequired on its first ready message.
           this.post({ type: 'authRequired' });
+          BoardEditorProvider.broadcastSignedOut();
           return;
         }
       }
     }
-    // Token exists (or not in keycloak mode) — fetch models silently.
+    // Token exists (or not in keycloak mode) — unlock boards and fetch models.
+    BoardEditorProvider.broadcastSignedIn();
     await this.fetchAndPostModels();
   }
 
@@ -592,6 +609,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         }
       }
     }
+    // Unlock board/journey/plan panels immediately after auth completes.
+    BoardEditorProvider.broadcastSignedIn();
     await this.fetchAndPostModels();
   }
 

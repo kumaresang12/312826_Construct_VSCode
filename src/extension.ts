@@ -20,7 +20,7 @@ import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from './project
 import { configureHubFetch, hubFetch } from './transport/hub-fetch';
 import { configureAslFetch } from './transport/asl-fetch';
 import { toErrorMessage } from './util/errors';
-import { BoardEditorProvider } from './views/board/provider';
+import { BoardEditorProvider, PlanEditorProvider } from './views/board/provider';
 import { CHAT_VIEW_TYPE } from './views/chat/view-provider';
 import { EXTENSIONS_VIEW_TYPE, ExtensionsViewProvider } from './views/extensions/provider';
 import { HOME_VIEW_TYPE, HomePanelSerializer } from './views/home/provider';
@@ -49,6 +49,11 @@ function registerJourneyProviders(extensionUri: vscode.Uri): {
         new JourneyEditorProvider(extensionUri)
       ),
       vscode.window.registerCustomEditorProvider(BoardEditorProvider.viewType, boardProvider),
+      vscode.window.registerCustomEditorProvider(
+        PlanEditorProvider.viewType,
+        new PlanEditorProvider(extensionUri),
+        { webviewOptions: { retainContextWhenHidden: true } },
+      ),
     ],
     boardProvider,
   };

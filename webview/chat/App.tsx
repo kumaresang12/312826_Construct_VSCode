@@ -4070,14 +4070,16 @@ export function App() {
                 </button>
               </div>
             )}
-            <div style={{
+            <div
+              className={streaming ? 'construct-input-streaming' : ''}
+              style={{
               ...styles.inputWrapper,
-              border: (isInputFocused || input.trim().length > 0)
+              border: (!streaming && (isInputFocused || input.trim().length > 0))
                 ? '1px solid transparent'
-                : styles.inputWrapper.border,
-              background: (isInputFocused || input.trim().length > 0)
+                : streaming ? '1px solid transparent' : styles.inputWrapper.border,
+              background: (!streaming && (isInputFocused || input.trim().length > 0))
                 ? 'linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box, linear-gradient(135deg, #46afb8, #d9a439) border-box'
-                : 'var(--c-bg-white)',
+                : streaming ? undefined : 'var(--c-bg-white)',
             }}>
               <textarea
                 ref={textareaRef}
@@ -5567,6 +5569,45 @@ const globalCSS = `
   .elicit-checkbox:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  /* ── Streaming border animation on chat input ──────────────────────────── */
+  @property --construct-border-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+  }
+  @keyframes constructBorderSpin {
+    to { --construct-border-angle: 360deg; }
+  }
+  .construct-input-streaming {
+    animation: constructBorderSpin 2s linear infinite !important;
+    border: 1px solid transparent !important;
+    background:
+      linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box,
+      conic-gradient(
+        from var(--construct-border-angle),
+        #dfe7e8 0deg,
+        #dfe7e8 260deg,
+        #46afb8 290deg,
+        #d9a439 320deg,
+        #dfe7e8 350deg,
+        #dfe7e8 360deg
+      ) border-box !important;
+  }
+  body.vscode-dark .construct-input-streaming,
+  body.vscode-high-contrast .construct-input-streaming {
+    background:
+      linear-gradient(var(--c-bg-white), var(--c-bg-white)) padding-box,
+      conic-gradient(
+        from var(--construct-border-angle),
+        #2a3137 0deg,
+        #2a3137 260deg,
+        #46afb8 290deg,
+        #d9a439 320deg,
+        #2a3137 350deg,
+        #2a3137 360deg
+      ) border-box !important;
   }
 
 `;

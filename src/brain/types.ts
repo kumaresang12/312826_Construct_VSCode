@@ -101,11 +101,17 @@ export type BrainEvent =
       stepNumber: number;
       stepName?: string;
     }
-  /** Executor step_failed/skipped event — signals a step has failed or been skipped. */
+  /** Executor step_failed event — signals a step has failed. */
   | {
       type: 'stepFailed';
       stepNumber: number;
       error: string;
+      stepName?: string;
+    }
+  /** Executor step_skipped event — signals a step was skipped (not a failure). */
+  | {
+      type: 'stepSkipped';
+      stepNumber: number;
       stepName?: string;
     }
   /** Backend blocked execution because one or more steps lack agent/tool assignment. */

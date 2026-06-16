@@ -19,8 +19,11 @@ export type OnStepCompletedCallback = (stepNumber: number, output: string) => vo
 /** Callback invoked when a step begins executing. */
 export type OnStepStartedCallback = (stepNumber: number, stepName?: string) => void;
 
-/** Callback invoked when a step fails or is skipped. */
+/** Callback invoked when a step fails. */
 export type OnStepFailedCallback = (stepNumber: number, error: string, stepName?: string) => void;
+
+/** Callback invoked when a step is skipped (not a failure). */
+export type OnStepSkippedCallback = (stepNumber: number, stepName?: string) => void;
 
 const EVENT_HANDLERS: Record<string, EventHandler> = {
   thinking: (post) => post({ type: 'thinking' }),
@@ -127,6 +130,7 @@ export function createWebviewSink(
   onStepFailed?: OnStepFailedCallback,
   onJourneyThinking?: () => void,
   onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
+  onStepSkipped?: OnStepSkippedCallback,
   onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
 ): EventSink {
   return {
@@ -215,6 +219,13 @@ export function createWebviewSink(
       if (event.type === 'stepFailed') {
         const ev = event as Extract<BrainEvent, { type: 'stepFailed' }>;
         onStepFailed?.(ev.stepNumber, ev.error, ev.stepName);
+        return;
+      }
+
+      // Handle stepSkipped events — notify the host to mark board activity as skipped
+      if (event.type === 'stepSkipped') {
+        const ev = event as Extract<BrainEvent, { type: 'stepSkipped' }>;
+        onStepSkipped?.(ev.stepNumber, ev.stepName);
         return;
       }
 

@@ -42,6 +42,7 @@ type SSEChunk =
   | { kind: 'stepCompleted'; stepNumber: number; output: string }
   | { kind: 'stepStarted'; stepNumber: number; stepName?: string }
   | { kind: 'stepFailed'; stepNumber: number; error: string; stepName?: string }
+  | { kind: 'stepSkipped'; stepNumber: number; stepName?: string }
   | { kind: 'executionBlocked'; unmappedSteps: string[]; message: string }
   | {
       kind: 'adaptiveAgentNotification';
@@ -669,15 +670,6 @@ function parseSSEData(raw: string): SSEChunk | null {
       }
 
       if (event.eventName === 'step_lifecycle' && (event.eventStatus === 'failed' || event.eventStatus === 'skipped')) {
-        // Extract error message from event.error or result.error
-        const errorStr = typeof event.error === 'string' ? event.error : '';
-        const resultObj =
-          typeof event.result === 'object' && event.result !== null
-            ? (event.result as Record<string, unknown>)
-            : null;
-        const resultError = resultObj && typeof resultObj.error === 'string' ? resultObj.error : null;
-        const error = errorStr || resultError || `Step ${event.eventStatus as string}`;
-
         // Get step number and name from step object
         const stepObj =
           typeof event.step === 'object' && event.step !== null
@@ -692,6 +684,17 @@ function parseSSEData(raw: string): SSEChunk | null {
         }
         const stepName = stepObj && typeof stepObj.name === 'string' ? stepObj.name : undefined;
         if (stepNum !== null) {
+          if (event.eventStatus === 'skipped') {
+            return { kind: 'stepSkipped', stepNumber: stepNum, stepName };
+          }
+          // Extract error message from event.error or result.error
+          const errorStr = typeof event.error === 'string' ? event.error : '';
+          const resultObj =
+            typeof event.result === 'object' && event.result !== null
+              ? (event.result as Record<string, unknown>)
+              : null;
+          const resultError = resultObj && typeof resultObj.error === 'string' ? resultObj.error : null;
+          const error = errorStr || resultError || 'Step failed';
           return { kind: 'stepFailed', stepNumber: stepNum, error, stepName };
         }
       }
@@ -940,6 +943,8 @@ export function createOpenAICompatModelPort(
           emit({ type: 'stepStarted', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
         } else if (chunk.kind === 'stepFailed') {
           emit({ type: 'stepFailed', stepNumber: chunk.stepNumber, error: chunk.error, stepName: chunk.stepName });
+        } else if (chunk.kind === 'stepSkipped') {
+          emit({ type: 'stepSkipped', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
         } else if (chunk.kind === 'executionBlocked') {
           emit({ type: 'executionBlocked', unmappedSteps: chunk.unmappedSteps, message: chunk.message });
         } else if (chunk.kind === 'adaptiveAgentNotification') {

@@ -137,8 +137,11 @@
   "Select model": "选择模型",
   "Select...": "选择...",
   "Send message": "发送消息",
+  "Session ended": "会话已结束",
   "Session expiring soon": "会话即将过期",
   "Sign In": "登录",
+  "Sign in to view content": "登录以查看内容",
+  "Sign in to view plan": "登录以查看计划",
   "Sign Out": "退出登录",
   "Sign in to access your AI assistant and models.": "登录以访问您的 AI 助手和模型。",
   "Start a conversation": "开始对话",
@@ -163,6 +166,7 @@
   "Welcome to ReInvention AI": "欢迎使用 ReInvention AI",
   "Yes, Remove": "是，删除",
   "You": "您",
+  "You have been signed out. Please sign in via the chat panel to continue.": "您已退出登录。请通过聊天面板登录以继续。",
   "You've been inactive. Your session will sign out in": "您已处于非活跃状态。您的会话将在以下时间后退出：",
   "active": "活跃",
   "e.g. Also validate null values and log errors to the audit trail": "例如：同时验证空值并将错误记录到审计跟踪",
@@ -175,5 +179,6 @@
   "just now": "刚刚",
   "{0}d ago": "{0} 天前",
   "{0}h ago": "{0} 小时前",
-  "{0}m ago": "{0} 分钟前"
+  "{0}m ago": "{0} 分钟前",
+  "Use the Construct chat panel to sign in.": "使用 Construct 聊天面板登录。"
 }
