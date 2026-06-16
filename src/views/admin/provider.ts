@@ -217,6 +217,24 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
   const op = ev.eventStatus.toLowerCase();
   const failed = ev.status === 'error' || op.includes('fail');
 
+  if (op.includes('create') && !failed) {
+    // Parse agent_port from the agent_url returned by ASL (e.g. "http://host:8000")
+    // and forward it to the admin webview so it can be included in the deploy payload.
+    const agentUrl = typeof ev.result.agent_url === 'string' ? ev.result.agent_url : '';
+    let agentPort: number | undefined;
+    try {
+      const parsed = new URL(agentUrl);
+      const p = parseInt(parsed.port, 10);
+      if (!isNaN(p) && p > 0) { agentPort = p; }
+    } catch {
+      // malformed URL — omit port
+    }
+    if (agentPort !== undefined) {
+      currentPanel.webview.postMessage({ type: 'agentPort', agent_port: agentPort });
+    }
+    return;
+  }
+
   if (op.includes('build')) {
     if (failed) {
       currentPanel.webview.postMessage({
@@ -405,7 +423,9 @@ async function setupAdminWebview(
     },
     deployAdaptiveAgent: async (msg) => {
       const agent_id = msg.agent_id as string;
-      console.log('[AdminPanel] Deploy agent requested:', agent_id);
+      const image_name = typeof msg.image_name === 'string' ? msg.image_name : undefined;
+      const agent_port = typeof msg.agent_port === 'number' ? msg.agent_port : undefined;
+      console.log('[AdminPanel] Deploy agent requested:', agent_id, image_name, agent_port);
 
       // Integration Hub owns the deploy. We only dispatch the request to chat;
       // IH performs the deploy and reports completion via the
@@ -415,7 +435,7 @@ async function setupAdminWebview(
       try {
         await vscode.commands.executeCommand(
           'construct.deployAdaptiveAgent',
-          { agent_id }
+          { agent_id, image_name, agent_port }
         );
       } catch (error) {
         console.error('[AdminPanel] Error dispatching deploy to chat:', error);

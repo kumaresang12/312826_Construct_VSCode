@@ -676,13 +676,16 @@ def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> di
     # Determine image name
     if not image_name:
         image_name = agent_path.name
-    
-    logger.info(f"Building Docker image '{image_name}:latest' from {agent_folder}")
+
+    # Strip any existing tag (e.g. ":latest") so we don't produce "name:latest:latest"
+    image_base = image_name.split(":")[0]
+
+    logger.info(f"Building Docker image '{image_base}:latest' from {agent_folder}")
     
     # Run docker build command
     cmd = [
         "docker", "build",
-        "-t", f"{image_name}:latest",
+        "-t", f"{image_base}:latest",
         "-f", str(dockerfile),
         str(agent_path)
     ]
@@ -702,10 +705,10 @@ def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> di
         if "FAILED" in build_output or "ERROR" in build_output:
             logger.warning(f"Build completed but tests may have failed:\n{build_output}")
         
-        logger.info(f"✅ Built image {image_name}:latest")
+        logger.info(f"✅ Built image {image_base}:latest")
         
         return {
-            "image_name": image_name,
+            "image_name": image_base,
             "build_output": build_output,
             "success": True
         }
@@ -1414,50 +1417,57 @@ async def test_agent_k8s(
         # Wait a moment for port-forward to stabilize
         await asyncio.sleep(2)
         
-        # Construct A2A JSON-RPC request
+        # Construct A2A JSON-RPC request (a2a-sdk v1.0, proto/gRPC-style dispatch)
+        # Method:  "SendMessage"  (PascalCase — the v2 dispatcher maps gRPC method names)
+        # Header:  "A2A-Version: 1.0"  (required; omitting it defaults to 0.3 which is rejected)
+        # Payload: proto JSON field names (camelCase, ROLE_USER enum)
         agent_url = f"http://localhost:{local_port}"
-        
+
         a2a_request = {
             "jsonrpc": "2.0",
-            "method": "v1/messages",
+            "method": "SendMessage",
+            "id": "test-request-1",
             "params": {
                 "message": {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": test_message
-                        }
+                    "messageId": "test-msg-1",
+                    "role": "ROLE_USER",
+                    "parts": [
+                        {"text": test_message}
                     ]
                 }
-            },
-            "id": "test-request-1"
+            }
         }
-        
-        # Send request to agent (A2A JSON-RPC endpoint is at root path)
+
+        # Send request to agent (A2A JSON-RPC endpoint is mounted at root path)
         logger.info(f"Sending A2A JSON-RPC request to {agent_url}/")
-        
+
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(
                 f"{agent_url}/",
                 json=a2a_request,
-                headers={"Content-Type": "application/json"}
+                headers={
+                    "Content-Type": "application/json",
+                    "A2A-Version": "1.0",
+                }
             )
-            
+
             response.raise_for_status()
             response_data = response.json()
-        
-        # Extract response text from A2A response
+
+        # Extract response text from A2A proto JSON response.
+        # Success shape: { "result": { "task": { ... } } }  or  { "result": { "message": { "parts": [...] } } }
         response_text = "No response text"
-        
+
         if "result" in response_data:
             result = response_data["result"]
-            if "message" in result and "content" in result["message"]:
-                content_blocks = result["message"]["content"]
-                # Get first text block
-                for block in content_blocks:
-                    if block.get("type") == "text" and "text" in block:
-                        response_text = block["text"]
+            # v1 response wraps in task or message
+            candidate = result.get("message") or (result.get("task") or {}).get("status", {}).get("message")
+            if candidate:
+                for part in candidate.get("parts", []):
+                    # Proto JSON: part is {"text": "<string>"} (scalar, not nested object)
+                    text_val = part.get("text")
+                    if isinstance(text_val, str) and text_val:
+                        response_text = text_val
                         break
         
         logger.info(f"✅ Agent test successful")

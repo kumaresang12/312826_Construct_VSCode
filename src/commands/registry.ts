@@ -177,7 +177,14 @@ export function registerCommands(
             agent_id: params.agent_id,
           };
 
-          const prompt = `ADAPTIVE_AGENT_BUILD ${JSON.stringify({ agent_id: params.agent_id })}`;
+          const agentFolder = `tmp/agents/${params.agent_id}`;
+          const imageName = params.agent_id.replace(/^agent_/, '').replace(/_/g, '-') + ':latest';
+          const prompt = `ADAPTIVE_AGENT_BUILD ${JSON.stringify({
+            action: 'ADAPTIVE_AGENT_BUILD',
+            agent_folder: agentFolder,
+            agent_id: params.agent_id,
+            image_name: imageName,
+          })}`;
 
           await vscode.commands.executeCommand(
             SEND_JOURNEY_ACTION_CMD,
@@ -194,7 +201,7 @@ export function registerCommands(
 
     vscode.commands.registerCommand(
       'construct.deployAdaptiveAgent',
-      async (params: { agent_id: string }) => {
+      async (params: { agent_id: string; image_name?: string; agent_port?: number }) => {
         console.log('[Commands] deployAdaptiveAgent called with:', params);
         try {
           const meta: JourneyActionMeta = {
@@ -202,7 +209,22 @@ export function registerCommands(
             agent_id: params.agent_id,
           };
 
-          const prompt = `ADAPTIVE_AGENT_DEPLOY ${JSON.stringify({ agent_id: params.agent_id })}`;
+          // image_name comes from the build_completed SSE result (Minikube registry name).
+          // Falls back to deriving from agent_id if the build step didn't provide it.
+          const imageName = params.image_name
+            ?? (params.agent_id.replace(/^agent_/, '').replace(/_/g, '-') + ':latest');
+
+          // agent_port comes from create_completed SSE (parsed from agent_url).
+          // Falls back to ASL reading config.json when undefined.
+          const deployPayload: Record<string, unknown> = {
+            action: 'ADAPTIVE_AGENT_DEPLOY',
+            agent_id: params.agent_id,
+            image_name: imageName,
+          };
+          if (params.agent_port !== undefined) {
+            deployPayload.agent_port = params.agent_port;
+          }
+          const prompt = `ADAPTIVE_AGENT_DEPLOY ${JSON.stringify(deployPayload)}`;
 
           await vscode.commands.executeCommand(
             SEND_JOURNEY_ACTION_CMD,

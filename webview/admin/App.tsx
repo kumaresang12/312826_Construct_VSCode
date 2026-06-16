@@ -81,6 +81,7 @@ const App: React.FC = () => {
   const [buildComplete, setBuildComplete] = useState(false);
   const [buildTriggered, setBuildTriggered] = useState(false);
   const [builtImageName, setBuiltImageName] = useState<string>('');
+  const [agentPort, setAgentPort] = useState<number | undefined>(undefined);
   const [deployTriggered, setDeployTriggered] = useState(false);
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
@@ -111,6 +112,8 @@ const App: React.FC = () => {
         setCreatedAgentId(message.agent_id ?? '');
         setCurrentStep('build');
         setIsSubmitting(false);
+      } else if (message.type === 'agentPort') {
+        setAgentPort(message.agent_port as number);
       } else if (message.type === 'buildComplete') {
         // Real build-completion signal from ASL — unlocks the Deploy button.
         setBuildComplete(true);
@@ -329,6 +332,7 @@ const App: React.FC = () => {
       type: 'deployAdaptiveAgent',
       agent_id: createdAgentId,
       image_name: builtImageName,
+      agent_port: agentPort,
     });
     setDeployTriggered(true);
     setErrors(prev => {
@@ -336,7 +340,7 @@ const App: React.FC = () => {
       delete next.deploy;
       return next;
     });
-  }, [createdAgentId, builtImageName]);
+  }, [createdAgentId, builtImageName, agentPort]);
 
   const handleTest = useCallback(() => {
     console.log('[AdminWebview] Testing agent:', createdAgentId);
