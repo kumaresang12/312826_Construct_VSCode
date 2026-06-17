@@ -1369,88 +1369,58 @@ def _apply_yaml_kubectl(yaml_content: str) -> None:
         raise RuntimeError(f"Failed to apply YAML: {e.stderr}")
 
 
-async def test_agent_k8s(
-    agent_id: str,
-    agent_port: int,
+async def test_agent(
+    agent_url: str,
     test_message: str,
-    namespace: str = "adaptive-agents",
     timeout: int = 60
 ) -> dict[str, Any]:
-    """Test agent by sending A2A JSON-RPC message via port-forward.
-    
+    """Test agent by sending an A2A JSON-RPC message directly to its public URL.
+
     Args:
-        agent_id: Agent ID (used to find K8s service)
-        agent_port: Agent port number
+        agent_url: Public URL of the agent (e.g. http://localhost:54210/)
         test_message: Text message to send to the agent
-        namespace: Kubernetes namespace (default: adaptive-agents)
         timeout: HTTP timeout in seconds
-        
+
     Returns:
         Dictionary with agent_url, request_message, response_text, raw_response
-        
-    Raises:
-        RuntimeError: If port-forward or agent communication fails
-    """
-    from services.kubernetes.k8s_client import start_port_forward, stop_port_forward
-    
-    # Sanitize agent_id for Kubernetes (no underscores allowed)
-    k8s_name = agent_id.replace("_", "-")
-    service_name = f"{k8s_name}-service"
-    
-    # Choose random local port for port-forward
-    local_port = random.randint(9000, 9999)
-    
-    logger.info(f"Testing agent '{agent_id}' via port-forward (localhost:{local_port})")
-    
-    # Start port-forward
-    port_forward_proc = start_port_forward(
-        service_name=service_name,
-        local_port=local_port,
-        remote_port=agent_port,
-        namespace=namespace
-    )
-    
-    if not port_forward_proc:
-        raise RuntimeError(f"Failed to start port-forward to service '{service_name}'")
-    
-    try:
-        # Wait a moment for port-forward to stabilize
-        await asyncio.sleep(2)
-        
-        # Construct A2A JSON-RPC request (a2a-sdk v1.0, proto/gRPC-style dispatch)
-        # Method:  "SendMessage"  (PascalCase — the v2 dispatcher maps gRPC method names)
-        # Header:  "A2A-Version: 1.0"  (required; omitting it defaults to 0.3 which is rejected)
-        # Payload: proto JSON field names (camelCase, ROLE_USER enum)
-        agent_url = f"http://localhost:{local_port}"
 
-        a2a_request = {
-            "jsonrpc": "2.0",
-            "method": "SendMessage",
-            "id": "test-request-1",
-            "params": {
-                "message": {
-                    "messageId": "test-msg-1",
-                    "role": "ROLE_USER",
-                    "parts": [
-                        {"text": test_message}
-                    ]
-                }
+    Raises:
+        RuntimeError: If the agent call fails
+    """
+    # Normalise: ensure URL ends with /
+    base_url = agent_url.rstrip("/") + "/"
+
+    # A2A JSON-RPC request (a2a-sdk v1.0, proto/gRPC-style dispatch)
+    # Method:  "SendMessage"  (PascalCase — the v2 dispatcher maps gRPC method names)
+    # Header:  "A2A-Version: 1.0"  (required; omitting it defaults to 0.3 which is rejected)
+    # Payload: proto JSON field names (camelCase, ROLE_USER enum)
+    a2a_request = {
+        "jsonrpc": "2.0",
+        "method": "SendMessage",
+        "id": "test-request-1",
+        "params": {
+            "message": {
+                "messageId": "test-msg-1",
+                "role": "ROLE_USER",
+                "parts": [
+                    {"text": test_message}
+                ]
             }
         }
+    }
 
-        # Send request to agent (A2A JSON-RPC endpoint is mounted at root path)
-        logger.info(f"Sending A2A JSON-RPC request to {agent_url}/")
+    logger.info(f"Sending A2A JSON-RPC request to {base_url}")
 
+    try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(
-                f"{agent_url}/",
+                base_url,
                 json=a2a_request,
                 headers={
                     "Content-Type": "application/json",
                     "A2A-Version": "1.0",
                 }
             )
-
             response.raise_for_status()
             response_data = response.json()
 
@@ -1460,41 +1430,33 @@ async def test_agent_k8s(
 
         if "result" in response_data:
             result = response_data["result"]
-            # v1 response wraps in task or message
             candidate = result.get("message") or (result.get("task") or {}).get("status", {}).get("message")
             if candidate:
                 for part in candidate.get("parts", []):
-                    # Proto JSON: part is {"text": "<string>"} (scalar, not nested object)
                     text_val = part.get("text")
                     if isinstance(text_val, str) and text_val:
                         response_text = text_val
                         break
-        
+
         logger.info(f"✅ Agent test successful")
         logger.info(f"   Response: {response_text[:100]}{'...' if len(response_text) > 100 else ''}")
-        
+
         return {
-            "agent_url": agent_url,
+            "agent_url": base_url,
             "request_message": test_message,
             "response_text": response_text,
             "raw_response": response_data
         }
-        
+
     except httpx.HTTPStatusError as e:
         logger.error(f"Agent returned HTTP error: {e.response.status_code}")
         logger.error(f"Response: {e.response.text}")
         raise RuntimeError(f"Agent HTTP error {e.response.status_code}: {e.response.text}")
-    
+
     except httpx.TimeoutException:
         raise RuntimeError(f"Agent request timed out after {timeout} seconds")
-    
+
     except Exception as e:
         logger.exception("Unexpected error testing agent")
         raise RuntimeError(f"Unexpected error: {str(e)}")
-    
-    finally:
-        # Always stop port-forward
-        if port_forward_proc:
-            stop_port_forward(port_forward_proc)
-            logger.info(f"Port-forward stopped")
 

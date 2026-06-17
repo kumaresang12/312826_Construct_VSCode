@@ -209,29 +209,11 @@ async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgent
 
 @router.post("/test", response_model=models.TestAgentResponse)
 async def test_agent(request: models.TestAgentRequest) -> models.TestAgentResponse:
-    """Test agent functionality via A2A JSON-RPC message.
-    
-    Prerequisites:
-    - Agent must be deployed to Kubernetes (/deploy endpoint)
-    - Minikube must be running
-    - kubectl must be configured
-    
-    The test process:
-    1. Reads agent config to find service name and port
-    2. Starts kubectl port-forward to agent service
-    3. Sends A2A JSON-RPC message with test content
-    4. Parses agent response
-    5. Stops port-forward
-    6. Returns test results
-    
-    This validates the agent is responding correctly to A2A protocol messages.
-    """
+    """Test agent functionality by sending an A2A JSON-RPC message to its public URL."""
     try:
-        result = await builder.test_agent_k8s(
-            agent_id=request.agent_id,
-            agent_port=request.agent_port,
+        result = await builder.test_agent(
+            agent_url=request.agent_url,
             test_message=request.test_message,
-            namespace=request.namespace,
             timeout=request.timeout
         )
         return models.TestAgentResponse(**result)

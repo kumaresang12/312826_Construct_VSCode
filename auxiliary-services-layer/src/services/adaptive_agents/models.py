@@ -177,10 +177,8 @@ class DeployAgentResponse(BaseModel):
 class TestAgentRequest(BaseModel):
     """Request to test an agent via A2A JSON-RPC."""
 
-    agent_id: str = Field(description="Agent ID (used to find K8s service)")
-    agent_port: int = Field(description="Agent port number")
+    agent_url: str = Field(description="Public URL of the agent (e.g. http://localhost:54210/)")
     test_message: str = Field(description="Text message to send to the agent")
-    namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
     timeout: int = Field(default=60, description="HTTP timeout in seconds")
 
 
