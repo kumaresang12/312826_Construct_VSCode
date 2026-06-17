@@ -10,7 +10,7 @@ import type { AgentNodeData } from "../types";
  *
  * @param data - Node data (label, icon, status, etc.)
  */
-const ADAPTIVE_AGENT_COLOR = '#e8720c';
+const ADAPTIVE_AGENT_COLOR = '#f2c94c';
 
 export function AgentNode({ data }: NodeProps) {
   const d = data as AgentNodeData;
@@ -21,7 +21,7 @@ export function AgentNode({ data }: NodeProps) {
 
   const circleStyle = adaptive
     ? {
-        background: `radial-gradient(circle at 30% 30%, rgba(232, 114, 12, 0.18) 0%, transparent 70%), var(--vscode-editorWidget-background)`,
+        background: `radial-gradient(circle at 30% 30%, rgba(242, 201, 76, 0.18) 0%, transparent 70%), var(--vscode-editorWidget-background)`,
         borderColor: ADAPTIVE_AGENT_COLOR,
         animation: 'adaptiveAgentPulse 7s ease-in-out infinite',
         boxShadow: `0 0 0 0 ${ADAPTIVE_AGENT_COLOR}`,

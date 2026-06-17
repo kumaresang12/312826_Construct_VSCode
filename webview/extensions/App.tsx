@@ -55,7 +55,7 @@ function getAgentIcon(agentId: string, agentName: string): string {
 
 function getAgentIconColor(agentId: string, agentName: string): string | undefined {
   if (agentId === "orchestrator-001" || agentId === "adaptive-agent-001" || agentName === "Adaptive Agent") {
-    return "#e8720c";
+    return "#f2c94c";
   }
   return undefined;
 }

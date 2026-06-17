@@ -907,8 +907,8 @@ function AdaptiveAgentNotificationBanner({
   return (
     <div
       style={{
-        background: 'linear-gradient(135deg, rgba(232, 114, 12, 0.08) 0%, rgba(232, 114, 12, 0.03) 100%)',
-        border: '1px solid rgba(232, 114, 12, 0.3)',
+        background: 'linear-gradient(135deg, rgba(242, 201, 76, 0.08) 0%, rgba(242, 201, 76, 0.03) 100%)',
+        border: '1px solid rgba(242, 201, 76, 0.3)',
         borderRadius: 8,
         padding: '16px 20px',
         margin: '12px 0',
@@ -921,7 +921,7 @@ function AdaptiveAgentNotificationBanner({
             width: 36,
             height: 36,
             borderRadius: '50%',
-            background: 'rgba(232, 114, 12, 0.15)',
+            background: 'rgba(242, 201, 76, 0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -931,7 +931,7 @@ function AdaptiveAgentNotificationBanner({
           <span
             className="codicon codicon-lightbulb"
             style={{
-              color: '#e8720c',
+              color: '#f2c94c',
               fontSize: 18,
               fontWeight: 600,
             }}
@@ -982,15 +982,15 @@ function AdaptiveAgentNotificationBanner({
               alignItems: 'center',
               gap: 8,
               padding: '10px 14px',
-              background: 'rgba(232, 114, 12, 0.12)',
+              background: 'rgba(242, 201, 76, 0.12)',
               borderRadius: 6,
-              border: '1px solid rgba(232, 114, 12, 0.2)',
+              border: '1px solid rgba(242, 201, 76, 0.2)',
             }}
           >
             <span
               className="codicon codicon-arrow-right"
               style={{
-                color: '#e8720c',
+                color: '#f2c94c',
                 fontSize: 14,
                 flexShrink: 0,
               }}
@@ -1010,13 +1010,14 @@ function AdaptiveAgentNotificationBanner({
                   alignItems: 'center',
                   gap: 4,
                   padding: '2px 6px',
-                  background: 'rgba(232, 114, 12, 0.2)',
+                  background: 'rgba(242, 201, 76, 0.2)',
                   borderRadius: 4,
                   fontSize: 12,
                   fontWeight: 600,
                 }}
               >
-                ⚡ adaptive agent icon
+                <span className="codicon codicon-robot" style={{ fontSize: 12, color: '#f2c94c' }} />
+                adaptive agent icon
               </span>{' '}
               on {stepCount === 1 ? 'this step' : 'each step'} to create specialized agents tailored to your requirements
             </span>
@@ -1728,7 +1729,7 @@ function JourneyActionCard(props: JourneyActionCardProps) {
     return (
       <div style={styles.journeyCard}>
         <div style={styles.journeyCardHeader}>
-          <span className="codicon codicon-symbol-event" style={{ fontSize: 16, flexShrink: 0, color: '#e8720c' }} />
+          <span className="codicon codicon-symbol-event" style={{ fontSize: 16, flexShrink: 0, color: '#f2c94c' }} />
           <div>
             <div style={styles.journeyCardTitle}>Configure Adaptive Agent</div>
             {props.label && <div style={styles.journeyCardLabel}>{props.label}</div>}

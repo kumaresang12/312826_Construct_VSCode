@@ -160,9 +160,12 @@ function ActivityCard({
     activity.agent?.agentName ||
     activity.toolName ||
     (activity.skills && activity.skills.length > 0);
+  const hasAdaptiveAgentAssigned =
+    !!activity.agent?.agentId &&
+    ['adaptive-agent-001', 'orchestrator-001'].includes(activity.agent.agentId);
 
   return (
-    <div className={`board-activity${expanded ? ' board-activity--expanded' : ''}`}>
+    <div className={`board-activity${expanded ? ' board-activity--expanded' : ''}${hasAdaptiveAgentAssigned ? ' board-activity--adaptive' : ''}`}>
       <div className="board-activity__header" onClick={hasDetail ? toggle : undefined}>
         <span className="board-activity__name">{activity.name}</span>
         <div className="board-activity__header-right">
@@ -187,8 +190,8 @@ function ActivityCard({
             aria-label={`Configure ${activity.name}`}
           >
             <span 
-              className="codicon codicon-settings-gear" 
-              style={activity.agent?.agentId && ['adaptive-agent-001', 'orchestrator-001'].includes(activity.agent.agentId) ? { animation: 'gearIconPulse 7s ease-in-out infinite', color: '#e8720c' } : undefined}
+              className="codicon codicon-robot" 
+              style={hasAdaptiveAgentAssigned ? { animation: 'gearIconPulse 7s ease-in-out infinite', color: '#f2c94c' } : undefined}
             />
           </button>
           <button

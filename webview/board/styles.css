@@ -677,9 +677,18 @@ body,
     border-color 0.15s;
 }
 
+.board-activity--adaptive {
+  border-color: #f2c94c;
+}
+
 .board-activity:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   border-color: color-mix(in srgb, var(--phase-accent, var(--board-phase-accent)) 40%, transparent);
+}
+
+.board-activity--adaptive:hover,
+.board-activity--adaptive.board-activity--expanded {
+  border-color: #f2c94c;
 }
 
 .board-activity--expanded {
