@@ -43,6 +43,12 @@ function normaliseStepNumber(raw: string): string {
   return /^step\s*:/i.test(raw) ? raw : `Step: ${raw}`;
 }
 
+export interface StepContext {
+  stepNumber?: string;
+  stepName?: string;
+  stepDescription?: string;
+}
+
 /**
  * Resolves the step number for a node in a journey document.
  *
@@ -84,4 +90,62 @@ export function resolveStepNumberFromJourney(
     ? nodes.find((n) => n.id === stepNodeId)?.data?.stepNumber
     : undefined;
   return fromStep ? normaliseStepNumber(fromStep) : undefined;
+}
+
+/**
+ * Resolves step number, name, and description for a node in a journey document.
+ *
+ * Step nodes carry these fields directly. Agent/tool nodes reference the step via
+ * an incoming edge, so this follows the edge back to the source step node.
+ */
+export function resolveStepContextFromJourney(
+  journeyText: string,
+  nodeId: string,
+): StepContext | undefined {
+  let doc: {
+    nodes?: Array<{
+      id: string;
+      data?: {
+        stepNumber?: string;
+        stepName?: string;
+        stepDescription?: string;
+        description?: string;
+      };
+    }>;
+    edges?: Array<{ source: string; target: string }>;
+  };
+  try {
+    doc = JSON.parse(journeyText);
+  } catch {
+    return undefined;
+  }
+
+  const nodes = doc.nodes ?? [];
+  const directNode = nodes.find((n) => n.id === nodeId);
+  const stepNodeId = doc.edges?.find((e) => e.target === nodeId)?.source;
+  const stepNode =
+    (directNode?.data?.stepName || directNode?.data?.stepDescription || directNode?.data?.stepNumber)
+      ? directNode
+      : stepNodeId
+        ? nodes.find((n) => n.id === stepNodeId)
+        : undefined;
+
+  if (!stepNode?.data) {
+    return undefined;
+  }
+
+  const rawStepNumber = stepNode.data.stepNumber;
+  const stepNumber = rawStepNumber ? normaliseStepNumber(rawStepNumber) : undefined;
+  const stepName = stepNode.data.stepName;
+  const stepDescription = stepNode.data.stepDescription ?? stepNode.data.description;
+
+  if (!stepNumber && !stepName && !stepDescription) {
+    return undefined;
+  }
+
+  return {
+    stepNumber,
+    stepName,
+    stepDescription,
+  };
 }

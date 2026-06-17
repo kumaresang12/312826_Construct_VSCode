@@ -11,7 +11,7 @@
 import * as vscode from 'vscode';
 import type { AdaptiveAgentLifecycleEvent } from '../../brain/types';
 import { SEND_JOURNEY_ACTION_CMD } from '../../commands/ids';
-import { resolveStepNumberFromJourney } from '../../journey/node-lookup';
+import { resolveStepContextFromJourney, resolveStepNumberFromJourney } from '../../journey/node-lookup';
 import type { JourneyActionMeta } from '../../journey/types';
 import { getWebviewHtml } from '../webview-html';
 
@@ -61,6 +61,12 @@ interface AdaptiveAgentMappingContext {
   stepLabel?: string;
   agentId?: string;
   agentName?: string;
+}
+
+interface AdminPanelStepContext {
+  stepNumber?: string;
+  stepName?: string;
+  stepDescription?: string;
 }
 
 /** Step + agent context for the currently open panel (cleared on dispose). */
@@ -137,6 +143,54 @@ async function findJourneyTextForWorkflow(workflowId: string): Promise<string | 
     }
   }
   return undefined;
+}
+
+function readPanelStepContextFromNodeData(nodeData: Record<string, unknown>): AdminPanelStepContext {
+  const stepNumberRaw = nodeData.stepNumber;
+  const stepNameRaw = nodeData.stepName ?? nodeData.label;
+  const stepDescriptionRaw = nodeData.stepDescription ?? nodeData.description;
+
+  return {
+    stepNumber:
+      typeof stepNumberRaw === 'string'
+        ? stepNumberRaw
+        : typeof stepNumberRaw === 'number'
+          ? String(stepNumberRaw)
+          : undefined,
+    stepName: typeof stepNameRaw === 'string' ? stepNameRaw : undefined,
+    stepDescription: typeof stepDescriptionRaw === 'string' ? stepDescriptionRaw : undefined,
+  };
+}
+
+async function resolvePanelStepContext(
+  nodeId: string,
+  nodeData: Record<string, unknown>
+): Promise<AdminPanelStepContext> {
+  const fromNodeData = readPanelStepContextFromNodeData(nodeData);
+  if (fromNodeData.stepName && fromNodeData.stepDescription && fromNodeData.stepNumber) {
+    return fromNodeData;
+  }
+
+  const workflowId = typeof nodeData.workflowId === 'string' ? nodeData.workflowId : undefined;
+  if (!workflowId) {
+    return fromNodeData;
+  }
+
+  const journeyText = await findJourneyTextForWorkflow(workflowId);
+  if (!journeyText) {
+    return fromNodeData;
+  }
+
+  const resolved = resolveStepContextFromJourney(journeyText, nodeId);
+  if (!resolved) {
+    return fromNodeData;
+  }
+
+  return {
+    stepNumber: fromNodeData.stepNumber ?? resolved.stepNumber,
+    stepName: fromNodeData.stepName ?? resolved.stepName,
+    stepDescription: fromNodeData.stepDescription ?? resolved.stepDescription,
+  };
 }
 
 async function remapDeployedAgentToStep(ctx: AdaptiveAgentMappingContext): Promise<void> {
@@ -297,6 +351,12 @@ export function createAdminPanel(
     console.log('[AdminPanel] Revealing existing panel');
     currentPanel.reveal(vscode.ViewColumn.One);
     pendingSubmitHandler = onSubmit;
+    void resolvePanelStepContext(nodeId, nodeData).then((stepContext) => {
+      currentPanel?.webview.postMessage({
+        type: 'panelContext',
+        stepContext,
+      });
+    });
     return currentPanel;
   }
 
@@ -344,9 +404,13 @@ async function setupAdminWebview(
     string,
     ((msg: Record<string, unknown>) => void | Promise<void>) | undefined
   > = {
-    ready: () => {
+    ready: async () => {
       console.log('[AdminPanel] Webview ready');
-      // No template loading - wizard UI is self-contained
+      const stepContext = await resolvePanelStepContext(nodeId, nodeData);
+      panel.webview.postMessage({
+        type: 'panelContext',
+        stepContext,
+      });
     },
     submitAdaptiveAgentConfig: async (msg) => {
       const simpleConfig = msg.config as Record<string, unknown>;

@@ -1000,6 +1000,38 @@ select.form-input {
   letter-spacing: 0.04em;
 }
 
+.step-context-card {
+  max-width: 800px;
+  margin-bottom: 24px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(242, 201, 76, 0.45);
+  background: linear-gradient(135deg, rgba(242, 201, 76, 0.09) 0%, rgba(242, 201, 76, 0.03) 100%);
+}
+
+.step-context-card__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f2c94c;
+  margin-bottom: 6px;
+}
+
+.step-context-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+  line-height: 1.4;
+}
+
+.step-context-card__description {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vscode-descriptionForeground);
+}
+
 /* ── Step Tag ────────────────────────────────────────────────────────── */
 
 .step-tag {

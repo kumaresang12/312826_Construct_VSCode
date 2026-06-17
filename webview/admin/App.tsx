@@ -20,6 +20,12 @@ const vscode = acquireVsCodeApi();
 type Step = 'identity' | 'instructions' | 'model' | 'intelligence' | 'build' | 'deploy';
 type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 
+interface StepContext {
+  stepNumber?: string;
+  stepName?: string;
+  stepDescription?: string;
+}
+
 interface AgentConfig {
   name: string;
   description: string;
@@ -83,6 +89,7 @@ const App: React.FC = () => {
   const [builtImageName, setBuiltImageName] = useState<string>('');
   const [agentPort, setAgentPort] = useState<number | undefined>(undefined);
   const [deployTriggered, setDeployTriggered] = useState(false);
+  const [stepContext, setStepContext] = useState<StepContext | undefined>(undefined);
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
     description: '',
@@ -105,6 +112,8 @@ const App: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    vscode.postMessage({ type: 'ready' });
+
     const handleMessage = (event: MessageEvent) => {
       const message = event.data;
       if (message.type === 'agentCreated') {
@@ -146,6 +155,19 @@ const App: React.FC = () => {
         const serverErrors = message.errors as string[] | undefined;
         if (serverErrors?.length) {
           setErrors({ submit: serverErrors.join('. ') });
+        }
+      } else if (message.type === 'panelContext') {
+        const incoming = (message.stepContext ?? {}) as Record<string, unknown>;
+        const next: StepContext = {
+          stepNumber: typeof incoming.stepNumber === 'string' ? incoming.stepNumber : undefined,
+          stepName: typeof incoming.stepName === 'string' ? incoming.stepName : undefined,
+          stepDescription:
+            typeof incoming.stepDescription === 'string' ? incoming.stepDescription : undefined,
+        };
+        if (next.stepNumber || next.stepName || next.stepDescription) {
+          setStepContext(next);
+        } else {
+          setStepContext(undefined);
         }
       }
     };
@@ -502,6 +524,19 @@ const App: React.FC = () => {
             {currentStep.charAt(0).toUpperCase() + currentStep.slice(1)}
           </span>
         </div>
+
+        {(stepContext?.stepName || stepContext?.stepDescription || stepContext?.stepNumber) && (
+          <div className="step-context-card">
+            <div className="step-context-card__label">Configuring For Step</div>
+            <div className="step-context-card__title">
+              {stepContext.stepNumber ? `${stepContext.stepNumber} - ` : ''}
+              {stepContext.stepName ?? 'Selected workflow step'}
+            </div>
+            {stepContext.stepDescription && (
+              <p className="step-context-card__description">{stepContext.stepDescription}</p>
+            )}
+          </div>
+        )}
 
         {currentStep === 'identity' && (
           <div className="step-content">
