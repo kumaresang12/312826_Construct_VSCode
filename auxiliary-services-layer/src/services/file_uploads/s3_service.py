@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import logging
+import tarfile
 import uuid
 from pathlib import Path
 
@@ -165,3 +167,95 @@ def stream_agent_files(files: dict[str, str], agent_id: str, user_id: str) -> st
 
     logger.info("[S3_AGENT] Streamed %d files for agent '%s' → s3://%s/%s", len(files), agent_id, settings.s3_bucket_name, prefix)
     return prefix
+
+
+def upload_agent_tarball(output_dir: Path, agent_id: str, user_id: str) -> str:
+    """Pack a generated agent folder into a gzipped tarball and upload to S3.
+
+    Reads files from disk, builds a .tar.gz in memory via io.BytesIO, then
+    uploads as a single PUT — one S3 request regardless of how many files.
+
+    Key format: {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz
+
+    Args:
+        output_dir: Absolute path to the generated agent folder.
+        agent_id:   Agent identifier — used to name the tarball.
+        user_id:    Authenticated user ID — used to scope the S3 key.
+
+    Returns:
+        The S3 key of the uploaded tarball.
+
+    Raises:
+        RuntimeError: If S3 bucket is not configured or the upload fails.
+    """
+    if not settings.s3_bucket_name:
+        raise RuntimeError("S3 bucket is not configured (S3_BUCKET_NAME is empty).")
+
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for file_path in sorted(output_dir.rglob("*")):
+            if file_path.is_file():
+                arcname = f"{agent_id}/{file_path.relative_to(output_dir).as_posix()}"
+                tar.add(file_path, arcname=arcname)
+
+    key = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}.tar.gz"
+    try:
+        _get_client().put_object(
+            Bucket=settings.s3_bucket_name,
+            Key=key,
+            Body=buffer.getvalue(),
+            ContentType="application/gzip",
+        )
+    except (BotoCoreError, ClientError) as exc:
+        logger.error("[S3_AGENT] Failed to upload tarball for '%s': %s", agent_id, exc)
+        raise RuntimeError(f"S3 agent tarball upload failed: {exc}") from exc
+
+    logger.info("[S3_AGENT] Uploaded tarball for agent '%s' → s3://%s/%s", agent_id, settings.s3_bucket_name, key)
+    return key
+
+
+def stream_agent_tarball(files: dict[str, str], agent_id: str, user_id: str) -> str:
+    """Pack in-memory agent files into a gzipped tarball and stream to S3.
+
+    Builds a .tar.gz entirely in memory via io.BytesIO — no tmp folder written —
+    then uploads as a single PUT.
+
+    Key format: {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz
+
+    Args:
+        files:     Mapping of relative path → file content (as produced by
+                   ``builder.render_agent_to_memory``).
+        agent_id:  Agent identifier — used to name the tarball.
+        user_id:   Authenticated user ID — used to scope the S3 key.
+
+    Returns:
+        The S3 key of the uploaded tarball.
+
+    Raises:
+        RuntimeError: If S3 bucket is not configured or the upload fails.
+    """
+    if not settings.s3_bucket_name:
+        raise RuntimeError("S3 bucket is not configured (S3_BUCKET_NAME is empty).")
+
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for relative_path, content in files.items():
+            encoded = content.encode("utf-8")
+            info = tarfile.TarInfo(name=f"{agent_id}/{relative_path}")
+            info.size = len(encoded)
+            tar.addfile(info, io.BytesIO(encoded))
+
+    key = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}.tar.gz"
+    try:
+        _get_client().put_object(
+            Bucket=settings.s3_bucket_name,
+            Key=key,
+            Body=buffer.getvalue(),
+            ContentType="application/gzip",
+        )
+    except (BotoCoreError, ClientError) as exc:
+        logger.error("[S3_AGENT] Failed to stream tarball for '%s': %s", agent_id, exc)
+        raise RuntimeError(f"S3 agent tarball stream failed: {exc}") from exc
+
+    logger.info("[S3_AGENT] Streamed tarball for agent '%s' → s3://%s/%s", agent_id, settings.s3_bucket_name, key)
+    return key

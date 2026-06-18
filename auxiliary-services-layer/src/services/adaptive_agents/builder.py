@@ -607,9 +607,9 @@ def create_agent(
 
     if store_s3 and in_memory_rendering:
         # Generate entirely in memory — no tmp folder created
-        from services.file_uploads.s3_service import stream_agent_files
+        from services.file_uploads.s3_service import stream_agent_tarball
         files = render_agent_to_memory(config)
-        s3_prefix = stream_agent_files(files, agent_id, user_id)
+        s3_prefix = stream_agent_tarball(files, agent_id, user_id)
         logger.info(f"✅ Agent streamed to S3: {s3_prefix}")
         return {
             "output_folder": output_folder,
@@ -635,8 +635,8 @@ def create_agent(
     render_agent(config, output_dir)
 
     if store_s3:
-        from services.file_uploads.s3_service import upload_agent_folder
-        s3_prefix = upload_agent_folder(output_dir, agent_id, user_id)
+        from services.file_uploads.s3_service import upload_agent_tarball
+        s3_prefix = upload_agent_tarball(output_dir, agent_id, user_id)
         shutil.rmtree(output_dir)
         logger.info(f"🗑️  Removed tmp folder after S3 upload: {output_folder}")
 
