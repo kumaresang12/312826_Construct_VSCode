@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     aws_region: str = Field(default="us-east-1")
     s3_bucket_name: str = Field(default="")
     s3_key_prefix: str = Field(default="canvas-uploads")
+    s3_agent_prefix: str = Field(default="construct-adaptive-agent-uploads")
     # Local testing only — set to http://localhost:4566 for LocalStack.
     # Leave empty (or unset) in all non-local environments.
     s3_endpoint_url: str = Field(default="")

@@ -10,10 +10,8 @@ POST /v1/adaptive-agents/test                — test agent functionality (futur
 
 import logging
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 
 from services.adaptive_agents import builder, models, transformer
 
@@ -22,23 +20,21 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-class CreateFromAgentCardRequest(BaseModel):
-    """Request to create an agent from an A2A AgentCard."""
-    agent_card: dict[str, Any]
-    overwrite: bool = True
-
-
 @router.post("/create", response_model=models.CreateAgentResponse, status_code=201)
-async def create_agent(request: models.CreateAgentRequest) -> models.CreateAgentResponse:
+async def create_agent(
+    request: models.CreateAgentRequest,
+) -> models.CreateAgentResponse:
     """Create a new adaptive agent from configuration.
-    
+
     Called by Integration Hub after generating AgentCard.
     Generates agent folder structure, renders templates, and prepares for deployment.
     """
     try:
         result = builder.create_agent(
             config=request.config,
-            overwrite=request.overwrite
+            overwrite=request.overwrite,
+            store_s3=request.store_s3,
+            user_id=request.user_id,
         )
         return models.CreateAgentResponse(**result)
     except ValueError as e:
@@ -60,7 +56,7 @@ async def create_agent(request: models.CreateAgentRequest) -> models.CreateAgent
 
 @router.post("/create-from-agentcard", response_model=models.CreateAgentResponse, status_code=201)
 async def create_agent_from_agentcard(
-    request: CreateFromAgentCardRequest
+    request: models.CreateFromAgentCardRequest,
 ) -> models.CreateAgentResponse:
     """Create an agent from an A2A AgentCard structure.
     
@@ -81,14 +77,15 @@ async def create_agent_from_agentcard(
             agent_card=request.agent_card
         )
         
-        # Call builder to generate agent (use overwrite from HTTP request, not AgentCard)
+        # Call builder to generate agent (use overwrite/store_s3/user_id from HTTP request, not AgentCard)
         result = builder.create_agent(
             config=create_request["config"],
-            overwrite=request.overwrite
+            overwrite=request.overwrite,
+            store_s3=request.store_s3,
+            user_id=request.user_id,
         )
         
-        agent_id = result.get("agent_id", "unknown")
-        logger.info(f"✅ Agent created from AgentCard: {agent_id}")
+        logger.info(f"✅ Agent created from AgentCard: {result.get('output_folder', 'unknown')}")
         
         return models.CreateAgentResponse(**result)
     except ValueError as e:

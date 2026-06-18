@@ -565,26 +565,28 @@ def format_dependencies(dependencies: list[str]) -> str:
 # ── High-level Create Function ───────────────────────────────────────────────
 
 
-def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, str]:
+def create_agent(config: dict[str, Any], overwrite: bool = False, store_s3: bool = True, user_id: str = "") -> dict[str, Any]:
     """Create a new agent from configuration.
-    
+
     Args:
         config: Agent configuration dictionary
         overwrite: If True, overwrite existing agent folder; if False, raise error if exists
-        
+        store_s3: If True, upload all generated files to S3 under S3_AGENT_PREFIX
+        user_id: Authenticated user ID — used to scope the S3 key (required when store_s3=True)
+
     Returns:
-        Dictionary with output_folder, output_path, agent_url, docker_image
-        
+        Dictionary with output_folder, output_path, agent_url, docker_image, and s3_prefix
+
     Raises:
         ValueError: If config validation fails
         RuntimeError: If output directory is invalid or already exists (when overwrite=False)
     """
     validate_config(config)
-    
+
     output_folder = output_folder_from_config(config)
     output_dir = (ROOT_DIR / output_folder).resolve()
     ensure_safe_output_dir(output_dir)
-    
+
     if output_dir.exists():
         if not overwrite:
             raise RuntimeError(
@@ -593,19 +595,26 @@ def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, s
             )
         logger.info(f"Overwriting existing agent folder: {output_folder}")
         shutil.rmtree(output_dir)
-    
+
     render_agent(config, output_dir)
-    
+
     agent_url = f"http://{config['server']['public_host']}:{config['server']['port']}"
     docker_image = project_name_from_config(config)
-    
+    agent_id = config["agent"]["id"]
+
+    s3_prefix = None
+    if store_s3:
+        from services.file_uploads.s3_service import upload_agent_folder
+        s3_prefix = upload_agent_folder(output_dir, agent_id, user_id)
+
     logger.info(f"✅ Agent created: {output_folder}")
-    
+
     return {
         "output_folder": output_folder,
         "output_path": str(output_dir),
         "agent_url": agent_url,
         "docker_image": docker_image,
+        "s3_prefix": s3_prefix,
     }
 
 

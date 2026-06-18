@@ -115,6 +115,17 @@ class CreateAgentRequest(BaseModel):
 
     config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
+    store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
+    user_id: str = Field(default="", description="User ID for S3 key scoping — passed by IH from the originating user's token")
+
+
+class CreateFromAgentCardRequest(BaseModel):
+    """Request to create an agent from an A2A AgentCard."""
+
+    agent_card: dict[str, Any] = Field(description="A2A AgentCard as produced by IH's a2a_adapter")
+    overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
+    store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
+    user_id: str = Field(default="", description="User ID for S3 key scoping — extracted from the originating user's token by IH")
 
 
 class CreateAgentResponse(BaseModel):
@@ -124,6 +135,7 @@ class CreateAgentResponse(BaseModel):
     output_path: str = Field(description="Absolute path to generated agent folder")
     agent_url: str = Field(description="Agent URL (http://host:port)")
     docker_image: str = Field(description="Docker image name")
+    s3_prefix: str | None = Field(default=None, description="S3 key prefix where agent files were uploaded (set when store_s3=True)")
 
 
 class BuildAgentRequest(BaseModel):
