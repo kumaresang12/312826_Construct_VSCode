@@ -117,6 +117,7 @@ class CreateAgentRequest(BaseModel):
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     user_id: str = Field(default="", description="User ID for S3 key scoping — passed by IH from the originating user's token")
+    in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
 
 
 class CreateFromAgentCardRequest(BaseModel):
@@ -126,13 +127,14 @@ class CreateFromAgentCardRequest(BaseModel):
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     user_id: str = Field(default="", description="User ID for S3 key scoping — extracted from the originating user's token by IH")
+    in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
 
 
 class CreateAgentResponse(BaseModel):
     """Response from agent creation."""
 
     output_folder: str = Field(description="Relative path to generated agent folder")
-    output_path: str = Field(description="Absolute path to generated agent folder")
+    output_path: str | None = Field(default=None, description="Absolute path to generated agent folder (None when in_memory_rendering=True)")
     agent_url: str = Field(description="Agent URL (http://host:port)")
     docker_image: str = Field(description="Docker image name")
     s3_prefix: str | None = Field(default=None, description="S3 key prefix where agent files were uploaded (set when store_s3=True)")

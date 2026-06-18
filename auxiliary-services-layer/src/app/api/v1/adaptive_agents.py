@@ -35,6 +35,7 @@ async def create_agent(
             overwrite=request.overwrite,
             store_s3=request.store_s3,
             user_id=request.user_id,
+            in_memory_rendering=request.in_memory_rendering,
         )
         return models.CreateAgentResponse(**result)
     except ValueError as e:
@@ -83,6 +84,7 @@ async def create_agent_from_agentcard(
             overwrite=request.overwrite,
             store_s3=request.store_s3,
             user_id=request.user_id,
+            in_memory_rendering=request.in_memory_rendering,
         )
         
         logger.info(f"✅ Agent created from AgentCard: {result.get('output_folder', 'unknown')}")

@@ -122,3 +122,46 @@ def upload_agent_folder(output_dir: Path, agent_id: str, user_id: str) -> str:
 
     logger.info("[S3_AGENT] Uploaded %d files for agent '%s' under s3://%s/%s", uploaded, agent_id, settings.s3_bucket_name, prefix)
     return prefix
+
+
+def stream_agent_files(files: dict[str, str], agent_id: str, user_id: str) -> str:
+    """Stream in-memory agent files directly to S3 without a tmp folder.
+
+    Each file is stored at:
+        {s3_agent_prefix}/{user_id}/{agent_id}/{relative_path}
+
+    Args:
+        files:     Mapping of relative path → file content (as produced by
+                   ``builder.render_agent_to_memory``).
+        agent_id:  Agent identifier — used to namespace the S3 keys.
+        user_id:   Authenticated user ID — mirrors the upload endpoint's key scoping.
+
+    Returns:
+        The S3 key prefix under which all files were stored
+        (i.e. ``{s3_agent_prefix}/{user_id}/{agent_id}``).
+
+    Raises:
+        RuntimeError: If S3 bucket is not configured or any upload fails.
+    """
+    if not settings.s3_bucket_name:
+        raise RuntimeError("S3 bucket is not configured (S3_BUCKET_NAME is empty).")
+
+    client = _get_client()
+    prefix = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}"
+
+    for relative_path, content in files.items():
+        key = f"{prefix}/{relative_path}"
+        try:
+            client.put_object(
+                Bucket=settings.s3_bucket_name,
+                Key=key,
+                Body=content.encode("utf-8"),
+                ContentType="text/plain",
+            )
+            logger.debug("[S3_AGENT] Streamed '%s' → s3://%s/%s", relative_path, settings.s3_bucket_name, key)
+        except (BotoCoreError, ClientError) as exc:
+            logger.error("[S3_AGENT] Failed to stream '%s': %s", relative_path, exc)
+            raise RuntimeError(f"S3 agent upload failed for {relative_path}: {exc}") from exc
+
+    logger.info("[S3_AGENT] Streamed %d files for agent '%s' → s3://%s/%s", len(files), agent_id, settings.s3_bucket_name, prefix)
+    return prefix
