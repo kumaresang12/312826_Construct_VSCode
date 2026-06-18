@@ -562,6 +562,50 @@ body, html {
   animation: fadeIn 0.3s ease-out;
 }
 
+/* Model Collapsible */
+.wizard-model-collapsible {
+  border: 1px solid var(--vscode-panel-border, rgba(255,255,255,0.1));
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.wizard-model-collapsible__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+}
+
+.wizard-model-collapsible__header:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+}
+
+.wizard-model-collapsible__meta {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.5;
+}
+
+.wizard-model-collapsible__chevron {
+  margin-left: auto;
+  opacity: 0.6;
+}
+
+.wizard-model-collapsible__body {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--vscode-panel-border, rgba(255,255,255,0.1));
+}
+
 /* Model Configuration Styles */
 .provider-grid {
   display: grid;

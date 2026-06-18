@@ -141,7 +141,7 @@ async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentRes
         ) from e
 
 
-@router.post("/deploy", response_model=models.DeployAgentResponse, status_code=202)
+@router.post("/deploy", response_model=models.DeployAgentResponse, status_code=200)
 async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgentResponse:
     """Deploy an agent to Kubernetes cluster (Minikube).
     

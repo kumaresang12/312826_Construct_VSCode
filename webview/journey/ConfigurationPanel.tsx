@@ -3,7 +3,6 @@ import * as l10n from '@vscode/l10n';
 import { vscode } from '../shared/vscode';
 import type {
   AgentMapping,
-  AgentSubTab,
   AlternateAgent,
   AssignedUser,
   ConfigTab,
@@ -256,9 +255,9 @@ function AgentDetailView({
   nodeId: string;
   onBack: () => void;
 }) {
-  const [subTab, setSubTab] = useState<AgentSubTab>('profile');
   const [provider, setProvider] = useState(agent.provider ?? '');
   const [model, setModel] = useState(agent.model ?? '');
+  const [modelExpanded, setModelExpanded] = useState(false);
 
   const handleSaveModel = useCallback(() => {
     vscode.postMessage({
@@ -296,57 +295,52 @@ function AgentDetailView({
         {agent.cost && <span className="agent-card__cost">{agent.cost}</span>}
       </div>
 
-      <div className="config-subtabs">
-        <button
-          className={`config-subtab ${subTab === 'profile' ? 'config-subtab--active' : ''}`}
-          onClick={() => setSubTab('profile')}
-        >
-          Profile
-        </button>
-        <button
-          className={`config-subtab ${subTab === 'model' ? 'config-subtab--active' : ''}`}
-          onClick={() => setSubTab('model')}
-        >
-          Model
-        </button>
+      <div className="agent-profile">
+        <div className="config-field">
+          <label className="config-field__label">{l10n.t('About')}</label>
+          <p className="agent-profile__about">{agent.about ?? 'No description available.'}</p>
+        </div>
       </div>
 
-      {subTab === 'profile' && (
-        <div className="agent-profile">
-          <div className="config-field">
-            <label className="config-field__label">{l10n.t('About')}</label>
-            <p className="agent-profile__about">{agent.about ?? 'No description available.'}</p>
+      <div className="agent-model-collapsible">
+        <button
+          className="agent-model-collapsible__header"
+          onClick={() => setModelExpanded((v) => !v)}
+        >
+          <span>{l10n.t('Model Configuration')}</span>
+          <span className="agent-model-collapsible__meta">{l10n.t('optional')}</span>
+          <span
+            className={`codicon ${modelExpanded ? 'codicon-chevron-up' : 'codicon-chevron-down'} agent-model-collapsible__chevron`}
+          />
+        </button>
+        {modelExpanded && (
+          <div className="agent-model-collapsible__body">
+            <div className="config-field">
+              <label className="config-field__label">{l10n.t('Provider')}</label>
+              <input
+                className="config-field__input"
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+                placeholder={l10n.t('e.g. Google, OpenAI…')}
+              />
+            </div>
+            <div className="config-field">
+              <label className="config-field__label">{l10n.t('Actual Model')}</label>
+              <input
+                className="config-field__input"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder={l10n.t('e.g. Gemini, GPT-4…')}
+              />
+            </div>
+            <div className="config-field__actions">
+              <button className="config-btn config-btn--primary" onClick={handleSaveModel}>
+                {l10n.t('Save Model')}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-
-      {subTab === 'model' && (
-        <div className="agent-model">
-          <div className="config-field">
-            <label className="config-field__label">{l10n.t('Provider')}</label>
-            <input
-              className="config-field__input"
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              placeholder={l10n.t('e.g. Google, OpenAI…')}
-            />
-          </div>
-          <div className="config-field">
-            <label className="config-field__label">{l10n.t('Actual Model')}</label>
-            <input
-              className="config-field__input"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder={l10n.t('e.g. Gemini, GPT-4…')}
-            />
-          </div>
-          <div className="config-field__actions">
-            <button className="config-btn config-btn--primary" onClick={handleSaveModel}>
-              Save Model
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="config-field__actions" style={{ marginTop: 12 }}>
         <button className="config-btn config-btn--danger" onClick={handleRemoveMapping}>

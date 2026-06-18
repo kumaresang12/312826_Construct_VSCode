@@ -172,6 +172,10 @@ class DeployAgentResponse(BaseModel):
     namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
     agent_url: str = Field(description="Agent URL (Service DNS or port-forward)")
     registration: dict[str, Any] = Field(description="Agent registration response")
+    registered_agent_url: str = Field(
+        default="",
+        description="URL LiteLLM has stored for the agent — read back from GET /v1/agents after registration",
+    )
 
 
 class TestAgentRequest(BaseModel):

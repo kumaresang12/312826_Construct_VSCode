@@ -799,6 +799,46 @@ def _cleanup_agent_port_forwards() -> None:
         stop_agent_port_forward(agent_id)
 
 
+async def _poll_litellm_agent_url(
+    client: httpx.AsyncClient,
+    litellm_url: str,
+    agent_name: str,
+    headers: dict[str, str],
+    timeout: int = 30,
+    interval: float = 2.0,
+) -> str:
+    """Poll GET /v1/agents until the named agent appears with a non-empty url.
+
+    Args:
+        client: Shared httpx async client.
+        litellm_url: LiteLLM proxy base URL (trailing slash already stripped).
+        agent_name: Agent name to locate in the listing.
+        headers: Auth headers for the LiteLLM API.
+        timeout: Max seconds to wait.
+        interval: Seconds between polls.
+
+    Returns:
+        The url stored by LiteLLM for the agent (from agent_card_params.url).
+
+    Raises:
+        RuntimeError: If the agent does not appear with a non-empty url within timeout.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        resp = await client.get(f"{litellm_url}/v1/agents", headers=headers)
+        resp.raise_for_status()
+        for agent in resp.json():
+            if agent.get("agent_name") == agent_name:
+                url = (agent.get("agent_card_params") or {}).get("url", "")
+                if url:
+                    return url
+        await asyncio.sleep(interval)
+    raise RuntimeError(
+        f"Agent '{agent_name}' did not appear in LiteLLM /v1/agents with a "
+        f"non-empty url within {timeout}s"
+    )
+
+
 async def register_deployed_agent_litellm(
     *,
     probe_url: str,
@@ -905,10 +945,18 @@ async def register_deployed_agent_litellm(
                 )
             reg.raise_for_status()
 
-        logger.info(
-            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} (model={model_name})"
+        # Poll until LiteLLM confirms the agent is visible with a populated url.
+        confirmed_url = await _poll_litellm_agent_url(
+            client=client,
+            litellm_url=litellm_url,
+            agent_name=agent_name,
+            headers=headers,
         )
-        return reg.json()
+        logger.info(
+            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} "
+            f"(model={model_name}, url={confirmed_url})"
+        )
+        return {**reg.json(), "registered_agent_url": confirmed_url}
 
 
 async def deploy_agent_k8s(
@@ -1072,12 +1120,14 @@ async def deploy_agent_k8s(
     # For local testing, suggest port-forward command
     logger.info(f"   To test locally: kubectl port-forward service/{service_name} 8080:{agent_port} -n {namespace}")
 
-    # Step 7: Register the deployed agent with LiteLLM (best-effort — a failed
-    # registration does not fail the deployment itself).
+    # Step 7: Register the deployed agent with LiteLLM. Failure is a hard error —
+    # the caller receives a 500 so IH knows the agent is not yet reachable via
+    # the proxy. The K8s resources remain running so a retry is safe.
     registration: dict[str, Any] = {
         "status": "skipped",
         "message": "LiteLLM registration not requested.",
     }
+    registered_agent_url = ""
     if register_to_litellm:
         resolved_litellm_url = (litellm_url or settings.builder_litellm_base_url or "").rstrip("/")
         if not resolved_litellm_url:
@@ -1086,7 +1136,6 @@ async def deploy_agent_k8s(
                 "message": "No LiteLLM URL configured; skipped registration.",
             }
         else:
-            # Fall back to the configured key only when none was supplied.
             resolved_api_key = (
                 litellm_api_key if litellm_api_key is not None else settings.builder_litellm_api_key
             )
@@ -1104,30 +1153,32 @@ async def deploy_agent_k8s(
                 # Let the forward bind before probing.
                 await asyncio.sleep(2)
                 probe_url = f"http://localhost:{local_port}"
-                # Caller may override the URL registered with LiteLLM; otherwise
-                # use the auto-managed port-forward URL.
-                registered_agent_url = agent_public_url or probe_url
+                url_for_litellm = agent_public_url or probe_url
 
                 response = await register_deployed_agent_litellm(
                     probe_url=probe_url,
-                    registered_agent_url=registered_agent_url,
+                    registered_agent_url=url_for_litellm,
                     litellm_url=resolved_litellm_url,
                     litellm_api_key=resolved_api_key or "",
                     litellm_model_name=litellm_model_name,
                     health_timeout=health_timeout,
                 )
+                # `register_deployed_agent_litellm` polls until the agent is
+                # confirmed in LiteLLM and returns the url LiteLLM stored.
+                registered_agent_url = response.get("registered_agent_url", "")
                 registration = {
                     "status": "registered",
                     "litellm_url": resolved_litellm_url,
-                    "registered_agent_url": registered_agent_url.rstrip("/") + "/",
+                    "registered_agent_url": registered_agent_url,
                     "local_port": local_port,
                     "response": response,
                 }
             except Exception as exc:
                 logger.error(f"LiteLLM registration failed for '{agent_id}': {exc}")
-                # Don't leak a port-forward that isn't backing a live registration.
                 stop_agent_port_forward(agent_id)
-                registration = {"status": "error", "error": str(exc)}
+                raise RuntimeError(
+                    f"LiteLLM registration failed for '{agent_id}': {exc}"
+                ) from exc
 
     return {
         "image_name": image_name,
@@ -1136,6 +1187,7 @@ async def deploy_agent_k8s(
         "namespace": namespace,
         "agent_url": agent_url,
         "registration": registration,
+        "registered_agent_url": registered_agent_url,
     }
 
 
