@@ -207,3 +207,18 @@ class TestAgentResponse(BaseModel):
     request_message: str = Field(description="Message sent to agent")
     response_text: str = Field(description="Agent response text")
     raw_response: dict[str, Any] = Field(description="Complete A2A JSON-RPC response")
+
+
+class DownloadExtractRequest(BaseModel):
+    """Request to download and extract an agent tarball from S3."""
+
+    agent_id: str = Field(description="Agent identifier used to locate the tarball on S3")
+
+
+class DownloadExtractResponse(BaseModel):
+    """Response containing the extracted agent files."""
+
+    agent_id: str = Field(description="Agent identifier")
+    files: dict[str, str] = Field(
+        description="Mapping of relative file path to UTF-8 file content"
+    )

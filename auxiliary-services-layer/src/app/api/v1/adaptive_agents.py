@@ -6,14 +6,17 @@ POST /v1/adaptive-agents/create-from-agentcard — create agent from A2A AgentCa
 POST /v1/adaptive-agents/build               — build agent Docker image (future)
 POST /v1/adaptive-agents/deploy              — deploy agent to runtime (future)
 POST /v1/adaptive-agents/test                — test agent functionality (future)
+POST /v1/adaptive-agents/download-extract    — download + extract agent tarball from S3
 """
 
 import logging
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from services.adaptive_agents import builder, models, transformer
+from services.file_uploads import s3_service
+from services.keycloak.dependency import TokenClaims, get_token_claims
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +227,34 @@ async def test_agent(request: models.TestAgentRequest) -> models.TestAgentRespon
         raise HTTPException(status_code=500, detail=str(e)) from e
     except Exception as e:
         logger.exception("Unexpected error testing agent")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error: {str(e)}"
+        ) from e
+
+
+@router.post("/download-extract", response_model=models.DownloadExtractResponse)
+async def download_extract_agent_info(
+    request: models.DownloadExtractRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.DownloadExtractResponse:
+    """Download the agent tarball from S3 and return its extracted file contents.
+
+    The user_id is resolved from the Bearer token so the caller (Construct FE)
+    only needs to supply the agent_id.  The FE writes the returned files into
+    the user's workspace under adaptive_agents/<agent_id>/.
+    """
+    try:
+        files = s3_service.download_and_extract_agent_tarball(
+            agent_id=request.agent_id,
+            user_id=token_claims.user_id,
+        )
+        return models.DownloadExtractResponse(agent_id=request.agent_id, files=files)
+    except RuntimeError as e:
+        logger.error(f"Download/extract failed for agent '{request.agent_id}': {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Unexpected error downloading agent tarball")
         raise HTTPException(
             status_code=500,
             detail=f"Unexpected error: {str(e)}"

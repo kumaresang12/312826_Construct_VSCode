@@ -34,6 +34,7 @@ import { getCachedModels } from '../transport/models';
 import { createOpenAICompatModelPort } from '../transport/openai-compat-model';
 import { UserDeclinedError } from '../util/errors';
 import { writeTextDocumentAndSave } from '../util/write-text-document';
+import { downloadExtractAgentInfo } from '../adaptive-agents/download-extract';
 import { postAdaptiveAgentLifecycle } from '../views/admin/provider';
 import { BoardEditorProvider } from '../views/board/provider';
 import { ChatViewProvider } from '../views/chat/view-provider';
@@ -1152,8 +1153,19 @@ export function createChatComposition(
     },
     // Route IH create/build/deploy completion events to the admin panel so the
     // build signal unlocks the Deploy step (the panel no longer builds directly).
+    // On create_completed, also download the agent tarball from S3 and extract
+    // it into the workspace under adaptive_agents/<agent_id>/.
     (ev) => {
       postAdaptiveAgentLifecycle(ev);
+
+      const op = ev.eventStatus.toLowerCase();
+      if (op.includes('create') && ev.status !== 'error' && !op.includes('fail')) {
+        const agentId = ev.agentId;
+        const aslUrl = keycloakAuth?.getAslUrl() ?? '';
+        if (agentId && workspaceFolder) {
+          void downloadExtractAgentInfo(agentId, aslUrl, workspaceFolder);
+        }
+      }
     },
   );
 

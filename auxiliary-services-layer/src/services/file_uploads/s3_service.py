@@ -259,3 +259,57 @@ def stream_agent_tarball(files: dict[str, str], agent_id: str, user_id: str) -> 
 
     logger.info("[S3_AGENT] Streamed tarball for agent '%s' → s3://%s/%s", agent_id, settings.s3_bucket_name, key)
     return key
+
+
+def download_and_extract_agent_tarball(agent_id: str, user_id: str) -> dict[str, str]:
+    """Download the agent tarball from S3 and extract its files in memory.
+
+    Fetches {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz, decompresses it,
+    and returns a mapping of relative file paths to their text contents.
+    Binary files are skipped with a warning.
+
+    Args:
+        agent_id: Agent identifier used to locate the tarball on S3.
+        user_id:  Authenticated user ID that scopes the S3 key.
+
+    Returns:
+        Dict mapping relative path strings → UTF-8 file contents.
+        Paths are relative to the agent root (i.e. strip the leading
+        ``{agent_id}/`` prefix that ``stream_agent_tarball`` adds).
+
+    Raises:
+        RuntimeError: S3 not configured, object not found, or download fails.
+    """
+    if not settings.s3_bucket_name:
+        raise RuntimeError("S3 bucket is not configured (S3_BUCKET_NAME is empty).")
+
+    key = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}.tar.gz"
+    logger.info("[S3_AGENT] Downloading tarball for agent '%s' from s3://%s/%s", agent_id, settings.s3_bucket_name, key)
+
+    try:
+        response = _get_client().get_object(Bucket=settings.s3_bucket_name, Key=key)
+        body = response["Body"].read()
+    except (BotoCoreError, ClientError) as exc:
+        logger.error("[S3_AGENT] Failed to download tarball for '%s': %s", agent_id, exc)
+        raise RuntimeError(f"S3 agent tarball download failed: {exc}") from exc
+
+    files: dict[str, str] = {}
+    prefix = f"{agent_id}/"
+
+    with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as tar:
+        for member in tar.getmembers():
+            if not member.isfile():
+                continue
+            # Strip the leading agent_id/ prefix that stream_agent_tarball adds.
+            rel_path = member.name[len(prefix):] if member.name.startswith(prefix) else member.name
+            f = tar.extractfile(member)
+            if f is None:
+                continue
+            raw = f.read()
+            try:
+                files[rel_path] = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                logger.warning("[S3_AGENT] Skipping binary file in tarball: %s", member.name)
+
+    logger.info("[S3_AGENT] Extracted %d files for agent '%s'", len(files), agent_id)
+    return files
