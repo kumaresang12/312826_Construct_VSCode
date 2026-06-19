@@ -134,7 +134,6 @@ def validate_config(config: dict[str, Any]) -> None:
                 f"{missing_fields}"
             )
 
-    assert_identifier(config["agent"]["id"], "agent id")
     assert_identifier(config["agent"]["domain"], "agent domain")
     for index, skill in enumerate(skills):
         assert_identifier(skill["id"], f"skills[{index}] id")

@@ -90,9 +90,9 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
-        # Sanitize IDs: full coercion to valid Python identifiers (same logic as _to_skill_id).
-        # IH may send values like "data-analyst" or "General AI" — strip all non-word chars.
-        agent_id = _to_skill_id(agent_card["id"]) or "agent"
+        # agent_id is a UUID from IH — pass it through as-is.
+        # domain still needs to be a valid Python identifier (used in generated code).
+        agent_id = agent_card["id"]
         domain = _to_skill_id(agent_card["domain"]) or "general"
 
         # Build config in format expected by builder
