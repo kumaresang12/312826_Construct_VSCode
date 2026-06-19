@@ -49,7 +49,6 @@ class Settings(BaseSettings):
     # Adaptive Agent Build Service — separate service for Docker builds
     build_service_url: str = Field(default="http://localhost:8003")
     agent_registry: str = Field(default="localhost:5000/adaptive-agents")
-    s3_agent_prefix: str = Field(default="construct-adaptive-agent-uploads")
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 
