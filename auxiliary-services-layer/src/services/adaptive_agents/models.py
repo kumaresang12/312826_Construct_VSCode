@@ -129,14 +129,15 @@ class CreateAgentResponse(BaseModel):
 class BuildAgentRequest(BaseModel):
     """Request to build Docker image for an agent."""
 
-    agent_folder: str = Field(description="Generated agent folder, relative to project root")
-    image_name: str | None = Field(default=None, description="Custom Docker image name (optional)")
+    agent_id: str = Field(description="Agent ID (code must already exist in S3)")
+    user_id: str = Field(description="User ID for S3 path scoping")
 
 
 class BuildAgentResponse(BaseModel):
     """Response from agent Docker build."""
 
-    image_name: str = Field(description="Docker image name")
+    image_name: str = Field(description="Full Docker image reference with tag")
+    build_id: str = Field(description="Unique build identifier (8-char hex)")
     build_output: str = Field(description="Docker build command output")
 
 

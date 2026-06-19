@@ -635,92 +635,77 @@ def load_agent_config_json(agent_folder: str) -> dict[str, Any]:
         return json.load(f)
 
 
-def build_agent_minikube(agent_folder: str, image_name: str | None = None) -> dict[str, Any]:
-    """Build agent Docker image using Minikube's Docker.
+async def build_agent_via_service(agent_id: str, user_id: str) -> dict[str, Any]:
+    """Build agent Docker image via Build Service.
     
-    Prerequisites:
-    - Minikube must be running
-    - eval $(minikube docker-env) must have been executed before starting ASL
+    CRITICAL ISOLATION: ASL never downloads code or runs docker commands.
+    All build work happens in a separate Build Service process/container.
     
     Args:
-        agent_folder: Path to generated agent folder (relative to ROOT_DIR)
-        image_name: Name for Docker image (optional, defaults to folder name)
+        agent_id: Agent ID (code must already exist in S3)
+        user_id: User ID for S3 path scoping (from Keycloak token)
         
     Returns:
-        Dictionary with image_name, build_output, success status
+        Dictionary with image_name (full ref), build_id, build_output
         
     Raises:
-        ValueError: If agent folder or Dockerfile not found
-        RuntimeError: If Docker build fails
+        ValueError: If agent_id or user_id is invalid
+        RuntimeError: If Build Service call fails
     """
-    from services.kubernetes.k8s_client import verify_minikube_docker_env
+    from uuid import uuid4
     
-    # Verify Minikube Docker environment
-    if not verify_minikube_docker_env():
-        raise RuntimeError(
-            "Not using Minikube Docker. Run: eval $(minikube docker-env) "
-            "before starting ASL, then restart ASL."
-        )
+    # Validate inputs
+    if not agent_id:
+        raise ValueError("agent_id is required")
+    if not user_id:
+        raise ValueError("user_id is required")
     
-    # Resolve agent folder path
-    agent_path = (ROOT_DIR / agent_folder).resolve()
+    # Generate unique build_id
+    build_id = uuid4().hex[:8]
     
-    if not agent_path.exists():
-        raise ValueError(f"Agent folder not found: {agent_folder}")
+    # Construct image reference
+    image_ref = f"{settings.agent_registry}/{agent_id}:{build_id}"
     
-    # Verify Dockerfile exists
-    dockerfile = agent_path / "Dockerfile"
-    if not dockerfile.exists():
-        raise ValueError(f"Dockerfile not found in {agent_folder}")
+    # Construct S3 key (matches CREATE's upload path)
+    # Path: {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz
+    s3_key = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}.tar.gz"
     
-    # Determine image name
-    if not image_name:
-        image_name = agent_path.name
-
-    # Strip any existing tag (e.g. ":latest") so we don't produce "name:latest:latest"
-    image_base = image_name.split(":")[0]
-
-    logger.info(f"Building Docker image '{image_base}:latest' from {agent_folder}")
+    logger.info(f"[BUILD] Calling Build Service for agent '{agent_id}', build_id '{build_id}'")
+    logger.info(f"[BUILD] Image ref: {image_ref}")
+    logger.info(f"[BUILD] S3 key: s3://{settings.s3_bucket_name}/{s3_key}")
     
-    # Run docker build command
-    cmd = [
-        "docker", "build",
-        "-t", f"{image_base}:latest",
-        "-f", str(dockerfile),
-        str(agent_path)
-    ]
-    
+    # Call Build Service - ASL never touches code
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=600  # 10 minute timeout
-        )
-        
-        build_output = result.stdout + result.stderr
-        
-        # Check if tests passed (pytest runs in Dockerfile)
-        if "FAILED" in build_output or "ERROR" in build_output:
-            logger.warning(f"Build completed but tests may have failed:\n{build_output}")
-        
-        logger.info(f"✅ Built image {image_base}:latest")
-        
-        return {
-            "image_name": image_base,
-            "build_output": build_output,
-            "success": True
-        }
-        
-    except subprocess.CalledProcessError as e:
-        # Build failed
-        error_output = e.stdout + e.stderr
-        logger.error(f"❌ Docker build failed:\n{error_output}")
-        raise RuntimeError(f"Docker build failed: {error_output}")
-    
-    except subprocess.TimeoutExpired:
-        raise RuntimeError("Docker build timed out after 10 minutes")
+        async with httpx.AsyncClient(timeout=600.0) as client:
+            response = await client.post(
+                f"{settings.build_service_url}/build",
+                json={
+                    "agent_id": agent_id,
+                    "image_ref": image_ref,
+                    "s3_bucket": settings.s3_bucket_name,
+                    "s3_key": s3_key,
+                }
+            )
+            response.raise_for_status()
+            result = response.json()
+            
+            logger.info(f"[BUILD] ✅ Build successful: {result['image_ref']}")
+            
+            return {
+                "image_name": result["image_ref"],
+                "build_id": result["build_id"],
+                "build_output": result.get("build_output", "")
+            }
+    except httpx.HTTPStatusError as e:
+        error_detail = e.response.text
+        logger.error(f"[BUILD] ❌ Build Service returned error: {error_detail}")
+        raise RuntimeError(f"Build Service failed: {error_detail}") from e
+    except httpx.RequestError as e:
+        logger.error(f"[BUILD] ❌ Failed to connect to Build Service: {e}")
+        raise RuntimeError(f"Build Service unreachable at {settings.build_service_url}: {e}") from e
+    except Exception as e:
+        logger.error(f"[BUILD] ❌ Unexpected error calling Build Service: {e}")
+        raise RuntimeError(f"Build failed: {e}") from e
 
 
 # Persistent kubectl port-forwards that expose deployed agents to a host-side
