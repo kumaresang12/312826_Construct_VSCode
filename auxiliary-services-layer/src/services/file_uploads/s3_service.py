@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import tarfile
 import uuid
@@ -261,11 +262,12 @@ def stream_agent_tarball(files: dict[str, str], agent_id: str, user_id: str) -> 
     return key
 
 
-def download_and_extract_agent_tarball(agent_id: str, user_id: str) -> dict[str, str]:
+def download_and_extract_agent_tarball(agent_id: str, user_id: str) -> tuple[dict[str, str], str]:
     """Download the agent tarball from S3 and extract its files in memory.
 
     Fetches {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz, decompresses it,
-    and returns a mapping of relative file paths to their text contents.
+    and returns a mapping of relative file paths to their text contents plus
+    the agent display name read from the embedded config.json.
     Binary files are skipped with a warning.
 
     Args:
@@ -273,9 +275,10 @@ def download_and_extract_agent_tarball(agent_id: str, user_id: str) -> dict[str,
         user_id:  Authenticated user ID that scopes the S3 key.
 
     Returns:
-        Dict mapping relative path strings → UTF-8 file contents.
-        Paths are relative to the agent root (i.e. strip the leading
-        ``{agent_id}/`` prefix that ``stream_agent_tarball`` adds).
+        Tuple of (files, agent_name) where files maps relative path strings →
+        UTF-8 file contents (paths are relative to the agent root, i.e. the
+        leading ``{agent_id}/`` prefix is stripped), and agent_name is the
+        display name from config.json (empty string if not found).
 
     Raises:
         RuntimeError: S3 not configured, object not found, or download fails.
@@ -311,5 +314,14 @@ def download_and_extract_agent_tarball(agent_id: str, user_id: str) -> dict[str,
             except UnicodeDecodeError:
                 logger.warning("[S3_AGENT] Skipping binary file in tarball: %s", member.name)
 
-    logger.info("[S3_AGENT] Extracted %d files for agent '%s'", len(files), agent_id)
-    return files
+    # Extract display name from config.json so the FE can use it as the folder name.
+    agent_name = ""
+    config_content = files.get("config.json", "")
+    if config_content:
+        try:
+            agent_name = json.loads(config_content).get("agent", {}).get("name", "")
+        except (json.JSONDecodeError, AttributeError):
+            pass
+
+    logger.info("[S3_AGENT] Extracted %d files for agent '%s' (name=%r)", len(files), agent_id, agent_name)
+    return files, agent_name

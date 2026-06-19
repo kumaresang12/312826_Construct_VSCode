@@ -10,7 +10,16 @@ import { aslFetch } from '../transport/asl-fetch';
 
 interface DownloadExtractResponse {
   agent_id: string;
+  agent_name: string;
   files: Record<string, string>;
+}
+
+function slugifyAgentName(name: string, fallback: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || fallback;
 }
 
 /**
@@ -54,7 +63,9 @@ export async function downloadExtractAgentInfo(
     return;
   }
 
-  const agentRoot = vscode.Uri.joinPath(workspaceFolder, 'adaptive_agents', agentId);
+  const uuidPrefix = agentId.split('-')[0]; // first 8 hex chars, e.g. "0531f42a"
+  const folderName = `${slugifyAgentName(data.agent_name, agentId)}-${uuidPrefix}`;
+  const agentRoot = vscode.Uri.joinPath(workspaceFolder, 'adaptive_agents', folderName);
 
   const writes = Object.entries(data.files).map(async ([relativePath, content]) => {
     const fileUri = vscode.Uri.joinPath(agentRoot, relativePath);

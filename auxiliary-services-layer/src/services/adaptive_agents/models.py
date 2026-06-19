@@ -216,7 +216,8 @@ class DownloadExtractRequest(BaseModel):
 class DownloadExtractResponse(BaseModel):
     """Response containing the extracted agent files."""
 
-    agent_id: str = Field(description="Agent identifier")
+    agent_id: str = Field(description="Agent identifier (UUID)")
+    agent_name: str = Field(default="", description="Agent display name from config.json — used by the FE as the workspace folder name")
     files: dict[str, str] = Field(
         description="Mapping of relative file path to UTF-8 file content"
     )

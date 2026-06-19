@@ -247,11 +247,15 @@ async def download_extract_agent_info(
     the user's workspace under adaptive_agents/<agent_id>/.
     """
     try:
-        files = s3_service.download_and_extract_agent_tarball(
+        files, agent_name = s3_service.download_and_extract_agent_tarball(
             agent_id=request.agent_id,
             user_id=token_claims.user_id,
         )
-        return models.DownloadExtractResponse(agent_id=request.agent_id, files=files)
+        return models.DownloadExtractResponse(
+            agent_id=request.agent_id,
+            agent_name=agent_name,
+            files=files,
+        )
     except RuntimeError as e:
         logger.error(f"Download/extract failed for agent '{request.agent_id}': {e}")
         raise HTTPException(status_code=500, detail=str(e)) from e
