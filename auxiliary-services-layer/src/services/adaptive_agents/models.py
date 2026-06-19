@@ -115,15 +115,27 @@ class CreateAgentRequest(BaseModel):
 
     config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
+    store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
+    in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
+
+
+class CreateFromAgentCardRequest(BaseModel):
+    """Request to create an agent from an A2A AgentCard."""
+
+    agent_card: dict[str, Any] = Field(description="A2A AgentCard as produced by IH's a2a_adapter")
+    overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
+    store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
+    in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
 
 
 class CreateAgentResponse(BaseModel):
     """Response from agent creation."""
 
     output_folder: str = Field(description="Relative path to generated agent folder")
-    output_path: str = Field(description="Absolute path to generated agent folder")
+    output_path: str | None = Field(default=None, description="Absolute path to generated agent folder (None when in_memory_rendering=True)")
     agent_url: str = Field(description="Agent URL (http://host:port)")
     docker_image: str = Field(description="Docker image name")
+    s3_prefix: str | None = Field(default=None, description="S3 key prefix where agent files were uploaded (set when store_s3=True)")
 
 
 class BuildAgentRequest(BaseModel):
@@ -173,6 +185,10 @@ class DeployAgentResponse(BaseModel):
     namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
     agent_url: str = Field(description="Agent URL (Service DNS or port-forward)")
     registration: dict[str, Any] = Field(description="Agent registration response")
+    registered_agent_url: str = Field(
+        default="",
+        description="URL LiteLLM has stored for the agent — read back from GET /v1/agents after registration",
+    )
 
 
 class TestAgentRequest(BaseModel):
@@ -190,3 +206,19 @@ class TestAgentResponse(BaseModel):
     request_message: str = Field(description="Message sent to agent")
     response_text: str = Field(description="Agent response text")
     raw_response: dict[str, Any] = Field(description="Complete A2A JSON-RPC response")
+
+
+class DownloadExtractRequest(BaseModel):
+    """Request to download and extract an agent tarball from S3."""
+
+    agent_id: str = Field(description="Agent identifier used to locate the tarball on S3")
+
+
+class DownloadExtractResponse(BaseModel):
+    """Response containing the extracted agent files."""
+
+    agent_id: str = Field(description="Agent identifier (UUID)")
+    agent_name: str = Field(default="", description="Agent display name from config.json — used by the FE as the workspace folder name")
+    files: dict[str, str] = Field(
+        description="Mapping of relative file path to UTF-8 file content"
+    )

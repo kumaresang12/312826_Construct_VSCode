@@ -17,7 +17,7 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-type Step = 'identity' | 'instructions' | 'model' | 'intelligence' | 'build' | 'deploy';
+type Step = 'identity' | 'instructions' | 'intelligence' | 'build' | 'deploy';
 type Provider = 'aws-bedrock' | 'azure' | 'openai' | 'anthropic' | 'vertex-ai';
 
 interface StepContext {
@@ -90,6 +90,7 @@ const App: React.FC = () => {
   const [agentPort, setAgentPort] = useState<number | undefined>(undefined);
   const [deployTriggered, setDeployTriggered] = useState(false);
   const [stepContext, setStepContext] = useState<StepContext | undefined>(undefined);
+  const [modelExpanded, setModelExpanded] = useState(false);
   const [config, setConfig] = useState<AgentConfig>({
     name: '',
     description: '',
@@ -190,69 +191,40 @@ const App: React.FC = () => {
       if (!config.instructions.trim()) {
         newErrors.instructions = 'Agent instructions are required';
       }
-    } else if (step === 'model') {
-      const { LLM_MODEL } = config.runtimeSecrets;
-      
-      // Model validation
-      if (!LLM_MODEL.trim()) {
-        newErrors.llmModel = 'Model name is required';
-      } else if (!LLM_MODEL.includes('/')) {
-        newErrors.llmModel = 'Model name must be in LiteLLM format (e.g., bedrock/model-name)';
-      }
-      
-      // Provider-specific validation
-      if (config.provider === 'aws-bedrock') {
-        const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION_NAME } = config.runtimeSecrets;
-        
-        if (!AWS_ACCESS_KEY_ID?.trim()) {
-          newErrors.awsAccessKey = 'AWS Access Key ID is required';
-        } else if (AWS_ACCESS_KEY_ID.length < 16 || AWS_ACCESS_KEY_ID.length > 128) {
-          newErrors.awsAccessKey = 'AWS Access Key ID must be between 16 and 128 characters';
-        } else if (!/^[A-Z0-9]+$/.test(AWS_ACCESS_KEY_ID)) {
-          newErrors.awsAccessKey = 'AWS Access Key ID must contain only uppercase letters and numbers';
+      // Validate model only if the user has expanded and filled in the section
+      if (modelExpanded) {
+        const { LLM_MODEL } = config.runtimeSecrets;
+        if (LLM_MODEL.trim() && !LLM_MODEL.includes('/')) {
+          newErrors.llmModel = 'Model name must be in LiteLLM format (e.g., bedrock/model-name)';
         }
-        
-        if (!AWS_SECRET_ACCESS_KEY?.trim()) {
-          newErrors.awsSecretKey = 'AWS Secret Access Key is required';
-        } else if (AWS_SECRET_ACCESS_KEY.length !== 40) {
-          newErrors.awsSecretKey = 'AWS Secret Access Key must be exactly 40 characters';
-        } else if (!/^[A-Za-z0-9/+=]+$/.test(AWS_SECRET_ACCESS_KEY)) {
-          newErrors.awsSecretKey = 'AWS Secret Access Key contains invalid characters';
-        }
-        
-        if (!AWS_REGION_NAME?.trim()) {
-          newErrors.awsRegion = 'AWS Region is required';
-        }
-      } else if (config.provider === 'azure') {
-        const { AZURE_API_KEY, AZURE_API_BASE } = config.runtimeSecrets;
-        
-        if (!AZURE_API_KEY?.trim()) {
-          newErrors.azureApiKey = 'Azure API Key is required';
-        }
-        
-        if (!AZURE_API_BASE?.trim()) {
-          newErrors.azureApiBase = 'Azure API Base URL is required';
-        } else if (!AZURE_API_BASE.startsWith('https://')) {
-          newErrors.azureApiBase = 'Azure API Base must be a valid HTTPS URL';
-        }
-      } else if (config.provider === 'openai') {
-        const { OPENAI_API_KEY } = config.runtimeSecrets;
-        
-        if (!OPENAI_API_KEY?.trim()) {
-          newErrors.openaiApiKey = 'OpenAI API Key is required';
-        } else if (!OPENAI_API_KEY.startsWith('sk-')) {
-          newErrors.openaiApiKey = 'OpenAI API Key must start with "sk-"';
-        }
-      } else if (config.provider === 'anthropic') {
-        const { ANTHROPIC_API_KEY } = config.runtimeSecrets;
-        
-        if (!ANTHROPIC_API_KEY?.trim()) {
-          newErrors.anthropicApiKey = 'Anthropic API Key is required';
-        } else if (!ANTHROPIC_API_KEY.startsWith('sk-ant-')) {
-          newErrors.anthropicApiKey = 'Anthropic API Key must start with "sk-ant-"';
+        if (config.provider === 'aws-bedrock') {
+          const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY } = config.runtimeSecrets;
+          if (AWS_ACCESS_KEY_ID?.trim()) {
+            if (AWS_ACCESS_KEY_ID.length < 16 || AWS_ACCESS_KEY_ID.length > 128)
+              newErrors.awsAccessKey = 'AWS Access Key ID must be between 16 and 128 characters';
+            else if (!/^[A-Z0-9]+$/.test(AWS_ACCESS_KEY_ID))
+              newErrors.awsAccessKey = 'AWS Access Key ID must contain only uppercase letters and numbers';
+          }
+          if (AWS_SECRET_ACCESS_KEY?.trim()) {
+            if (AWS_SECRET_ACCESS_KEY.length !== 40)
+              newErrors.awsSecretKey = 'AWS Secret Access Key must be exactly 40 characters';
+            else if (!/^[A-Za-z0-9/+=]+$/.test(AWS_SECRET_ACCESS_KEY))
+              newErrors.awsSecretKey = 'AWS Secret Access Key contains invalid characters';
+          }
+        } else if (config.provider === 'azure') {
+          const { AZURE_API_BASE } = config.runtimeSecrets;
+          if (AZURE_API_BASE?.trim() && !AZURE_API_BASE.startsWith('https://'))
+            newErrors.azureApiBase = 'Azure API Base must be a valid HTTPS URL';
+        } else if (config.provider === 'openai') {
+          const { OPENAI_API_KEY } = config.runtimeSecrets;
+          if (OPENAI_API_KEY?.trim() && !OPENAI_API_KEY.startsWith('sk-'))
+            newErrors.openaiApiKey = 'OpenAI API Key must start with "sk-"';
+        } else if (config.provider === 'anthropic') {
+          const { ANTHROPIC_API_KEY } = config.runtimeSecrets;
+          if (ANTHROPIC_API_KEY?.trim() && !ANTHROPIC_API_KEY.startsWith('sk-ant-'))
+            newErrors.anthropicApiKey = 'Anthropic API Key must start with "sk-ant-"';
         }
       }
-      // vertex-ai typically uses application default credentials, no key validation needed
     } else if (step === 'intelligence') {
       config.skills.forEach((skill, index) => {
         if (!skill.name.trim()) {
@@ -266,14 +238,12 @@ const App: React.FC = () => {
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [config]);
+  }, [config, modelExpanded]);
 
   const handleNext = useCallback(() => {
     if (currentStep === 'identity' && validateStep('identity')) {
       setCurrentStep('instructions');
     } else if (currentStep === 'instructions' && validateStep('instructions')) {
-      setCurrentStep('model');
-    } else if (currentStep === 'model' && validateStep('model')) {
       setCurrentStep('intelligence');
     } else if (currentStep === 'intelligence' && validateStep('intelligence')) {
       // Submit agent creation, then move to build step
@@ -284,10 +254,8 @@ const App: React.FC = () => {
   const handlePrevious = useCallback(() => {
     if (currentStep === 'instructions') {
       setCurrentStep('identity');
-    } else if (currentStep === 'model') {
-      setCurrentStep('instructions');
     } else if (currentStep === 'intelligence') {
-      setCurrentStep('model');
+      setCurrentStep('instructions');
     } else if (currentStep === 'build') {
       setCurrentStep('intelligence');
     } else if (currentStep === 'deploy') {
@@ -304,12 +272,16 @@ const App: React.FC = () => {
       return next;
     });
 
-    // Build simplified config for adapter
+    // Only send runtime_secrets if the user explicitly configured the model.
+    // If left unconfigured, send an empty object so the backend applies its
+    // default model (BUILDER_LITELLM_DEFAULT_MODEL / BUILDER_LLM_MODEL env vars).
+    const runtimeSecrets = modelExpanded ? config.runtimeSecrets : {};
+
     const simpleConfig = {
       name: config.name,
       description: config.description,
       instructions: config.instructions,
-      runtime_secrets: config.runtimeSecrets,
+      runtime_secrets: runtimeSecrets,
       skills: config.skills.map(skill => ({
         name: skill.name || config.name,
         description: skill.description || config.instructions,
@@ -322,7 +294,7 @@ const App: React.FC = () => {
       type: 'submitAdaptiveAgentConfig',
       config: simpleConfig,
     });
-  }, [config]);
+  }, [config, modelExpanded]);
 
   const handleBuild = useCallback(() => {
     // Guard against rapid/double clicks firing duplicate build requests at the
@@ -441,10 +413,10 @@ const App: React.FC = () => {
   }, []);
 
   const getStepNumber = (step: Step): number => {
-    return { identity: 1, instructions: 2, model: 3, intelligence: 4, build: 5, deploy: 6 }[step];
+    return { identity: 1, instructions: 2, intelligence: 3, build: 4, deploy: 5 }[step];
   };
 
-  const progress = Math.round((getStepNumber(currentStep) / 6) * 100);
+  const progress = Math.round((getStepNumber(currentStep) / 5) * 100);
 
   return (
     <div className="wizard-container">
@@ -470,35 +442,27 @@ const App: React.FC = () => {
             <span className="step-label">Instructions</span>
           </button>
           <button
-            className={`step-item ${currentStep === 'model' ? 'active' : ''} ${getStepNumber(currentStep) > 3 ? 'completed' : ''}`}
-            onClick={() => getStepNumber(currentStep) > 2 && setCurrentStep('model')}
+            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''} ${getStepNumber(currentStep) > 3 ? 'completed' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 2 && setCurrentStep('intelligence')}
             disabled={getStepNumber(currentStep) < 3}
           >
             <span className="step-number">3</span>
-            <span className="step-label">Model</span>
-          </button>
-          <button
-            className={`step-item ${currentStep === 'intelligence' ? 'active' : ''} ${getStepNumber(currentStep) > 4 ? 'completed' : ''}`}
-            onClick={() => getStepNumber(currentStep) > 3 && setCurrentStep('intelligence')}
-            disabled={getStepNumber(currentStep) < 4}
-          >
-            <span className="step-number">4</span>
             <span className="step-label">Intelligence</span>
           </button>
           <button
-            className={`step-item ${currentStep === 'build' ? 'active' : ''} ${getStepNumber(currentStep) > 5 ? 'completed' : ''}`}
-            onClick={() => getStepNumber(currentStep) > 4 && setCurrentStep('build')}
-            disabled={getStepNumber(currentStep) < 5}
+            className={`step-item ${currentStep === 'build' ? 'active' : ''} ${getStepNumber(currentStep) > 4 ? 'completed' : ''}`}
+            onClick={() => getStepNumber(currentStep) > 3 && setCurrentStep('build')}
+            disabled={getStepNumber(currentStep) < 4}
           >
-            <span className="step-number">5</span>
+            <span className="step-number">4</span>
             <span className="step-label">Build</span>
           </button>
           <button
             className={`step-item ${currentStep === 'deploy' ? 'active' : ''}`}
-            onClick={() => getStepNumber(currentStep) > 5 && setCurrentStep('deploy')}
-            disabled={getStepNumber(currentStep) < 6}
+            onClick={() => getStepNumber(currentStep) > 4 && setCurrentStep('deploy')}
+            disabled={getStepNumber(currentStep) < 5}
           >
-            <span className="step-number">6</span>
+            <span className="step-number">5</span>
             <span className="step-label">Deploy</span>
           </button>
         </nav>
@@ -506,7 +470,7 @@ const App: React.FC = () => {
         <div className="wizard-sidebar-footer">
           <div className="sidebar-progress-row">
             <span className="sidebar-progress-label">Progress</span>
-            <span className="sidebar-progress-count">{getStepNumber(currentStep)} of 6</span>
+            <span className="sidebar-progress-count">{getStepNumber(currentStep)} of 5</span>
           </div>
           <div className="progress-bar">
             <div className="progress-fill" style={{ width: `${progress}%` }} />
@@ -621,21 +585,21 @@ const App: React.FC = () => {
               />
               {errors.instructions && <span className="error-text">{errors.instructions}</span>}
             </div>
-          </div>
-        )}
 
-        {currentStep === 'model' && (
-          <div className="step-content">
-            <div className="step-header">
-              <span className="step-tag">STEP 3 — MODEL</span>
-              <h1 className="step-title">How does it think?</h1>
-              <p className="step-subtitle">Select your LLM provider and provide necessary credentials</p>
-            </div>
+            <div className="wizard-model-collapsible">
+              <button
+                className="wizard-model-collapsible__header"
+                onClick={() => setModelExpanded(v => !v)}
+              >
+                <span>Model Configuration</span>
+                <span className="wizard-model-collapsible__meta">optional</span>
+                <span className={`codicon ${modelExpanded ? 'codicon-chevron-up' : 'codicon-chevron-down'} wizard-model-collapsible__chevron`} />
+              </button>
+
+              {modelExpanded && <div className="wizard-model-collapsible__body">
 
             <div className="form-section">
-              <label className="form-label">
-                Select Provider <span className="required">*</span>
-              </label>
+              <label className="form-label">Select Provider</label>
               <div className="provider-grid">
                 <button
                   className={`provider-card ${config.provider === 'aws-bedrock' ? 'selected' : ''}`}
@@ -733,9 +697,7 @@ const App: React.FC = () => {
             </div>
 
             <div className="form-section">
-              <label className="form-label">
-                Model Name <span className="required">*</span>
-              </label>
+              <label className="form-label">Model Name</label>
               <input
                 type="text"
                 className="form-input"
@@ -951,12 +913,15 @@ const App: React.FC = () => {
               </div>
             )}
           </div>
-        )}
+          }
+        </div>
+      </div>
+    )}
 
         {currentStep === 'intelligence' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 4 — INTELLIGENCE</span>
+              <span className="step-tag">STEP 3 — INTELLIGENCE</span>
               <h1 className="step-title">What can it do?</h1>
               <p className="step-subtitle">Specify the capabilities and example prompts to guide users</p>
             </div>

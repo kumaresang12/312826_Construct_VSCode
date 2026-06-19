@@ -6,7 +6,6 @@
  */
 
 import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js';
-import * as nodefs from 'fs';
 import * as vscode from 'vscode';
 import type { KeycloakAuthProvider } from '../auth/keycloakAuth';
 import type { ModelPort } from '../brain/ports';
@@ -35,6 +34,7 @@ import { getCachedModels } from '../transport/models';
 import { createOpenAICompatModelPort } from '../transport/openai-compat-model';
 import { UserDeclinedError } from '../util/errors';
 import { writeTextDocumentAndSave } from '../util/write-text-document';
+import { downloadExtractAgentInfo } from '../adaptive-agents/download-extract';
 import { postAdaptiveAgentLifecycle } from '../views/admin/provider';
 import { BoardEditorProvider } from '../views/board/provider';
 import { ChatViewProvider } from '../views/chat/view-provider';
@@ -1153,38 +1153,19 @@ export function createChatComposition(
     },
     // Route IH create/build/deploy completion events to the admin panel so the
     // build signal unlocks the Deploy step (the panel no longer builds directly).
-    // On create_completed, also create adaptive_agents/<agent_name>/ in the workspace
-    // root and copy the generated agent source from tmp/agents into it.
+    // On create_completed, also download the agent tarball from S3 and extract
+    // it into the workspace under adaptive_agents/<agent_id>/.
     (ev) => {
-      if (
-        ev.eventStatus.toLowerCase().includes('create') &&
-        ev.status === 'success' &&
-        ev.agentName &&
-        workspaceFolder
-      ) {
-        const folderSlug = ev.agentName
-          .toLowerCase()
-          .replace(/[''`]/g, '')
-          .replace(/[^a-z0-9]+/g, '_')
-          .replace(/^_+|_+$/g, '');
-        const agentDir = vscode.Uri.joinPath(workspaceFolder, 'adaptive_agents', folderSlug);
-        const outputPath = typeof ev.result.output_path === 'string' ? ev.result.output_path : undefined;
-        void (async () => {
-          try {
-            await vscode.workspace.fs.createDirectory(agentDir);
-            logChannel.appendLine(`[Construct] Created adaptive_agents/${folderSlug}`);
-            if (outputPath) {
-              await nodefs.promises.cp(outputPath, agentDir.fsPath, { recursive: true });
-              logChannel.appendLine(`[Construct] Copied agent files from ${outputPath} to adaptive_agents/${folderSlug}`);
-            } else {
-              logChannel.appendLine(`[Construct] No output_path in create_completed result — skipping file copy`);
-            }
-          } catch (err) {
-            logChannel.appendLine(`[Construct] Failed to set up adaptive_agents/${folderSlug}: ${err}`);
-          }
-        })();
-      }
       postAdaptiveAgentLifecycle(ev);
+
+      const op = ev.eventStatus.toLowerCase();
+      if (op.includes('create') && ev.status !== 'error' && !op.includes('fail')) {
+        const agentId = ev.agentId;
+        const aslUrl = keycloakAuth?.getAslUrl() ?? '';
+        if (agentId && workspaceFolder) {
+          void downloadExtractAgentInfo(agentId, aslUrl, workspaceFolder);
+        }
+      }
     },
   );
 

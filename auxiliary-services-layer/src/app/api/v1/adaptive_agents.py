@@ -6,39 +6,40 @@ POST /v1/adaptive-agents/create-from-agentcard — create agent from A2A AgentCa
 POST /v1/adaptive-agents/build               — build agent Docker image (future)
 POST /v1/adaptive-agents/deploy              — deploy agent to runtime (future)
 POST /v1/adaptive-agents/test                — test agent functionality (future)
+POST /v1/adaptive-agents/download-extract    — download + extract agent tarball from S3
 """
 
 import logging
 from pathlib import Path
-from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
 
 from services.adaptive_agents import builder, models, transformer
+from services.file_uploads import s3_service
+from services.keycloak.dependency import TokenClaims, get_token_claims
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-class CreateFromAgentCardRequest(BaseModel):
-    """Request to create an agent from an A2A AgentCard."""
-    agent_card: dict[str, Any]
-    overwrite: bool = True
-
-
 @router.post("/create", response_model=models.CreateAgentResponse, status_code=201)
-async def create_agent(request: models.CreateAgentRequest) -> models.CreateAgentResponse:
+async def create_agent(
+    request: models.CreateAgentRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.CreateAgentResponse:
     """Create a new adaptive agent from configuration.
-    
+
     Called by Integration Hub after generating AgentCard.
     Generates agent folder structure, renders templates, and prepares for deployment.
     """
     try:
         result = builder.create_agent(
             config=request.config,
-            overwrite=request.overwrite
+            overwrite=request.overwrite,
+            store_s3=request.store_s3,
+            user_id=token_claims.user_id,
+            in_memory_rendering=request.in_memory_rendering,
         )
         return models.CreateAgentResponse(**result)
     except ValueError as e:
@@ -60,7 +61,8 @@ async def create_agent(request: models.CreateAgentRequest) -> models.CreateAgent
 
 @router.post("/create-from-agentcard", response_model=models.CreateAgentResponse, status_code=201)
 async def create_agent_from_agentcard(
-    request: CreateFromAgentCardRequest
+    request: models.CreateFromAgentCardRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
 ) -> models.CreateAgentResponse:
     """Create an agent from an A2A AgentCard structure.
     
@@ -81,14 +83,16 @@ async def create_agent_from_agentcard(
             agent_card=request.agent_card
         )
         
-        # Call builder to generate agent (use overwrite from HTTP request, not AgentCard)
+        # Call builder to generate agent (use overwrite/store_s3/user_id from HTTP request, not AgentCard)
         result = builder.create_agent(
             config=create_request["config"],
-            overwrite=request.overwrite
+            overwrite=request.overwrite,
+            store_s3=request.store_s3,
+            user_id=token_claims.user_id,
+            in_memory_rendering=request.in_memory_rendering,
         )
         
-        agent_id = result.get("agent_id", "unknown")
-        logger.info(f"✅ Agent created from AgentCard: {agent_id}")
+        logger.info(f"✅ Agent created from AgentCard: {result.get('output_folder', 'unknown')}")
         
         return models.CreateAgentResponse(**result)
     except ValueError as e:
@@ -150,7 +154,7 @@ async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentRes
         ) from e
 
 
-@router.post("/deploy", response_model=models.DeployAgentResponse, status_code=202)
+@router.post("/deploy", response_model=models.DeployAgentResponse, status_code=200)
 async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgentResponse:
     """Deploy an agent to Kubernetes cluster (Minikube).
     
@@ -234,6 +238,38 @@ async def test_agent(request: models.TestAgentRequest) -> models.TestAgentRespon
         raise HTTPException(status_code=500, detail=str(e)) from e
     except Exception as e:
         logger.exception("Unexpected error testing agent")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error: {str(e)}"
+        ) from e
+
+
+@router.post("/download-extract", response_model=models.DownloadExtractResponse)
+async def download_extract_agent_info(
+    request: models.DownloadExtractRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.DownloadExtractResponse:
+    """Download the agent tarball from S3 and return its extracted file contents.
+
+    The user_id is resolved from the Bearer token so the caller (Construct FE)
+    only needs to supply the agent_id.  The FE writes the returned files into
+    the user's workspace under adaptive_agents/<agent_id>/.
+    """
+    try:
+        files, agent_name = s3_service.download_and_extract_agent_tarball(
+            agent_id=request.agent_id,
+            user_id=token_claims.user_id,
+        )
+        return models.DownloadExtractResponse(
+            agent_id=request.agent_id,
+            agent_name=agent_name,
+            files=files,
+        )
+    except RuntimeError as e:
+        logger.error(f"Download/extract failed for agent '{request.agent_id}': {e}")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Unexpected error downloading agent tarball")
         raise HTTPException(
             status_code=500,
             detail=f"Unexpected error: {str(e)}"

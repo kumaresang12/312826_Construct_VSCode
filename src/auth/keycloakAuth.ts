@@ -101,6 +101,11 @@ export class KeycloakAuthProvider {
     this._aslUrl = url.replace(/\/$/, '');
   }
 
+  /** Returns the configured ASL base URL, or empty string if not yet set. */
+  getAslUrl(): string {
+    return this._aslUrl;
+  }
+
   // ── Public API ────────────────────────────────────────────────────────────────
 
   /**

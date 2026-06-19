@@ -90,10 +90,10 @@ def agentcard_to_create_request(agent_card: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
-        # Sanitize IDs: Convert kebab-case to snake_case for Python identifier compatibility
-        # Integration Hub may send IDs like "data-analyst" which need to become "data_analyst"
-        agent_id = agent_card["id"].replace("-", "_")
-        domain = agent_card["domain"].replace("-", "_")
+        # agent_id is a UUID from IH — pass it through as-is.
+        # domain still needs to be a valid Python identifier (used in generated code).
+        agent_id = agent_card["id"]
+        domain = _to_skill_id(agent_card["domain"]) or "general"
 
         # Build config in format expected by builder
         config = {

@@ -134,7 +134,6 @@ def validate_config(config: dict[str, Any]) -> None:
                 f"{missing_fields}"
             )
 
-    assert_identifier(config["agent"]["id"], "agent id")
     assert_identifier(config["agent"]["domain"], "agent domain")
     for index, skill in enumerate(skills):
         assert_identifier(skill["id"], f"skills[{index}] id")
@@ -203,6 +202,43 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     write_env_file(output_dir, config)
     write_env_example_file(output_dir)
     write_config_file(output_dir, config)
+
+
+def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
+    """Generate all agent files in memory without touching the filesystem.
+
+    Walks the template directory, renders .tmpl files with config substitutions,
+    then adds the dynamically generated files (tools.py, .env, .env.example,
+    config.json) — mirroring exactly what render_agent() writes to disk.
+
+    Returns:
+        Mapping of relative path (POSIX string) → file content, ready for
+        streaming to S3 via stream_agent_files().
+    """
+    files: dict[str, str] = {}
+    replacements = build_replacements(config)
+
+    for template_path in sorted(TEMPLATE_DIR.rglob("*")):
+        if not template_path.is_file():
+            continue
+        relative = template_path.relative_to(TEMPLATE_DIR)
+        try:
+            content = template_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            logger.warning("[BUILDER] Skipping binary template file: %s", relative)
+            continue
+        if template_path.suffix == ".tmpl":
+            content = Template(content).safe_substitute(replacements)
+            relative = relative.with_suffix("")
+        files[relative.as_posix()] = content
+
+    # Dynamic files override any template-generated versions
+    files["app/tools.py"] = build_tools_content(config.get("tools", []))
+    files[".env"] = build_env_content(config)
+    files[".env.example"] = build_env_example_content()
+    files["config.json"] = build_config_json_content(config)
+
+    return files
 
 
 def build_replacements(config: dict[str, Any]) -> dict[str, str]:
@@ -282,18 +318,8 @@ def render_templates(folder: Path, replacements: dict[str, str]) -> None:
 # ── Tool Generation ──────────────────────────────────────────────────────────
 
 
-def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
-    """Generate tools.py file with LangChain tool definitions.
-    
-    Args:
-        path: Output path for tools.py
-        tools: List of tool configuration dictionaries
-        
-    Each tool config should have:
-        - name: Tool function name
-        - description: Tool docstring
-        - parameters: List of {name, type} parameter definitions
-    """
+def build_tools_content(tools: list[dict[str, Any]]) -> str:
+    """Return tools.py file content as a string."""
     imports = [
         "from typing import Any",
         "",
@@ -304,8 +330,22 @@ def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
     ]
     functions = [render_tool(tool_config) for tool_config in tools]
     tool_names = ", ".join(tool["name"] for tool in tools)
-    content = "\n".join(imports + functions + [f"TOOLS = [{tool_names}]\n"])
-    path.write_text(content, encoding="utf-8")
+    return "\n".join(imports + functions + [f"TOOLS = [{tool_names}]\n"])
+
+
+def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
+    """Generate tools.py file with LangChain tool definitions.
+
+    Args:
+        path: Output path for tools.py
+        tools: List of tool configuration dictionaries
+
+    Each tool config should have:
+        - name: Tool function name
+        - description: Tool docstring
+        - parameters: List of {name, type} parameter definitions
+    """
+    path.write_text(build_tools_content(tools), encoding="utf-8")
 
 
 def render_tool(tool_config: dict[str, Any]) -> str:
@@ -353,45 +393,20 @@ def python_type(config_type: str) -> str:
 # ── Environment Files ────────────────────────────────────────────────────────
 
 
-def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
-    """Write .env file with all configuration including credentials.
-    
-    All values (non-secret and secret) are written to a single .env file.
-    The generated agent is fully independent - all credentials come from user input.
-    
-    Args:
-        output_dir: Output agent directory
-        config: Agent configuration with runtime_secrets containing user credentials
-    """
+def build_env_content(config: dict[str, Any]) -> str:
+    """Return .env file content as a string."""
     runtime_secrets = config.get("runtime_secrets", {})
 
-    # Priority: user input → builder env → default
     llm_model = (
         runtime_secrets.get("LLM_MODEL")
         or os.getenv("BUILDER_LLM_MODEL")
         or os.getenv("BUILDER_LITELLM_DEFAULT_MODEL")
         or DEFAULT_MODEL_NAME
     )
-
-    llm_api_base = (
-        runtime_secrets.get("LLM_API_BASE", "")
-        or os.getenv("BUILDER_LLM_API_BASE", "")
-    )
-    
+    llm_api_base = runtime_secrets.get("LLM_API_BASE", "") or os.getenv("BUILDER_LLM_API_BASE", "")
     llm_api_key = runtime_secrets.get("LLM_API_KEY", "")
+    aws_region = runtime_secrets.get("AWS_REGION") or runtime_secrets.get("AWS_REGION_NAME") or "us-east-1"
 
-    # Get AWS region from either AWS_REGION or AWS_REGION_NAME
-    aws_region = (
-        runtime_secrets.get("AWS_REGION")
-        or runtime_secrets.get("AWS_REGION_NAME")
-        or "us-east-1"
-    )
-
-    # Convert localhost to docker host for container access
-    if llm_api_base and "localhost" in llm_api_base:
-        llm_api_base = llm_api_base.replace("localhost", "host.docker.internal")
-
-    # Extract all credentials from runtime_secrets
     aws_access_key_id = runtime_secrets.get("AWS_ACCESS_KEY_ID", "")
     aws_secret_access_key = runtime_secrets.get("AWS_SECRET_ACCESS_KEY", "")
     aws_region_name = runtime_secrets.get("AWS_REGION_NAME", "")
@@ -401,8 +416,7 @@ def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
     openai_api_key = runtime_secrets.get("OPENAI_API_KEY", "")
     anthropic_api_key = runtime_secrets.get("ANTHROPIC_API_KEY", "")
 
-    # Write all configuration to .env (including credentials)
-    content = (
+    return (
         "# Runtime settings for this generated agent\n"
         "# This agent is fully independent - all values configured at creation time.\n"
         "# WARNING: This file contains credentials - do not commit to version control!\n"
@@ -427,37 +441,29 @@ def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
         f"OPENAI_API_KEY={openai_api_key}\n"
         f"ANTHROPIC_API_KEY={anthropic_api_key}\n"
     )
+
+
+def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
+    """Write .env file with all configuration including credentials."""
+    content = build_env_content(config)
     (output_dir / ".env").write_text(content, encoding="utf-8")
+
+    runtime_secrets = config.get("runtime_secrets", {})
+    llm_model = runtime_secrets.get("LLM_MODEL") or DEFAULT_MODEL_NAME
     logger.info(f"✅ Wrote .env with LLM_MODEL={llm_model}")
 
-    # Log which credentials were provided (without revealing values)
-    provided = []
-    if llm_api_key:
-        provided.append("LLM_API_KEY")
-    if aws_access_key_id:
-        provided.append("AWS_ACCESS_KEY_ID")
-    if aws_secret_access_key:
-        provided.append("AWS_SECRET_ACCESS_KEY")
-    if azure_api_key:
-        provided.append("AZURE_API_KEY")
-    if openai_api_key:
-        provided.append("OPENAI_API_KEY")
-    if anthropic_api_key:
-        provided.append("ANTHROPIC_API_KEY")
-    
+    provided = [k for k in ("LLM_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+                             "AZURE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+                if runtime_secrets.get(k)]
     if provided:
         logger.info(f"✅ Credentials stored in .env: {', '.join(provided)}")
     else:
         logger.warning("⚠️  No credentials provided in runtime_secrets - agent may not be runnable")
 
 
-def write_env_example_file(output_dir: Path) -> None:
-    """Write a .env.example with placeholder comments for operators.
-    
-    Args:
-        output_dir: Output agent directory
-    """
-    content = (
+def build_env_example_content() -> str:
+    """Return .env.example file content as a string."""
+    return (
         "# Copy this file to .env and fill in your values before running the agent.\n"
         "\n"
         "# LLM Configuration (Direct Provider Access)\n"
@@ -481,39 +487,35 @@ def write_env_example_file(output_dir: Path) -> None:
         "OPENAI_API_KEY=your-openai-key\n"
         "ANTHROPIC_API_KEY=your-anthropic-key\n"
     )
-    (output_dir / ".env.example").write_text(content, encoding="utf-8")
 
 
-def write_config_file(output_dir: Path, config: dict[str, Any]) -> None:
-    """Write config.json file with agent metadata.
-    
-    This file is used by deploy and test endpoints to get agent information
-    without parsing other files like pyproject.toml.
-    
-    Args:
-        output_dir: Output agent directory
-        config: Full agent configuration dictionary
-    """
-    # Extract only the essential metadata needed for deployment/testing
+def write_env_example_file(output_dir: Path) -> None:
+    """Write a .env.example with placeholder comments for operators."""
+    (output_dir / ".env.example").write_text(build_env_example_content(), encoding="utf-8")
+
+
+def build_config_json_content(config: dict[str, Any]) -> str:
+    """Return config.json file content as a string."""
     config_data = {
         "agent": {
             "id": config["agent"]["id"],
             "name": config["agent"]["name"],
             "description": config["agent"]["description"],
-            "version": config["agent"].get("version", DEFAULT_AGENT_VERSION)
+            "version": config["agent"].get("version", DEFAULT_AGENT_VERSION),
         },
         "server": {
             "port": config["server"]["port"],
-            "public_host": config["server"]["public_host"]
+            "public_host": config["server"]["public_host"],
         },
-        "config_version": config.get("config_version", DEFAULT_CONFIG_VERSION)
+        "config_version": config.get("config_version", DEFAULT_CONFIG_VERSION),
     }
-    
-    config_path = output_dir / "config.json"
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(config_data, f, indent=2)
-    
-    logger.info(f"✅ Created config.json with agent metadata")
+    return json.dumps(config_data, indent=2)
+
+
+def write_config_file(output_dir: Path, config: dict[str, Any]) -> None:
+    """Write config.json file with agent metadata."""
+    (output_dir / "config.json").write_text(build_config_json_content(config), encoding="utf-8")
+    logger.info("✅ Created config.json with agent metadata")
 
 
 # ── Utilities ────────────────────────────────────────────────────────────────
@@ -565,26 +567,58 @@ def format_dependencies(dependencies: list[str]) -> str:
 # ── High-level Create Function ───────────────────────────────────────────────
 
 
-def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, str]:
+def create_agent(
+    config: dict[str, Any],
+    overwrite: bool = False,
+    store_s3: bool = True,
+    user_id: str = "",
+    in_memory_rendering: bool = True,
+) -> dict[str, Any]:
     """Create a new agent from configuration.
-    
+
     Args:
-        config: Agent configuration dictionary
-        overwrite: If True, overwrite existing agent folder; if False, raise error if exists
-        
+        config:              Agent configuration dictionary
+        overwrite:           If True, overwrite existing tmp folder (only relevant when in_memory_rendering=False)
+        store_s3:            If True, upload generated files to S3 under S3_AGENT_PREFIX
+        user_id:             Authenticated user ID — used to scope the S3 key
+        in_memory_rendering: If True, generate files in memory and stream directly to S3
+                             (no tmp folder written). If False, write to tmp first then
+                             upload (backward-compatible path).
+
     Returns:
-        Dictionary with output_folder, output_path, agent_url, docker_image
-        
+        Dictionary with output_folder, output_path, agent_url, docker_image, s3_prefix
+
     Raises:
         ValueError: If config validation fails
-        RuntimeError: If output directory is invalid or already exists (when overwrite=False)
+        RuntimeError: If output directory issues arise or S3 upload fails
     """
     validate_config(config)
-    
+
     output_folder = output_folder_from_config(config)
+    agent_id = config["agent"]["id"]
+    agent_url = f"http://{config['server']['public_host']}:{config['server']['port']}"
+    docker_image = project_name_from_config(config)
+
+    s3_prefix = None
+
+    if store_s3 and in_memory_rendering:
+        # Generate entirely in memory — no tmp folder created
+        from services.file_uploads.s3_service import stream_agent_tarball
+        files = render_agent_to_memory(config)
+        s3_prefix = stream_agent_tarball(files, agent_id, user_id)
+        logger.info(f"✅ Agent streamed to S3: {s3_prefix}")
+        return {
+            "output_folder": output_folder,
+            "output_path": None,
+            "agent_url": agent_url,
+            "docker_image": docker_image,
+            "s3_prefix": s3_prefix,
+        }
+
+    # Disk path — write to tmp (backward compatible)
     output_dir = (ROOT_DIR / output_folder).resolve()
     ensure_safe_output_dir(output_dir)
-    
+
     if output_dir.exists():
         if not overwrite:
             raise RuntimeError(
@@ -593,19 +627,23 @@ def create_agent(config: dict[str, Any], overwrite: bool = False) -> dict[str, s
             )
         logger.info(f"Overwriting existing agent folder: {output_folder}")
         shutil.rmtree(output_dir)
-    
+
     render_agent(config, output_dir)
-    
-    agent_url = f"http://{config['server']['public_host']}:{config['server']['port']}"
-    docker_image = project_name_from_config(config)
-    
+
+    if store_s3:
+        from services.file_uploads.s3_service import upload_agent_tarball
+        s3_prefix = upload_agent_tarball(output_dir, agent_id, user_id)
+        shutil.rmtree(output_dir)
+        logger.info(f"🗑️  Removed tmp folder after S3 upload: {output_folder}")
+
     logger.info(f"✅ Agent created: {output_folder}")
-    
+
     return {
         "output_folder": output_folder,
         "output_path": str(output_dir),
         "agent_url": agent_url,
         "docker_image": docker_image,
+        "s3_prefix": s3_prefix,
     }
 
 
@@ -784,6 +822,46 @@ def _cleanup_agent_port_forwards() -> None:
         stop_agent_port_forward(agent_id)
 
 
+async def _poll_litellm_agent_url(
+    client: httpx.AsyncClient,
+    litellm_url: str,
+    agent_name: str,
+    headers: dict[str, str],
+    timeout: int = 30,
+    interval: float = 2.0,
+) -> str:
+    """Poll GET /v1/agents until the named agent appears with a non-empty url.
+
+    Args:
+        client: Shared httpx async client.
+        litellm_url: LiteLLM proxy base URL (trailing slash already stripped).
+        agent_name: Agent name to locate in the listing.
+        headers: Auth headers for the LiteLLM API.
+        timeout: Max seconds to wait.
+        interval: Seconds between polls.
+
+    Returns:
+        The url stored by LiteLLM for the agent (from agent_card_params.url).
+
+    Raises:
+        RuntimeError: If the agent does not appear with a non-empty url within timeout.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        resp = await client.get(f"{litellm_url}/v1/agents", headers=headers)
+        resp.raise_for_status()
+        for agent in resp.json():
+            if agent.get("agent_name") == agent_name:
+                url = (agent.get("agent_card_params") or {}).get("url", "")
+                if url:
+                    return url
+        await asyncio.sleep(interval)
+    raise RuntimeError(
+        f"Agent '{agent_name}' did not appear in LiteLLM /v1/agents with a "
+        f"non-empty url within {timeout}s"
+    )
+
+
 async def register_deployed_agent_litellm(
     *,
     probe_url: str,
@@ -890,10 +968,18 @@ async def register_deployed_agent_litellm(
                 )
             reg.raise_for_status()
 
-        logger.info(
-            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} (model={model_name})"
+        # Poll until LiteLLM confirms the agent is visible with a populated url.
+        confirmed_url = await _poll_litellm_agent_url(
+            client=client,
+            litellm_url=litellm_url,
+            agent_name=agent_name,
+            headers=headers,
         )
-        return reg.json()
+        logger.info(
+            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} "
+            f"(model={model_name}, url={confirmed_url})"
+        )
+        return {**reg.json(), "registered_agent_url": confirmed_url}
 
 
 async def deploy_agent_k8s(
@@ -1057,12 +1143,14 @@ async def deploy_agent_k8s(
     # For local testing, suggest port-forward command
     logger.info(f"   To test locally: kubectl port-forward service/{service_name} 8080:{agent_port} -n {namespace}")
 
-    # Step 7: Register the deployed agent with LiteLLM (best-effort — a failed
-    # registration does not fail the deployment itself).
+    # Step 7: Register the deployed agent with LiteLLM. Failure is a hard error —
+    # the caller receives a 500 so IH knows the agent is not yet reachable via
+    # the proxy. The K8s resources remain running so a retry is safe.
     registration: dict[str, Any] = {
         "status": "skipped",
         "message": "LiteLLM registration not requested.",
     }
+    registered_agent_url = ""
     if register_to_litellm:
         resolved_litellm_url = (litellm_url or settings.builder_litellm_base_url or "").rstrip("/")
         if not resolved_litellm_url:
@@ -1071,7 +1159,6 @@ async def deploy_agent_k8s(
                 "message": "No LiteLLM URL configured; skipped registration.",
             }
         else:
-            # Fall back to the configured key only when none was supplied.
             resolved_api_key = (
                 litellm_api_key if litellm_api_key is not None else settings.builder_litellm_api_key
             )
@@ -1089,30 +1176,32 @@ async def deploy_agent_k8s(
                 # Let the forward bind before probing.
                 await asyncio.sleep(2)
                 probe_url = f"http://localhost:{local_port}"
-                # Caller may override the URL registered with LiteLLM; otherwise
-                # use the auto-managed port-forward URL.
-                registered_agent_url = agent_public_url or probe_url
+                url_for_litellm = agent_public_url or probe_url
 
                 response = await register_deployed_agent_litellm(
                     probe_url=probe_url,
-                    registered_agent_url=registered_agent_url,
+                    registered_agent_url=url_for_litellm,
                     litellm_url=resolved_litellm_url,
                     litellm_api_key=resolved_api_key or "",
                     litellm_model_name=litellm_model_name,
                     health_timeout=health_timeout,
                 )
+                # `register_deployed_agent_litellm` polls until the agent is
+                # confirmed in LiteLLM and returns the url LiteLLM stored.
+                registered_agent_url = response.get("registered_agent_url", "")
                 registration = {
                     "status": "registered",
                     "litellm_url": resolved_litellm_url,
-                    "registered_agent_url": registered_agent_url.rstrip("/") + "/",
+                    "registered_agent_url": registered_agent_url,
                     "local_port": local_port,
                     "response": response,
                 }
             except Exception as exc:
                 logger.error(f"LiteLLM registration failed for '{agent_id}': {exc}")
-                # Don't leak a port-forward that isn't backing a live registration.
                 stop_agent_port_forward(agent_id)
-                registration = {"status": "error", "error": str(exc)}
+                raise RuntimeError(
+                    f"LiteLLM registration failed for '{agent_id}': {exc}"
+                ) from exc
 
     return {
         "image_name": image_name,
@@ -1121,6 +1210,7 @@ async def deploy_agent_k8s(
         "namespace": namespace,
         "agent_url": agent_url,
         "registration": registration,
+        "registered_agent_url": registered_agent_url,
     }
 
 
