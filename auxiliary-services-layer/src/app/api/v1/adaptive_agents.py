@@ -112,7 +112,10 @@ async def create_agent_from_agentcard(
 
 
 @router.post("/build", response_model=models.BuildAgentResponse, status_code=202)
-async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentResponse:
+async def build_agent(
+    request: models.BuildAgentRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.BuildAgentResponse:
     """Build Docker image for an agent via Build Service.
     
     CRITICAL ISOLATION: ASL never touches agent code on disk.
@@ -137,7 +140,7 @@ async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentRes
     try:
         result = await builder.build_agent_via_service(
             agent_id=request.agent_id,
-            user_id=request.user_id
+            user_id=token_claims.user_id
         )
         return models.BuildAgentResponse(**result)
     except ValueError as e:

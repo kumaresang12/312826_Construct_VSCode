@@ -131,6 +131,7 @@ class CreateFromAgentCardRequest(BaseModel):
 class CreateAgentResponse(BaseModel):
     """Response from agent creation."""
 
+    agent_id: str = Field(description="Agent ID (use this for BUILD and DEPLOY requests)")
     output_folder: str = Field(description="Relative path to generated agent folder")
     output_path: str | None = Field(default=None, description="Absolute path to generated agent folder (None when in_memory_rendering=True)")
     agent_url: str = Field(description="Agent URL (http://host:port)")
@@ -142,7 +143,6 @@ class BuildAgentRequest(BaseModel):
     """Request to build Docker image for an agent."""
 
     agent_id: str = Field(description="Agent ID (code must already exist in S3)")
-    user_id: str = Field(description="User ID for S3 path scoping")
 
 
 class BuildAgentResponse(BaseModel):

@@ -274,7 +274,9 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
   if (op.includes('create') && !failed) {
     // Parse agent_port from the agent_url returned by ASL (e.g. "http://host:8000")
     // and forward it to the admin webview so it can be included in the deploy payload.
+    // Also extract agent_id (UUID) from the CREATE response so BUILD can use it.
     const agentUrl = typeof ev.result.agent_url === 'string' ? ev.result.agent_url : '';
+    const agentId = typeof ev.result.agent_id === 'string' ? ev.result.agent_id : '';
     let agentPort: number | undefined;
     try {
       const parsed = new URL(agentUrl);
@@ -285,6 +287,10 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
     }
     if (agentPort !== undefined) {
       currentPanel.webview.postMessage({ type: 'agentPort', agent_port: agentPort });
+    }
+    // Send the real agent_id from ASL's CREATE response (UUID format)
+    if (agentId) {
+      currentPanel.webview.postMessage({ type: 'agentCreated', agent_id: agentId });
     }
     return;
   }
@@ -449,10 +455,8 @@ async function setupAdminWebview(
             currentPanelContext.agentId = agentId;
             currentPanelContext.agentName = agentName;
           }
-          panel.webview.postMessage({
-            type: 'agentCreated',
-            agent_id: agentId,
-          });
+          // Note: agentCreated message with real agent_id (UUID) will be sent
+          // by postAdaptiveAgentLifecycle when the CREATE lifecycle event arrives.
         }
       } catch (error) {
         console.error('[AdminPanel] Error processing config:', error);
@@ -565,11 +569,8 @@ export class AdminPanelSerializer implements vscode.WebviewPanelSerializer {
       if (message.type === 'submitAdaptiveAgentConfig' && pendingSubmitHandler) {
         const simpleConfig = message.config as Record<string, unknown>;
         await pendingSubmitHandler(simpleConfig);
-        const agentId = agentIdFromConfigName(simpleConfig.name as string);
-        webviewPanel.webview.postMessage({
-          type: 'agentCreated',
-          agent_id: agentId,
-        });
+        // Note: agentCreated message with real agent_id (UUID) will be sent
+        // by postAdaptiveAgentLifecycle when the CREATE lifecycle event arrives.
       }
     });
 

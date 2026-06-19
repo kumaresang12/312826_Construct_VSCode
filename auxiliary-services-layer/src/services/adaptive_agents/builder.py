@@ -608,6 +608,7 @@ def create_agent(
         s3_prefix = stream_agent_tarball(files, agent_id, user_id)
         logger.info(f"✅ Agent streamed to S3: {s3_prefix}")
         return {
+            "agent_id": agent_id,
             "output_folder": output_folder,
             "output_path": None,
             "agent_url": agent_url,
@@ -639,6 +640,7 @@ def create_agent(
     logger.info(f"✅ Agent created: {output_folder}")
 
     return {
+        "agent_id": agent_id,
         "output_folder": output_folder,
         "output_path": str(output_dir),
         "agent_url": agent_url,
