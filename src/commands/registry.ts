@@ -262,6 +262,46 @@ export function registerCommands(
           console.error('[Commands] Error testing agent:', error);
         }
       }
+    ),
+
+    vscode.commands.registerCommand(
+      'construct.refineAdaptiveAgentInstruction',
+      async (params: {
+        step_name?: string;
+        step_description?: string;
+        step_number?: string;
+        current_instructions: string;
+        agent_name: string;
+        agent_description: string;
+      }) => {
+        console.log('[Commands] refineAdaptiveAgentInstruction called with:', params);
+        try {
+          const meta: JourneyActionMeta = {
+            action: 'refine_adaptive_agent_instruction',
+          };
+
+          const payload = {
+            action: 'ADAPTIVE_AGENT_REFINE_INSTRUCTION',
+            step_name: params.step_name,
+            step_description: params.step_description,
+            step_number: params.step_number,
+            current_instructions: params.current_instructions,
+            agent_name: params.agent_name,
+            agent_description: params.agent_description,
+          };
+          const prompt = `ADAPTIVE_AGENT_REFINE_INSTRUCTION ${JSON.stringify(payload)}`;
+
+          await vscode.commands.executeCommand(
+            SEND_JOURNEY_ACTION_CMD,
+            meta,
+            prompt,
+            undefined
+          );
+          console.log('[Commands] Refine instruction command dispatched');
+        } catch (error) {
+          console.error('[Commands] Error dispatching refine instruction:', error);
+        }
+      }
     )
   );
 }

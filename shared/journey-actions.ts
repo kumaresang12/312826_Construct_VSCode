@@ -143,4 +143,7 @@ export type JourneyActionMeta =
   | {
       action: 'test_adaptive_agent';
       agent_id: string;
+    }
+  | {
+      action: 'refine_adaptive_agent_instruction';
     };

@@ -34,6 +34,7 @@ export const ACTION_TOOL_MAP: Record<JourneyActionMeta['action'], readonly strin
   build_adaptive_agent: [],
   deploy_adaptive_agent: [],
   test_adaptive_agent: [],
+  refine_adaptive_agent_instruction: [],
   // Phase-level operations need the full tool catalog to write .journey/.board/plan files
   addPhase: undefined,
   removePhase: undefined,

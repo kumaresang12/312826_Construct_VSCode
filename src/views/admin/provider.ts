@@ -322,6 +322,24 @@ export function postAdaptiveAgentLifecycle(ev: AdaptiveAgentLifecycleEvent): voi
     if (ctx) {
       void remapDeployedAgentToStep(ctx);
     }
+    return;
+  }
+
+  if (op.includes('refine')) {
+    if (failed) {
+      currentPanel.webview.postMessage({
+        type: 'instructionRefineFailed',
+        errors: [ev.eventMessage || 'Refinement failed'],
+      });
+      return;
+    }
+    const refinedInstructions = typeof ev.result.refined_instructions === 'string'
+      ? ev.result.refined_instructions
+      : undefined;
+    currentPanel.webview.postMessage({
+      type: 'instructionRefined',
+      refined_instructions: refinedInstructions,
+    });
   }
 }
 
@@ -512,7 +530,7 @@ async function setupAdminWebview(
     testAdaptiveAgent: async (msg) => {
       const { agent_id } = msg;
       console.log('[AdminPanel] Test agent requested:', agent_id);
-      
+
       try {
         // Send test command via journey action
         await vscode.commands.executeCommand(
@@ -524,6 +542,28 @@ async function setupAdminWebview(
         panel.webview.postMessage({
           type: 'error',
           errors: [error instanceof Error ? error.message : 'Failed to test agent'],
+        });
+      }
+    },
+    refineAdaptiveAgentInstruction: async (msg) => {
+      console.log('[AdminPanel] Refine instruction requested');
+      try {
+        await vscode.commands.executeCommand(
+          'construct.refineAdaptiveAgentInstruction',
+          {
+            step_name: typeof msg.step_name === 'string' ? msg.step_name : undefined,
+            step_description: typeof msg.step_description === 'string' ? msg.step_description : undefined,
+            step_number: typeof msg.step_number === 'string' ? msg.step_number : undefined,
+            current_instructions: typeof msg.current_instructions === 'string' ? msg.current_instructions : '',
+            agent_name: typeof msg.agent_name === 'string' ? msg.agent_name : '',
+            agent_description: typeof msg.agent_description === 'string' ? msg.agent_description : '',
+          }
+        );
+      } catch (error) {
+        console.error('[AdminPanel] Error dispatching refine instruction:', error);
+        panel.webview.postMessage({
+          type: 'instructionRefineFailed',
+          errors: [error instanceof Error ? error.message : 'Failed to start refinement'],
         });
       }
     },

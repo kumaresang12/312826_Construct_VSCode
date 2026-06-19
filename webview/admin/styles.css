@@ -362,6 +362,37 @@ body, html {
   font-weight: bold;
 }
 
+.refine-ai-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.refine-ai-button:hover:not(:disabled) {
+  background: var(--accent);
+  color: white;
+}
+
+.refine-ai-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-textarea.refining {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Examples List */
 .examples-list {
   display: flex;

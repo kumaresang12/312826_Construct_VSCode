@@ -1799,6 +1799,24 @@ function JourneyActionCard(props: JourneyActionCardProps) {
     );
   }
 
+  if (props.action === 'refine_adaptive_agent_instruction') {
+    return (
+      <div style={styles.journeyCard}>
+        <div style={styles.journeyCardHeader}>
+          <span className="codicon codicon-sparkle" style={{ fontSize: 16, flexShrink: 0, color: '#4ec9b0' }} />
+          <div>
+            <div style={styles.journeyCardTitle}>Refine Agent Instructions</div>
+            <div style={styles.journeyCardLabel}>Refining with AI...</div>
+          </div>
+        </div>
+        <div style={styles.journeyCardMeta}>
+          <span className="codicon codicon-loading codicon-modifier-spin" style={{ fontSize: 10, opacity: 0.5 }} />
+          <span>Improving instructions</span>
+        </div>
+      </div>
+    );
+  }
+
   const icon = NODE_TYPE_ICONS[props.nodeType] ?? 'codicon-add';
   return (
     <div style={styles.journeyCard}>

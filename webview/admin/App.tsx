@@ -129,13 +129,27 @@ const App: React.FC = () => {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isRefining, setIsRefining] = useState(false);
 
   useEffect(() => {
     vscode.postMessage({ type: 'ready' });
 
     const handleMessage = (event: MessageEvent) => {
       const message = event.data;
-      if (message.type === 'agentCreated') {
+      if (message.type === 'instructionRefined') {
+        setIsRefining(false);
+        const refined = message.refined_instructions as string | undefined;
+        if (refined) {
+          setConfig(prev => ({ ...prev, instructions: refined }));
+        }
+      } else if (message.type === 'instructionRefineFailed') {
+        setIsRefining(false);
+        const serverErrors = message.errors as string[] | undefined;
+        setErrors(prev => ({
+          ...prev,
+          refine: serverErrors?.length ? serverErrors.join('. ') : 'Refinement failed',
+        }));
+      } else if (message.type === 'agentCreated') {
         setAgentCreated(true);
         setCreatedAgentId(message.agent_id ?? '');
         setCurrentStep('build');
@@ -361,6 +375,24 @@ const App: React.FC = () => {
       agent_id: createdAgentId,
     });
   }, [createdAgentId]);
+
+  const handleRefineWithAI = useCallback(() => {
+    setIsRefining(true);
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next.refine;
+      return next;
+    });
+    vscode.postMessage({
+      type: 'refineAdaptiveAgentInstruction',
+      step_name: stepContext?.stepName,
+      step_description: stepContext?.stepDescription,
+      step_number: stepContext?.stepNumber,
+      current_instructions: config.instructions,
+      agent_name: config.name,
+      agent_description: config.description,
+    });
+  }, [config.instructions, config.name, config.description, stepContext]);
 
   const applyTemplate = useCallback((template: typeof QUICK_TEMPLATES[0]) => {
     setConfig(prev => ({
@@ -593,15 +625,35 @@ const App: React.FC = () => {
                 <label className="form-label">
                   Agent Instructions <span className="required">*</span>
                 </label>
+                <button
+                  className="refine-ai-button"
+                  onClick={handleRefineWithAI}
+                  disabled={isRefining}
+                  title="Use AI to refine and improve the agent instructions"
+                >
+                  {isRefining ? (
+                    <>
+                      <span className="codicon codicon-loading codicon-modifier-spin" />
+                      Refining...
+                    </>
+                  ) : (
+                    <>
+                      <span className="codicon codicon-sparkle" />
+                      Refine with AI
+                    </>
+                  )}
+                </button>
               </div>
               <textarea
-                className="form-textarea large"
+                className={`form-textarea large${isRefining ? ' refining' : ''}`}
                 placeholder="Click to add instructions..."
                 value={config.instructions}
                 onChange={(e) => setConfig({ ...config, instructions: e.target.value })}
                 rows={12}
+                disabled={isRefining}
               />
               {errors.instructions && <span className="error-text">{errors.instructions}</span>}
+              {errors.refine && <span className="error-text">{errors.refine}</span>}
             </div>
 
             <div className="wizard-model-collapsible">
