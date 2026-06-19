@@ -116,7 +116,6 @@ class CreateAgentRequest(BaseModel):
     config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
-    user_id: str = Field(default="", description="User ID for S3 key scoping — passed by IH from the originating user's token")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
 
 
@@ -126,7 +125,6 @@ class CreateFromAgentCardRequest(BaseModel):
     agent_card: dict[str, Any] = Field(description="A2A AgentCard as produced by IH's a2a_adapter")
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
-    user_id: str = Field(default="", description="User ID for S3 key scoping — extracted from the originating user's token by IH")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
 
 

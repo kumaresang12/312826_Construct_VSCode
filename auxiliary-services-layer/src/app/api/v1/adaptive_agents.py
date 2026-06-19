@@ -26,6 +26,7 @@ router = APIRouter()
 @router.post("/create", response_model=models.CreateAgentResponse, status_code=201)
 async def create_agent(
     request: models.CreateAgentRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
 ) -> models.CreateAgentResponse:
     """Create a new adaptive agent from configuration.
 
@@ -37,7 +38,7 @@ async def create_agent(
             config=request.config,
             overwrite=request.overwrite,
             store_s3=request.store_s3,
-            user_id=request.user_id,
+            user_id=token_claims.user_id,
             in_memory_rendering=request.in_memory_rendering,
         )
         return models.CreateAgentResponse(**result)
@@ -61,6 +62,7 @@ async def create_agent(
 @router.post("/create-from-agentcard", response_model=models.CreateAgentResponse, status_code=201)
 async def create_agent_from_agentcard(
     request: models.CreateFromAgentCardRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
 ) -> models.CreateAgentResponse:
     """Create an agent from an A2A AgentCard structure.
     
@@ -86,7 +88,7 @@ async def create_agent_from_agentcard(
             config=create_request["config"],
             overwrite=request.overwrite,
             store_s3=request.store_s3,
-            user_id=request.user_id,
+            user_id=token_claims.user_id,
             in_memory_rendering=request.in_memory_rendering,
         )
         
