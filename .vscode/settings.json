@@ -1,5 +1,9 @@
 {
   "construct.askMode.useMock": false,
+  "construct.authMode": "keycloak",
+  "construct.hostedMode.backendUrl": "https://dev01.riai-le.accenture.com/riai/integration-hub-v3",
+  "construct.hostedMode.auxiliaryServiceUrl": "https://dev01.riai-le.accenture.com/riai/construct-auxiliary-services",
+  "construct.hostedMode.projectName": "Hosted Workspace",
   "files.exclude": {
     "**/.git": true,
     "**/.svn": true,

@@ -17,6 +17,7 @@
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "activationEvents": [
+    "*",
     "onStartupFinished",
     "onUri",
     "onWebviewPanel:construct.home",
@@ -192,6 +193,21 @@
           "type": "boolean",
           "default": false,
           "description": "Use scripted mock responses for Ask Mode during frontend development. Defaults to false so Ask Mode uses the Integration Hub backend."
+        },
+        "construct.hostedMode.backendUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Hosted mode: Integration Hub URL. When set, Construct auto-creates a project on first activation so no manual setup wizard is needed (used with code-server Docker deployments)."
+        },
+        "construct.hostedMode.auxiliaryServiceUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Hosted mode: Auxiliary Service Layer (ASL) URL. Required alongside construct.hostedMode.backendUrl."
+        },
+        "construct.hostedMode.projectName": {
+          "type": "string",
+          "default": "Hosted Workspace",
+          "description": "Hosted mode: Display name for the auto-created project."
         }
       }
     }
@@ -210,7 +226,8 @@
     "lint": "eslint src",
     "validate-bundles": "node scripts/validate-bundles.js",
     "create-extension": "vsce package --no-dependencies --allow-missing-repository",
-    "package:vsix": "pnpm run create-extension"
+    "package:vsix": "pnpm run create-extension",
+    "package:hosted": "npm run package && vsce package --no-dependencies --allow-missing-repository --allow-star-activation --out hosted/construct.vsix"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

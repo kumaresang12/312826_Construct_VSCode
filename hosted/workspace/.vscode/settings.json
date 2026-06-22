@@ -1,0 +1,8 @@
+{
+  "construct.hostedMode.backendUrl": "http://host.docker.internal:8002",
+  "construct.hostedMode.auxiliaryServiceUrl": "http://host.docker.internal:8001",
+  "construct.hostedMode.projectName": "Hosted Workspace",
+  "construct.authMode": "keycloak",
+  "security.workspace.trust.enabled": false,
+  "workbench.startupEditor": "none"
+}

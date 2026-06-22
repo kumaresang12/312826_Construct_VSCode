@@ -108,6 +108,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
     private readonly workspaceState?: vscode.Memento,
     private readonly onCancelTurn?: () => void,
+    private readonly authMode: string = 'keycloak',
+    private readonly hostedBackendUrl: string = '',
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -165,6 +167,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
               return;
             }
             // Block free-text sends until a client binding is verified in .rai/.tenant.
+            // In apiKey mode there is no Keycloak tenancy, so skip the binding check entirely.
+            if (this.authMode !== 'keycloak') {
+              void this.getCoordinator()
+                .handlePrompt(text, undefined, mode, attachment)
+                .then(() => this.updateViewState());
+              return;
+            }
             if (this.workspaceFolder) {
               const repo = new VsCodeProjectRepository(this.workspaceFolder, this.workspaceState);
               void readProject(repo).then(async (project) => {
@@ -565,10 +574,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    */
   private async initAuthAndModels(): Promise<void> {
     if (this.keycloakAuth) {
-      const authMode = vscode.workspace
-        .getConfiguration('construct')
-        .get<string>('authMode', 'keycloak');
-      if (authMode === 'keycloak') {
+      if (this.authMode === 'keycloak') {
         const token = await this.keycloakAuth.getValidToken();
         if (!token) {
           // No valid token — lock chat and all board/journey/plan panels.
@@ -592,10 +598,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    */
   private async handleRequestIhModels(): Promise<void> {
     if (this.keycloakAuth) {
-      const authMode = vscode.workspace
-        .getConfiguration('construct')
-        .get<string>('authMode', 'keycloak');
-      if (authMode === 'keycloak') {
+      if (this.authMode === 'keycloak') {
         const token = await this.keycloakAuth.getValidToken();
         if (!token) {
           try {
@@ -617,7 +620,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    * the correct (OpenAI-compat) model port, not the Anthropic SDK placeholder.
    */
   private async fetchAndPostModels(): Promise<void> {
-    const backendUrl = await this.getBackendUrl?.();
+    // Use project backendUrl if available; fall back to hosted-mode URL passed
+    // at activation time — reliable even when workspace settings have a timing race.
+    let backendUrl = await this.getBackendUrl?.();
+    if (!backendUrl && this.hostedBackendUrl) {
+      backendUrl = this.hostedBackendUrl;
+    }
     if (!backendUrl) {
       return;
     }
@@ -654,6 +662,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    *   IH explains the issue and refuses to continue until user resets.
    */
   private async _runSignInFlow(): Promise<void> {
+    // Tenancy/client selection is Keycloak-only. Skip entirely in apiKey mode.
+    if (this.authMode !== 'keycloak') {
+      return;
+    }
+
     if (!this.workspaceFolder) {
       return;
     }

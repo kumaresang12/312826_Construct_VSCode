@@ -22,8 +22,10 @@ dist/webview/journey-logical/**
 dist/canvas-ide-*
 dist/canvas-ide-*/**
 .venv-canvas/**
-auxiliary-services-layer/.venv-asl/**
-backend-for-extension/.venv-backend-for-extension/**
-backend-for-extension/.env
+auxiliary-services-layer/**
+data/**
+hosted/**
+docs/**
+backend-for-extension/**
 .env
 **/.env

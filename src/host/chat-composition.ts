@@ -161,7 +161,9 @@ export function createChatComposition(
   context: vscode.ExtensionContext,
   logChannel: vscode.OutputChannel,
   getAuthHeaders?: () => Promise<Record<string, string>>,
-  keycloakAuth?: KeycloakAuthProvider
+  keycloakAuth?: KeycloakAuthProvider,
+  authMode: string = 'keycloak',
+  hostedBackendUrl: string = ''
 ): ChatComposition {
   const repo = workspaceFolder ? new VsCodeProjectRepository(workspaceFolder, context.workspaceState) : undefined;
   const noopRepo: ProjectRepository = {
@@ -204,13 +206,19 @@ export function createChatComposition(
   };
 
   const getBackendUrl = async (): Promise<string | undefined> => {
-    // Chat stream always goes directly to Integration Hub via project.backendUrl.
-    // The ASL (construct.aslUrl) is used only for auth/token-exchange — never for chat.
-    if (!repo) {
-      return undefined;
+    // Hosted-mode URL from settings (read at activation time) always wins —
+    // overrides any stale project config in workspaceState.
+    if (hostedBackendUrl) {
+      return hostedBackendUrl;
     }
-    const project = await readProject(repo);
-    return project?.backendUrl;
+    // Otherwise fall back to project config stored in workspaceState.
+    if (repo) {
+      const project = await readProject(repo);
+      if (project?.backendUrl) {
+        return project.backendUrl;
+      }
+    }
+    return undefined;
   };
 
   // Mutable model: updated each time the webview sends a new selection.
@@ -1149,6 +1157,8 @@ export function createChatComposition(
       };
       void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, JSON.stringify(actionPayload));
     },
+    authMode,
+    hostedBackendUrl,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };

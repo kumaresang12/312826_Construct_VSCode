@@ -57,7 +57,13 @@ async function setupHomeWebview(
     string,
     ((msg: Record<string, unknown>) => void | Promise<void>) | undefined
   > = {
-    ready: () => sendRecentProjects(webview, globalState),
+    ready: () => {
+      if (isHostedMode()) {
+        void sendHostedProjects(webview, globalState);
+      } else {
+        sendRecentProjects(webview, globalState);
+      }
+    },
     createProject: (msg) => handleCreateProject(extensionUri, globalState, msg.name as string),
     openProject: (msg) => handleOpenProject(globalState, msg.folderUri as string),
     removeProject: (msg) => handleRemoveProject(webview, globalState, msg.folderUri as string),
@@ -75,18 +81,155 @@ function sendRecentProjects(webview: vscode.Webview, globalState: vscode.Memento
   });
 }
 
-/** Default Integration Hub URL for new projects. */
+/** Default Integration Hub URL for new projects (desktop mode). */
 const DEFAULT_BACKEND_URL = 'https://dev01.riai-le.accenture.com/riai/integration-hub-v3';
 
-/** Default ASL URL for new projects (until officially deployed). */
+/** Default ASL URL for new projects (desktop mode). */
 const DEFAULT_ASL_URL = 'https://dev01.riai-le.accenture.com/riai/construct-auxiliary-services';
 
-/** Handles createProject message: folder picker, create, stage pending config, track, open. */
+/** Returns true when the extension is running inside a hosted (code-server/Docker) deployment. */
+function isHostedMode(): boolean {
+  return !!vscode.workspace.getConfiguration('construct.hostedMode').get<string>('backendUrl', '');
+}
+
+/**
+ * Derives the "projects root" directory for hosted mode.
+ *
+ * - If the current workspace folder contains a WELCOME.md it is already a
+ *   project sub-folder; return its parent (the volume root).
+ * - Otherwise the current workspace folder IS the root, use it directly.
+ */
+async function getHostedProjectsRoot(): Promise<vscode.Uri | undefined> {
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
+  if (!folder) {
+    return undefined;
+  }
+  try {
+    await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, 'WELCOME.md'));
+    // Inside a project sub-folder — go up one level to the volume root.
+    return vscode.Uri.joinPath(folder, '..');
+  } catch {
+    // No WELCOME.md — we are at the volume root.
+    return folder;
+  }
+}
+
+/**
+ * Copies the current hosted-mode settings into a sub-folder's .vscode/settings.json
+ * so the extension works correctly after vscode.openFolder switches into that folder.
+ */
+async function seedHostedSettings(projectFolder: vscode.Uri, projectName: string): Promise<void> {
+  const settingsDir = vscode.Uri.joinPath(projectFolder, '.vscode');
+  try {
+    await vscode.workspace.fs.stat(settingsDir);
+  } catch {
+    await vscode.workspace.fs.createDirectory(settingsDir);
+  }
+  const hostedCfg = vscode.workspace.getConfiguration('construct.hostedMode');
+  const constructCfg = vscode.workspace.getConfiguration('construct');
+  const settings: Record<string, unknown> = {
+    'construct.hostedMode.backendUrl': hostedCfg.get<string>('backendUrl', ''),
+    'construct.hostedMode.auxiliaryServiceUrl': hostedCfg.get<string>('auxiliaryServiceUrl', ''),
+    'construct.hostedMode.projectName': projectName,
+    'construct.authMode': constructCfg.get<string>('authMode', 'keycloak'),
+    'security.workspace.trust.enabled': false,
+    'workbench.startupEditor': 'none',
+  };
+  const apiKey = constructCfg.get<string>('apiKey', '');
+  if (apiKey) {
+    settings['construct.apiKey'] = apiKey;
+  }
+  await vscode.workspace.fs.writeFile(
+    vscode.Uri.joinPath(settingsDir, 'settings.json'),
+    Buffer.from(JSON.stringify(settings, null, 2))
+  );
+}
+
+/**
+ * Sends the projects list to the webview in hosted mode.
+ *
+ * Combines globalState recents with a filesystem scan of the volume root so
+ * projects created in previous sessions (e.g. after a globalState wipe) still
+ * appear in the list.
+ */
+async function sendHostedProjects(webview: vscode.Webview, globalState: vscode.Memento): Promise<void> {
+  const recents = getRecentProjects(globalState);
+  const root = await getHostedProjectsRoot();
+  if (root) {
+    try {
+      const entries = await vscode.workspace.fs.readDirectory(root);
+      const hostedBackendUrl = vscode.workspace.getConfiguration('construct.hostedMode').get<string>('backendUrl', '');
+      for (const [entryName, entryType] of entries) {
+        if (entryType !== vscode.FileType.Directory || entryName.startsWith('.')) {
+          continue;
+        }
+        const subFolder = vscode.Uri.joinPath(root, entryName);
+        const subFolderStr = subFolder.toString();
+        if (recents.some((r) => r.folderUri === subFolderStr)) {
+          continue; // already in list
+        }
+        try {
+          // Only treat sub-folders with WELCOME.md as Construct projects.
+          await vscode.workspace.fs.stat(vscode.Uri.joinPath(subFolder, 'WELCOME.md'));
+          recents.push({
+            name: entryName,
+            folderUri: subFolderStr,
+            backendUrl: hostedBackendUrl,
+            lastOpened: new Date().toISOString(),
+          });
+        } catch {
+          // Not a Construct project — skip.
+        }
+      }
+    } catch {
+      // Scan failed — fall back to recents only.
+    }
+  }
+  webview.postMessage({ type: 'init', recentProjects: recents });
+}
+
+/** Handles createProject message: folder picker (desktop) or sub-folder creation (hosted). */
 async function handleCreateProject(
   extensionUri: vscode.Uri,
   globalState: vscode.Memento,
   name: string
 ): Promise<void> {
+  if (isHostedMode()) {
+    // Hosted mode: auto-create a sub-folder under the volume root — no folder picker needed.
+    const root = await getHostedProjectsRoot();
+    if (!root) {
+      return;
+    }
+    // Sanitize the project name into a filesystem-safe slug.
+    const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) {
+      return;
+    }
+    const projectFolder = vscode.Uri.joinPath(root, slug);
+    await vscode.workspace.fs.createDirectory(projectFolder);
+
+    // Seed .vscode/settings.json so the extension has backend URLs after openFolder.
+    await seedHostedSettings(projectFolder, name);
+
+    const welcomeUri = vscode.Uri.joinPath(extensionUri, 'resources/WELCOME.md');
+    const welcomeContent = Buffer.from(await vscode.workspace.fs.readFile(welcomeUri)).toString();
+    const hostedCfg = vscode.workspace.getConfiguration('construct.hostedMode');
+    const backendUrl = hostedCfg.get<string>('backendUrl', '');
+    const aslUrl = hostedCfg.get<string>('auxiliaryServiceUrl', '');
+
+    // Repo only used for writeWelcomeFile + initGitRepo — no workspaceState needed here.
+    const repo = new VsCodeProjectRepository(projectFolder);
+    const config = await createProject(repo, name, backendUrl, welcomeContent, aslUrl);
+
+    // Stage config in globalState so the new workspace's activate() can claim it.
+    const pending: PendingProjectConfig = { folderUri: projectFolder.toString(), config };
+    await globalState.update(PENDING_PROJECT_CONFIG_KEY, pending);
+    await trackProject(globalState, name, projectFolder.toString(), backendUrl);
+    vscode.commands.executeCommand('vscode.openFolder', projectFolder);
+    return;
+  }
+
+  // Desktop mode: show native folder picker.
   const folders = await vscode.window.showOpenDialog({
     canSelectFolders: true,
     canSelectFiles: false,
@@ -124,7 +267,11 @@ async function handleRemoveProject(
   folderUri: string
 ): Promise<void> {
   await removeProject(globalState, folderUri);
-  sendRecentProjects(webview, globalState);
+  if (isHostedMode()) {
+    await sendHostedProjects(webview, globalState);
+  } else {
+    sendRecentProjects(webview, globalState);
+  }
 }
 
 /**

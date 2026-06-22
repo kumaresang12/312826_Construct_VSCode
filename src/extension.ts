@@ -13,7 +13,8 @@ import { createChatComposition } from './host/chat-composition';
 import { CLIENT_PURPOSE_CHAT, resolveWorkspaceClient } from './host/runtime';
 import { runStartupBehavior } from './host/startup';
 import type { McpServerConfig } from './mcp/types';
-import { readProject } from './project/manager';
+import { readProject, createProject } from './project/manager';
+import { computeProjectHash } from './project/hash';
 import { trackProject } from './project/recent-projects';
 import { VsCodeProjectRepository } from './project/vscode-repository';
 import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from './project/schema';
@@ -132,6 +133,13 @@ export function activate(context: vscode.ExtensionContext): void {
     .get<string>('authMode', 'keycloak');
   configureHubFetch(syncAuthMode === 'keycloak' ? 'keycloak' : 'apiKey', keycloakAuth, context.secrets);
 
+  // Read hosted-mode backend URL at activation time so it's available
+  // in async webview callbacks even when workspace settings aren't yet
+  // accessible via getConfiguration() (e.g. timing race in code-server).
+  const syncHostedBackendUrl = vscode.workspace
+    .getConfiguration('construct.hostedMode')
+    .get<string>('backendUrl', '');
+
   const getClient = async () =>
     resolveWorkspaceClient(context, workspaceFolder, CLIENT_PURPOSE_CHAT, keycloakAuth);
 
@@ -162,7 +170,9 @@ export function activate(context: vscode.ExtensionContext): void {
     context,
     logChannel,
     getAuthHeaders,
-    keycloakAuth
+    keycloakAuth,
+    syncAuthMode,
+    syncHostedBackendUrl
   );
 
   const treeProvider = new FileTreeProvider(workspaceFolder);
@@ -244,35 +254,79 @@ export function activate(context: vscode.ExtensionContext): void {
         }
 
         const project = await readProject(repo);
-        if (project) {
+
+        // Hosted mode: if no project config exists in workspaceState, check
+        // whether the workspace settings.json pre-seeds the backend URLs
+        // (set by the Docker container's .vscode/settings.json). If so,
+        // run real project initialisation — writes WELCOME.md, runs git init,
+        // and persists the config in workspaceState via the volume so it
+        // survives container restarts.
+        if (!project) {
+          const hostedCfg = vscode.workspace.getConfiguration('construct.hostedMode');
+          const hostedBackendUrl = hostedCfg.get<string>('backendUrl', '');
+          const hostedAslUrl = hostedCfg.get<string>('auxiliaryServiceUrl', '');
+          if (hostedBackendUrl && hostedAslUrl) {
+            const hostedProjectName = hostedCfg.get<string>('projectName', 'Hosted Workspace');
+            try {
+              const welcomeUri = vscode.Uri.joinPath(extensionUri, 'resources/WELCOME.md');
+              const welcomeContent = Buffer.from(
+                await vscode.workspace.fs.readFile(welcomeUri)
+              ).toString();
+              const autoConfig = await createProject(
+                repo,
+                hostedProjectName,
+                hostedBackendUrl,
+                welcomeContent,
+                hostedAslUrl
+              );
+              await repo.writeConfig(autoConfig);
+              logChannel.appendLine('[Construct] Hosted mode: initialised project (WELCOME.md + git init) from workspace settings.');
+            } catch (initErr) {
+              logChannel.appendLine(`[Construct] Hosted mode: project init failed (${toErrorMessage(initErr)}), falling back to config-only.`);
+              // Fallback: at least persist the config so chat still works.
+              const createdAt = new Date().toISOString();
+              const fallbackConfig = {
+                name: hostedProjectName,
+                createdAt,
+                backendUrl: hostedBackendUrl,
+                auxiliaryServiceUrl: hostedAslUrl,
+                projectHash: computeProjectHash(hostedProjectName, createdAt),
+              };
+              await repo.writeConfig(fallbackConfig);
+            }
+          }
+        }
+
+        const resolvedProject = project ?? await readProject(repo);
+        if (resolvedProject) {
           // Wire ASL URL into the auth provider so it can reach the ASL for
           // token operations.  Must happen before any auth call.
-          if (project.auxiliaryServiceUrl) {
-            keycloakAuth.setAslUrl(project.auxiliaryServiceUrl);
+          if (resolvedProject.auxiliaryServiceUrl) {
+            keycloakAuth.setAslUrl(resolvedProject.auxiliaryServiceUrl);
             configureAslFetch(keycloakAuth);
           }
 
           trackProject(
             context.globalState,
-            project.name,
+            resolvedProject.name,
             workspaceFolder.toString(),
-            project.backendUrl
+            resolvedProject.backendUrl
           );
 
           const hubMcpConfig: McpServerConfig = {
             name: 'hub',
             transport: 'http' as const,
-            url: `${project.backendUrl}/mcp`,
+            url: `${resolvedProject.backendUrl}/mcp`,
           };
-          const allMcpConfigs = [hubMcpConfig, ...(project.mcpServers ?? [])];
+          const allMcpConfigs = [hubMcpConfig, ...(resolvedProject.mcpServers ?? [])];
           const failures = await mcpManager.connectAll(allMcpConfigs);
           for (const { name, error } of failures) {
             logChannel.appendLine(`Failed to connect MCP server "${name}": ${error.message}`);
           }
 
-          registerSkillsOnHub(project.backendUrl, logChannel).catch(() => {});
+          registerSkillsOnHub(resolvedProject.backendUrl, logChannel).catch(() => {});
 
-          extensionsViewProvider.setBackendUrl(project.backendUrl);
+          extensionsViewProvider.setBackendUrl(resolvedProject.backendUrl);
         }
       } catch (error) {
         logChannel.appendLine(`Failed to initialize workspace project: ${toErrorMessage(error)}`);

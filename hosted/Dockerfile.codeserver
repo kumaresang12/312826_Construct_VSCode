@@ -1,0 +1,19 @@
+# Builds a code-server image with the Construct extension and workspace settings baked in.
+#
+# Prerequisites:
+#   1. Run `npm run package:hosted` from the repo root — this produces hosted/construct.vsix
+#   2. Then run `docker compose up --build` from the hosted/ folder
+
+FROM codercom/code-server:latest
+
+# Install the packaged Construct extension (node/desktop build).
+COPY construct.vsix /tmp/construct.vsix
+RUN code-server --install-extension /tmp/construct.vsix
+RUN rm -f /tmp/construct.vsix || true
+
+# Pre-create workspace and globalStorage directories owned by the coder user.
+RUN mkdir -p /home/coder/workspace \
+             /home/coder/.local/share/code-server/User/globalStorage
+
+# Copy the default workspace (includes .vscode/settings.json with backend URLs).
+COPY --chown=coder:coder workspace/ /home/coder/workspace/

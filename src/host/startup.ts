@@ -72,6 +72,11 @@ export function runStartupBehavior(
   setTimeout(closeSecondaryPanels, CLOSE_RETRY_DELAY_MS);
 
   if (hasOpenEditors()) {
+    // In hosted mode, always open the chat panel regardless of restored tabs.
+    const hostedCfg = vscode.workspace.getConfiguration('construct.hostedMode');
+    if (hostedCfg.get<string>('backendUrl', '') && openChat) {
+      openChat();
+    }
     return;
   }
 
@@ -80,6 +85,12 @@ export function runStartupBehavior(
       openHome(extensionUri, globalState);
       return;
     }
+
+    // Hosted mode: show WELCOME.md in preview on first boot (it is written by
+    // createProject() during activation). On subsequent boots the file still
+    // exists but the user has already seen it — fall through to the normal
+    // welcome-or-chat logic below which handles both cases correctly.
+
     const welcomeUri = vscode.Uri.joinPath(workspaceFolder, WELCOME_FILE);
     let welcomeExists = false;
     try {

@@ -65,6 +65,11 @@ async function main() {
     outfile: "dist/extension.js",
     external: ["vscode"],
     logLevel: "warning",
+    // Prevent navigator global conflict in newer Node.js (code-server compatibility).
+    // Node 21+ exposes navigator as a built-in global; Zod's schema init checks for
+    // it and throws a PendingMigrationError. Explicitly undefine it for the extension
+    // host bundle so the check is skipped.
+    define: { "navigator": "undefined" },
     plugins: [esbuildProblemMatcherPlugin],
   });
 
