@@ -1,0 +1,20 @@
+{
+  "construct.activityBar.chat": "Construct",
+  "construct.activityBar.extensions": "拡張機能",
+  "construct.view.files": "ファイル",
+  "construct.view.chat": "チャット",
+  "construct.view.extensions": "拡張機能",
+  "construct.command.createProject": "Construct: プロジェクトを作成",
+  "construct.command.openHome": "Construct: ホームを開く",
+  "construct.command.setHubKey": "Construct: Hub キーを設定",
+  "construct.command.openExtensions": "Construct: 拡張機能を開く",
+  "construct.command.openChat": "Construct: チャットを開く",
+  "construct.command.newChat": "新規チャット",
+  "construct.command.switchSession": "チャットセッションを切り替え",
+  "construct.command.setFeatureFlags": "Construct: 機能フラグを設定",
+  "construct.command.signIn": "Construct: サインイン",
+  "construct.command.signOut": "Construct: サインアウト",
+  "construct.command.resetBinding": "Construct: クライアントバインディングをリセット",
+  "construct.command.editProjectSettings": "Construct: プロジェクト設定を編集",
+  "construct.command.showProjectInfo": "Construct: プロジェクト情報を表示"
+}
