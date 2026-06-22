@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     builder_litellm_api_key: str = Field(default="sk-local-test")
     builder_litellm_default_model: str = Field(default="claude-4-6-sonnet")
 
+    # Adaptive Agent Build Service — separate service for Docker builds
+    build_service_url: str = Field(default="http://localhost:8003")
+    agent_registry: str = Field(default="localhost:5000/adaptive-agents")
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
 

@@ -112,23 +112,35 @@ async def create_agent_from_agentcard(
 
 
 @router.post("/build", response_model=models.BuildAgentResponse, status_code=202)
-async def build_agent(request: models.BuildAgentRequest) -> models.BuildAgentResponse:
-    """Build Docker image for an agent using Minikube's Docker.
+async def build_agent(
+    request: models.BuildAgentRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.BuildAgentResponse:
+    """Build Docker image for an agent via Build Service.
+    
+    CRITICAL ISOLATION: ASL never touches agent code on disk.
+    All build operations happen in a separate Build Service process/container.
     
     Prerequisites:
-    - Minikube must be running
-    - eval $(minikube docker-env) must have been run before starting ASL
+    - Agent code must already exist in S3 (from /create endpoint)
+    - S3 path: {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz
+    - Build Service must be running (see auxiliary-services-layer/build-service/)
+    - Docker daemon must be accessible to Build Service
     
     The build process:
-    1. Verifies Minikube Docker environment
-    2. Runs docker build command
-    3. pytest runs during build (in Dockerfile RUN step)
-    4. Returns build logs and status
+    1. ASL generates build_id and constructs image reference
+    2. ASL calls Build Service via HTTP POST /build
+    3. Build Service downloads code from S3 to its own /tmp
+    4. Build Service runs docker build + push
+    5. Build Service returns result to ASL
+    6. ASL returns result to caller
+    
+    This ensures ASL never downloads or interacts with agent code files.
     """
     try:
-        result = builder.build_agent_minikube(
-            agent_folder=request.agent_folder,
-            image_name=request.image_name
+        result = await builder.build_agent_via_service(
+            agent_id=request.agent_id,
+            user_id=token_claims.user_id
         )
         return models.BuildAgentResponse(**result)
     except ValueError as e:

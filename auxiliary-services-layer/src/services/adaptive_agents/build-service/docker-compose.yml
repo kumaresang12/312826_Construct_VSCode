@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  build-service:
+    build: .
+    container_name: adaptive-agent-build-service
+    ports:
+      - "8003:8000"
+    volumes:
+      # Mount Docker socket to allow docker build/push commands
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    # Use host network to allow access to localhost:5000 registry
+    network_mode: host
+    restart: unless-stopped
