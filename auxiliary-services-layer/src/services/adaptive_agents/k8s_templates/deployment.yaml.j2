@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ name }}
+  namespace: {{ namespace }}
+  labels:
+    app: {{ name }}
+    agent-id: {{ agent_id }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ name }}
+  template:
+    metadata:
+      labels:
+        app: {{ name }}
+        agent-id: {{ agent_id }}
+    spec:
+      containers:
+      - name: {{ agent_id }}
+        image: {{ image }}
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: {{ port }}
+          name: http
+          protocol: TCP
+        {% if configmap_name or secret_name %}
+        envFrom:
+        {% if configmap_name %}
+        - configMapRef:
+            name: {{ configmap_name }}
+        {% endif %}
+        {% if secret_name %}
+        - secretRef:
+            name: {{ secret_name }}
+        {% endif %}
+        {% endif %}
+        resources:
+          requests:
+            cpu: "{{ cpu_request }}"
+            memory: "{{ memory_request }}"
+          limits:
+            cpu: "{{ cpu_limit }}"
+            memory: "{{ memory_limit }}"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: {{ port }}
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: {{ port }}
+          initialDelaySeconds: 10
+          periodSeconds: 5

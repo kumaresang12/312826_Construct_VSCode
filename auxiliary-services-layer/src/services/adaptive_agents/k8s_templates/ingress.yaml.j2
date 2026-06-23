@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ name }}-ingress
+  namespace: {{ namespace }}
+  annotations:
+    kubernetes.io/ingress.class: {{ ingress_class }}
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /{{ name }}
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ service_name }}
+            port:
+              number: {{ agent_port }}

@@ -154,15 +154,20 @@ class BuildAgentResponse(BaseModel):
 
 
 class DeployAgentRequest(BaseModel):
-    """Request to deploy an agent to Kubernetes."""
+    """Request to deploy an agent to Kubernetes.
+
+    Starting point: image_name is the full image reference returned by the /build
+    endpoint (e.g. ``localhost:5000/adaptive-agents/<agent_id>:<build_id>`` or an
+    ECR URI).  The agent port is always 8000 — hardcoded in the generated agent
+    template — so callers do not need to supply it.
+    """
 
     agent_id: str = Field(description="Agent ID (used for K8s resource names)")
-    image_name: str | None = Field(default=None, description="Docker image name (must be already built); defaults to the agent folder name")
-    agent_port: int | None = Field(default=None, description="Agent port number; defaults to server.port from the agent's config.json")
+    image_name: str = Field(description="Full Docker image reference with tag (output of /build endpoint)")
     namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
+    deploy_mode: str = Field(default="local", description="Deployment strategy: 'local' (Minikube + port-forward) or 'eks' (ALB Ingress for public access)")
     runtime_secrets: dict[str, str] | None = Field(default=None, description="Runtime secrets for K8s Secret (LLM keys, AWS creds, etc)")
     env_config: dict[str, str] | None = Field(default=None, description="Non-secret environment config for K8s ConfigMap")
-    agent_folder: str | None = Field(default=None, description="Optional: agent folder path to read .env file from (if not using env_config)")
 
     # ── LiteLLM proxy registration ────────────────────────────────────────────
     # After deploy, the agent is registered with a LiteLLM proxy so it can be

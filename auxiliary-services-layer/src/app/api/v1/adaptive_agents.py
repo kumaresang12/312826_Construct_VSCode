@@ -10,7 +10,6 @@ POST /v1/adaptive-agents/download-extract    — download + extract agent tarbal
 """
 
 import logging
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -19,6 +18,21 @@ from services.file_uploads import s3_service
 from services.keycloak.dependency import TokenClaims, get_token_claims
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_dotenv(content: str) -> dict[str, str]:
+    """Parse .env file content into a dict, skipping comments and blank/empty values."""
+    result: dict[str, str] = {}
+    for line in content.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        if key.strip() and value.strip():
+            result[key.strip()] = value.strip()
+    return result
 
 router = APIRouter()
 
@@ -158,49 +172,60 @@ async def build_agent(
 
 
 @router.post("/deploy", response_model=models.DeployAgentResponse, status_code=200)
-async def deploy_agent(request: models.DeployAgentRequest) -> models.DeployAgentResponse:
-    """Deploy an agent to Kubernetes cluster (Minikube).
-    
-    Prerequisites:
-    - Minikube must be running (minikube start)
-    - kubectl must be configured
-    - Agent Docker image must already be built (/build endpoint)
-    
+async def deploy_agent(
+    request: models.DeployAgentRequest,
+    token_claims: TokenClaims = Depends(get_token_claims),
+) -> models.DeployAgentResponse:
+    """Deploy an agent to a Kubernetes cluster.
+
+    Starting point: image_name is the full image reference produced by the
+    /build endpoint (stored in local registry or ECR).  No agent code is read
+    from disk — all config comes from the request payload.
+
     The deployment process:
-    1. Verifies Minikube and kubectl are functional
+    1. Verifies kubectl can reach the cluster
     2. Creates namespace (adaptive-agents by default)
-    3. Creates ConfigMap from .env file (non-secret config)
+    3. Creates ConfigMap from env_config (non-secret config)
     4. Creates Secret from runtime_secrets (credentials)
     5. Creates Kubernetes Deployment
     6. Creates Kubernetes Service (ClusterIP)
-    7. Waits for pod to be ready
-    8. Returns deployment information
-    
-    For local testing, use:
-    kubectl port-forward service/<service_name> 8080:<port> -n <namespace>
+    7. For EKS (DEPLOY_MODE=eks): creates ALB Ingress for public access
+    8. Waits for pod to be ready
+    9. Registers agent with LiteLLM proxy
+    10. Returns deployment information
     """
     try:
-        # Resolve the agent folder, then fill in image_name/agent_port from the
-        # agent's config.json when the caller did not provide them.
-        agent_folder = request.agent_folder or f"{builder.BUILDER_OUTPUT_DIR}/{request.agent_id}"
-
-        image_name = request.image_name
-        agent_port = request.agent_port
-        if image_name is None or agent_port is None:
-            metadata = builder.load_agent_config_json(agent_folder)
-            if image_name is None:
-                image_name = Path(agent_folder).name
-            if agent_port is None:
-                agent_port = metadata["server"]["port"]
+        # If the caller didn't supply runtime_secrets, fetch them from the .env
+        # stored in S3 at create time — the agent needs LLM_MODEL (and possibly
+        # API keys) to start up, and re-sending them every deploy call is bad UX.
+        runtime_secrets = request.runtime_secrets
+        if not runtime_secrets:
+            try:
+                files, _ = s3_service.download_and_extract_agent_tarball(
+                    agent_id=request.agent_id,
+                    user_id=token_claims.user_id,
+                )
+                if ".env" in files:
+                    runtime_secrets = _parse_dotenv(files[".env"])
+                    logger.info(
+                        "Loaded runtime_secrets from S3 .env for agent '%s' (keys: %s)",
+                        request.agent_id,
+                        list(runtime_secrets.keys()),
+                    )
+            except RuntimeError as exc:
+                logger.warning(
+                    "Could not load .env from S3 for agent '%s': %s — deploying without secrets",
+                    request.agent_id,
+                    exc,
+                )
 
         result = await builder.deploy_agent_k8s(
             agent_id=request.agent_id,
-            image_name=image_name,
-            agent_port=agent_port,
+            image_name=request.image_name,
             namespace=request.namespace,
-            runtime_secrets=request.runtime_secrets,
+            deploy_mode=request.deploy_mode,
+            runtime_secrets=runtime_secrets,
             env_config=request.env_config,
-            agent_folder=agent_folder,
             register_to_litellm=request.register_to_litellm,
             litellm_url=request.litellm_url,
             litellm_api_key=request.litellm_api_key,
