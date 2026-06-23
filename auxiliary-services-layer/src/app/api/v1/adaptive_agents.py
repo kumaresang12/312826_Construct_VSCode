@@ -219,7 +219,7 @@ async def deploy_agent(
                     exc,
                 )
 
-        result = await builder.deploy_agent_k8s(
+        result = await builder.deploy_agent_via_service(
             agent_id=request.agent_id,
             image_name=request.image_name,
             namespace=request.namespace,

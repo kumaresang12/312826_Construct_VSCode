@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     build_service_url: str = Field(default="http://localhost:8003")
     agent_registry: str = Field(default="localhost:5000/adaptive-agents")
 
+    # Adaptive Agent Deploy Service — separate service for K8s deployments
+    deploy_service_url: str = Field(default="http://localhost:8004")
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
 

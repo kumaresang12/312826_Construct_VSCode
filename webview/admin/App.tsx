@@ -1115,9 +1115,9 @@ const App: React.FC = () => {
               <div className="build-info">
                 <p><strong>What happens next?</strong></p>
                 <ul>
-                  <li>A Docker image will be built using Minikube's Docker environment</li>
-                  <li>The image will contain your agent's code and dependencies</li>
-                  <li>Once built, continue to the final step to deploy the agent to Kubernetes</li>
+                  <li>The Build Service fetches your agent's code from S3 and builds a Docker image</li>
+                  <li>The image is tagged with a unique build ID and pushed to the registry</li>
+                  <li>Once the image is ready, the Deploy step unlocks automatically</li>
                 </ul>
               </div>
             </div>
@@ -1141,7 +1141,7 @@ const App: React.FC = () => {
 
             <div className="build-section">
               <h3>Deploy to Kubernetes</h3>
-              <p>Deploy the built image to your Minikube cluster. This is the last step of the agent creation cycle.</p>
+              <p>Deploy the built image to your Kubernetes cluster. This is the last step of the agent creation cycle.</p>
 
               <button
                 className="btn-primary"
@@ -1179,9 +1179,10 @@ const App: React.FC = () => {
               <div className="build-info">
                 <p><strong>What happens next?</strong></p>
                 <ul>
-                  <li>The agent image is deployed to the <code>adaptive-agents</code> namespace</li>
-                  <li>A Deployment and ClusterIP Service are created for the agent</li>
-                  <li>Deployment progress is reported in the chat — you can close this panel once it's running</li>
+                  <li>A ConfigMap and Secret are created for the agent's config and credentials</li>
+                  <li>A Deployment and ClusterIP Service are created in the <code>adaptive-agents</code> namespace</li>
+                  <li>The agent is registered with the LiteLLM proxy for model routing</li>
+                  <li>This panel closes automatically once the agent is running</li>
                 </ul>
               </div>
             </div>

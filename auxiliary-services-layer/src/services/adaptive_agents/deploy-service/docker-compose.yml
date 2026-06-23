@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  deploy-service:
+    build: .
+    container_name: adaptive-agent-deploy-service
+    ports:
+      - "8004:8000"
+    volumes:
+      # Mount kubeconfig so the service can reach the local Minikube cluster.
+      # In production (EKS) this is replaced by in-cluster ServiceAccount auth.
+      - ~/.kube:/root/.kube:ro
+    environment:
+      - LITELLM_BASE_URL=${LITELLM_BASE_URL:-http://host.docker.internal:4000}
+      - LITELLM_API_KEY=${LITELLM_API_KEY:-sk-local-test}
+      - K8S_CPU_REQUEST=${K8S_CPU_REQUEST:-100m}
+      - K8S_MEMORY_REQUEST=${K8S_MEMORY_REQUEST:-256Mi}
+      - K8S_CPU_LIMIT=${K8S_CPU_LIMIT:-500m}
+      - K8S_MEMORY_LIMIT=${K8S_MEMORY_LIMIT:-512Mi}
+    # host network so port-forwards can bind on the host interface (local mode)
+    network_mode: host
+    restart: unless-stopped

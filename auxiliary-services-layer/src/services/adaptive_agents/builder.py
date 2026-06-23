@@ -4,22 +4,16 @@ Lifted from POC builder implementation and adapted for ASL integration.
 """
 
 import asyncio
-import atexit
 import json
 import logging
 import os
-import random
 import re
 import shutil
-import socket
-import subprocess
-import time
 from pathlib import Path
 from string import Template
 from typing import Any
 
 import httpx
-from jinja2 import Environment, FileSystemLoader
 
 from app.core.config import settings
 
@@ -34,33 +28,6 @@ ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 # Hardcoded (not configurable) — agents live under tmp/ so they are treated as
 # disposable build artifacts.
 BUILDER_OUTPUT_DIR = "tmp/agents"
-
-# All generated agents listen on this port (hardcoded in the agent template).
-AGENT_DEFAULT_PORT = 8000
-
-# Jinja2 templates for Kubernetes manifests
-K8S_TEMPLATE_DIR = BASE_DIR / "k8s_templates"
-_K8S_JINJA_ENV: Environment | None = None
-
-
-def _get_k8s_jinja_env() -> Environment:
-    global _K8S_JINJA_ENV
-    if _K8S_JINJA_ENV is None:
-        _K8S_JINJA_ENV = Environment(
-            loader=FileSystemLoader(str(K8S_TEMPLATE_DIR)),
-            trim_blocks=True,
-            lstrip_blocks=True,
-            keep_trailing_newline=True,
-        )
-    return _K8S_JINJA_ENV
-
-
-# Default resource requests/limits for deployed agent pods.
-# Sized for a FastAPI + LangGraph agent; adjust per-agent in DeployAgentRequest if needed.
-K8S_CPU_REQUEST = "100m"
-K8S_MEMORY_REQUEST = "256Mi"
-K8S_CPU_LIMIT = "500m"
-K8S_MEMORY_LIMIT = "512Mi"
 
 # Constants
 DEFAULT_CONFIG_VERSION = "1.0"
@@ -776,352 +743,10 @@ async def build_agent_via_service(agent_id: str, user_id: str) -> dict[str, Any]
         raise RuntimeError(f"Build failed: {e}") from e
 
 
-# Persistent kubectl port-forwards that expose deployed agents to a host-side
-# LiteLLM proxy at http://localhost:<local_port>. Keyed by agent_id and kept
-# alive past the deploy request so LiteLLM can keep reaching the agent.
-_AGENT_PORT_FORWARDS: dict[str, tuple[int, subprocess.Popen]] = {}
+# ── Deploy-Service caller ─────────────────────────────────────────────────────
 
 
-def _find_free_local_port() -> int:
-    """Pick a currently-free localhost TCP port."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-def stop_agent_port_forward(agent_id: str) -> None:
-    """Terminate and forget any persistent port-forward for an agent."""
-    from services.kubernetes.k8s_client import stop_port_forward
-
-    entry = _AGENT_PORT_FORWARDS.pop(agent_id, None)
-    if entry is not None:
-        _, proc = entry
-        stop_port_forward(proc)
-        logger.info(f"Stopped persistent port-forward for agent '{agent_id}'")
-
-
-def ensure_agent_port_forward(
-    agent_id: str, service_name: str, namespace: str, agent_port: int
-) -> int:
-    """Establish (or refresh) a persistent kubectl port-forward to an agent's Service.
-
-    The forward is kept alive past the deploy request so a host-side LiteLLM proxy
-    can reach the agent at ``http://localhost:<local_port>``. Re-deploying the same
-    agent tears down the old forward and starts a fresh one.
-
-    Args:
-        agent_id: Agent ID (registry key).
-        service_name: K8s Service name fronting the agent.
-        namespace: K8s namespace.
-        agent_port: Port the agent's Service exposes.
-
-    Returns:
-        The local port bound on the ASL host.
-
-    Raises:
-        RuntimeError: If the port-forward could not be started.
-    """
-    from services.kubernetes.k8s_client import start_port_forward
-
-    # Drop any existing forward for this agent (stale or being redeployed).
-    stop_agent_port_forward(agent_id)
-
-    local_port = _find_free_local_port()
-    proc = start_port_forward(
-        service_name=service_name,
-        local_port=local_port,
-        remote_port=agent_port,
-        namespace=namespace,
-    )
-    if not proc:
-        raise RuntimeError(
-            f"Failed to start persistent port-forward to service '{service_name}'"
-        )
-    _AGENT_PORT_FORWARDS[agent_id] = (local_port, proc)
-    logger.info(
-        f"Persistent port-forward for agent '{agent_id}': "
-        f"localhost:{local_port} -> {service_name}:{agent_port} (ns={namespace})"
-    )
-    return local_port
-
-
-@atexit.register
-def _cleanup_agent_port_forwards() -> None:
-    """Terminate all persistent agent port-forwards on ASL shutdown."""
-    for agent_id in list(_AGENT_PORT_FORWARDS.keys()):
-        stop_agent_port_forward(agent_id)
-
-
-async def _poll_litellm_agent_url(
-    client: httpx.AsyncClient,
-    litellm_url: str,
-    agent_name: str,
-    headers: dict[str, str],
-    timeout: int = 30,
-    interval: float = 2.0,
-) -> str:
-    """Poll GET /v1/agents until the named agent appears with a non-empty url.
-
-    Args:
-        client: Shared httpx async client.
-        litellm_url: LiteLLM proxy base URL (trailing slash already stripped).
-        agent_name: Agent name to locate in the listing.
-        headers: Auth headers for the LiteLLM API.
-        timeout: Max seconds to wait.
-        interval: Seconds between polls.
-
-    Returns:
-        The url stored by LiteLLM for the agent (from agent_card_params.url).
-
-    Raises:
-        RuntimeError: If the agent does not appear with a non-empty url within timeout.
-    """
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        resp = await client.get(f"{litellm_url}/v1/agents", headers=headers)
-        resp.raise_for_status()
-        for agent in resp.json():
-            if agent.get("agent_name") == agent_name:
-                url = (agent.get("agent_card_params") or {}).get("url", "")
-                if url:
-                    return url
-        await asyncio.sleep(interval)
-    raise RuntimeError(
-        f"Agent '{agent_name}' did not appear in LiteLLM /v1/agents with a "
-        f"non-empty url within {timeout}s"
-    )
-
-
-async def register_deployed_agent_litellm(
-    *,
-    probe_url: str,
-    registered_agent_url: str,
-    litellm_url: str,
-    litellm_api_key: str = "",
-    litellm_model_name: str | None = None,
-    health_timeout: int = 120,
-    health_interval: float = 2.0,
-) -> dict[str, Any]:
-    """Register a deployed agent with a LiteLLM proxy server.
-
-    Waits for the agent to become healthy (probed at ``probe_url``), fetches its
-    A2A AgentCard, and registers it with LiteLLM's agent management API
-    (``POST {litellm_url}/v1/agents``). The registration is an upsert: on a
-    uniqueness conflict the existing agent is deleted and re-created.
-
-    Args:
-        probe_url: URL the ASL uses to reach the agent for the health check and
-            AgentCard fetch (typically the persistent port-forward,
-            ``http://localhost:<port>``).
-        registered_agent_url: URL LiteLLM should use to reach the agent (written
-            into the registered AgentCard).
-        litellm_url: Base URL of the LiteLLM proxy.
-        litellm_api_key: Optional Bearer token for the LiteLLM admin API.
-        litellm_model_name: Optional model alias to register; defaults to
-            ``a2a/<agent_name>``.
-        health_timeout: Seconds to wait for the agent to report healthy.
-        health_interval: Seconds between health probes.
-
-    Returns:
-        The LiteLLM registration response JSON.
-
-    Raises:
-        RuntimeError: If the agent never becomes healthy.
-        httpx.HTTPStatusError: If registration ultimately fails.
-    """
-    litellm_url = litellm_url.rstrip("/")
-    probe_url = probe_url.rstrip("/")
-
-    async with httpx.AsyncClient(timeout=15) as client:
-        # Wait for the agent to become healthy.
-        deadline = time.monotonic() + health_timeout
-        while time.monotonic() < deadline:
-            try:
-                health = await client.get(f"{probe_url}/health")
-                if health.status_code == 200 and health.json().get("status") == "ok":
-                    break
-            except Exception:
-                pass
-            await asyncio.sleep(health_interval)
-        else:
-            raise RuntimeError(
-                f"Agent at {probe_url} did not become healthy within {health_timeout}s"
-            )
-
-        # Fetch the A2A AgentCard from the deployed agent.
-        card_resp = await client.get(f"{probe_url}/.well-known/agent-card.json")
-        card_resp.raise_for_status()
-        card = card_resp.json()
-        agent_name = card.get("name", "")
-
-        model_name = litellm_model_name or f"a2a/{agent_name}"
-        headers = {"Authorization": f"Bearer {litellm_api_key}"} if litellm_api_key else {}
-
-        def _payload() -> dict[str, Any]:
-            return {
-                "agent_name": agent_name,
-                "agent_description": card.get("description", ""),
-                "litellm_params": {"model": model_name},
-                "agent_card_params": {
-                    **card,
-                    "url": registered_agent_url.rstrip("/") + "/",
-                },
-            }
-
-        reg = await client.post(
-            f"{litellm_url}/v1/agents", json=_payload(), headers=headers
-        )
-
-        # Upsert: if the agent already exists, delete it and re-create.
-        if reg.status_code not in (200, 201):
-            if (
-                "unique" in reg.text.lower()
-                or "already exists" in reg.text.lower()
-                or reg.status_code == 422
-            ):
-                existing = await client.get(f"{litellm_url}/v1/agents", headers=headers)
-                existing.raise_for_status()
-                existing_id = next(
-                    (
-                        a["agent_id"]
-                        for a in existing.json()
-                        if a.get("agent_name") == agent_name
-                    ),
-                    None,
-                )
-                if existing_id:
-                    await client.delete(
-                        f"{litellm_url}/v1/agents/{existing_id}", headers=headers
-                    )
-                reg = await client.post(
-                    f"{litellm_url}/v1/agents", json=_payload(), headers=headers
-                )
-            reg.raise_for_status()
-
-        # Poll until LiteLLM confirms the agent is visible with a populated url.
-        confirmed_url = await _poll_litellm_agent_url(
-            client=client,
-            litellm_url=litellm_url,
-            agent_name=agent_name,
-            headers=headers,
-        )
-        logger.info(
-            f"✅ Registered agent '{agent_name}' with LiteLLM at {litellm_url} "
-            f"(model={model_name}, url={confirmed_url})"
-        )
-        return {**reg.json(), "registered_agent_url": confirmed_url}
-
-
-def _log_kubectl_context() -> None:
-    """Log the active kubectl context so operators can verify the target cluster."""
-    try:
-        result = subprocess.run(
-            ["kubectl", "config", "current-context"],
-            capture_output=True, text=True, timeout=5,
-        )
-        if result.returncode == 0:
-            logger.info(f"   kubectl context: {result.stdout.strip()}")
-        else:
-            logger.warning("Could not determine kubectl context (is KUBECONFIG set?)")
-    except (subprocess.TimeoutExpired, FileNotFoundError):
-        pass  # verify_kubectl() will surface the real error
-
-
-async def _verify_local_registry_image(image_name: str) -> None:
-    """Verify an image exists in a local Docker registry via the v2 manifest API.
-
-    Uses localhost on the host side even if the image_name contains
-    host.minikube.internal (the K8s-side rewrite).
-    """
-    # Always probe from the host — normalise host.minikube.internal → localhost
-    check_name = image_name.replace("host.minikube.internal", "localhost")
-
-    slash_idx = check_name.find("/")
-    if slash_idx == -1:
-        logger.warning(f"Cannot verify image '{image_name}': no registry host found")
-        return
-
-    registry = check_name[:slash_idx]   # e.g. "localhost:5000"
-    rest = check_name[slash_idx + 1:]   # e.g. "adaptive-agents/my-agent:abc12345"
-
-    if ":" in rest.split("/")[-1]:
-        repo, tag = rest.rsplit(":", 1)
-    else:
-        repo, tag = rest, "latest"
-
-    url = f"http://{registry}/v2/{repo}/manifests/{tag}"
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.head(
-                url,
-                headers={"Accept": "application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"},
-                timeout=10.0,
-            )
-        if resp.status_code == 200:
-            logger.info(f"✅ Image verified in local registry: {image_name}")
-        elif resp.status_code == 404:
-            raise RuntimeError(
-                f"Image not found in local registry: {image_name}\n"
-                f"  Checked: HEAD {url} → 404\n"
-                "  Ensure the /build step completed successfully."
-            )
-        else:
-            logger.warning(f"Registry returned HTTP {resp.status_code} for {url} — proceeding anyway")
-    except httpx.RequestError as exc:
-        logger.warning(f"Could not reach registry to verify '{image_name}': {exc} — proceeding")
-
-
-async def _verify_ecr_image(image_name: str) -> None:
-    """Verify an image exists in ECR via aws ecr describe-images."""
-    slash_idx = image_name.find("/")
-    if slash_idx == -1:
-        logger.warning(f"Cannot verify ECR image '{image_name}': unexpected format")
-        return
-
-    rest = image_name[slash_idx + 1:]
-    repo, tag = rest.rsplit(":", 1) if ":" in rest else (rest, "latest")
-
-    try:
-        result = subprocess.run(
-            [
-                "aws", "ecr", "describe-images",
-                "--repository-name", repo,
-                "--image-ids", f"imageTag={tag}",
-                "--query", "imageDetails[0].imageTags",
-                "--output", "json",
-            ],
-            capture_output=True, text=True, timeout=30,
-        )
-        if result.returncode == 0:
-            logger.info(f"✅ Image verified in ECR: {image_name}")
-        elif "ImageNotFoundException" in result.stderr or "does not exist" in result.stderr:
-            raise RuntimeError(
-                f"Image not found in ECR: {image_name}\n"
-                f"  {result.stderr.strip()}\n"
-                "  Ensure the /build step completed successfully."
-            )
-        else:
-            logger.warning(f"ECR check returned {result.returncode}: {result.stderr.strip()} — proceeding")
-    except FileNotFoundError:
-        logger.warning("aws CLI not found — skipping ECR image verification")
-    except subprocess.TimeoutExpired:
-        logger.warning("ECR image verification timed out — proceeding")
-
-
-async def _verify_image_in_registry(image_name: str) -> None:
-    """Verify the image exists in its registry before applying the K8s Deployment.
-
-    Raises RuntimeError if the image is confirmed absent.
-    Logs a warning (does not raise) if the registry is temporarily unreachable.
-    """
-    logger.info(f"Verifying image exists in registry: {image_name}")
-    if "amazonaws.com" in image_name:
-        await _verify_ecr_image(image_name)
-    else:
-        await _verify_local_registry_image(image_name)
-
-
-async def deploy_agent_k8s(
+async def deploy_agent_via_service(
     agent_id: str,
     image_name: str,
     namespace: str = "adaptive-agents",
@@ -1135,421 +760,68 @@ async def deploy_agent_k8s(
     agent_public_url: str | None = None,
     health_timeout: int = 120,
 ) -> dict[str, Any]:
-    """Deploy agent to a Kubernetes cluster.
+    """Deploy agent to Kubernetes via the Deploy Service.
 
-    Starting point: image_name is a fully-qualified image reference already
-    pushed to the registry (local or ECR) by the /build endpoint.  No agent
-    code is read from disk — all configuration arrives via env_config and
-    runtime_secrets.
-
-    Creates:
-    - ConfigMap from env_config (non-secret config)
-    - Secret from runtime_secrets (credentials)
-    - Deployment using the supplied image reference
-    - Service (ClusterIP) for in-cluster access
-    - Ingress (ALB) when DEPLOY_MODE=eks
+    CRITICAL ISOLATION: ASL never runs kubectl or touches the K8s cluster.
+    All deployment operations happen in a separate Deploy Service
+    process/container that owns kubectl access.
 
     Args:
-        agent_id: Agent ID (used for K8s resource naming)
-        image_name: Full Docker image reference with tag (from /build)
+        agent_id: Agent ID (K8s resource names are derived from this)
+        image_name: Full image reference from the /build endpoint
         namespace: Kubernetes namespace (default: adaptive-agents)
-        deploy_mode: "local" (default) uses port-forward for LiteLLM probe;
-            "eks" creates an ALB Ingress and uses the public hostname.
-        runtime_secrets: Optional runtime secrets (AWS creds, API keys, etc.)
-        env_config: Optional environment config for ConfigMap (non-secret)
-        register_to_litellm: Whether to register the agent with a LiteLLM proxy after deploy
-        litellm_url: LiteLLM proxy base URL (defaults to settings.builder_litellm_base_url)
-        litellm_api_key: Bearer token for the LiteLLM admin API (defaults to settings.builder_litellm_api_key)
-        litellm_model_name: Model alias to register (defaults to 'a2a/<agent_name>')
-        agent_public_url: Optional override for the URL registered with LiteLLM.
-            When omitted the ASL auto-detects the right probe/registration URL
-            based on DEPLOY_MODE.
-        health_timeout: Seconds to wait for the agent to become healthy before registering
+        deploy_mode: "local" (Minikube + port-forward) or "eks" (ALB Ingress)
+        runtime_secrets: Credentials injected as a K8s Secret (LLM keys, etc.)
+        env_config: Non-secret config injected as a K8s ConfigMap
+        register_to_litellm: Whether to register the agent with LiteLLM after deploy
+        litellm_url: LiteLLM proxy base URL
+        litellm_api_key: Bearer token for the LiteLLM admin API
+        litellm_model_name: Model alias to register in LiteLLM
+        agent_public_url: Override for the URL stored in LiteLLM
+        health_timeout: Seconds to wait for pod readiness before registration
 
     Returns:
         Dictionary with deployment_name, service_name, agent_url, registration
 
     Raises:
-        RuntimeError: If kubectl cannot reach the cluster or K8s deployment fails
+        RuntimeError: If the Deploy Service call fails or is unreachable
     """
-    from services.kubernetes.k8s_client import (
-        verify_kubectl,
-        ensure_namespace,
-        wait_for_pod_ready,
-    )
-
-    # Verify kubectl can reach any cluster (Minikube or EKS)
-    if not verify_kubectl():
-        raise RuntimeError("kubectl cannot connect to Kubernetes cluster")
-    _log_kubectl_context()
-
-    # Verify image exists before creating any K8s resources
-    await _verify_image_in_registry(image_name)
-
-    # Ensure namespace exists
-    if not ensure_namespace(namespace):
-        raise RuntimeError(f"Failed to create/verify namespace: {namespace}")
-
-    # Sanitize agent_id for Kubernetes (no underscores allowed in names)
-    # DNS-1035 labels must start with a letter, so prefix with "agent-" if it starts with a digit
-    k8s_name = agent_id.replace("_", "-")
-    if k8s_name[0].isdigit():
-        k8s_name = f"agent-{k8s_name}"
-
-    deployment_name = f"{k8s_name}-deployment"
-    service_name = f"{k8s_name}-service"
-    configmap_name = f"{k8s_name}-config"
-    secret_name = f"{k8s_name}-secret"
-
-    # For Minikube local deploys, pods cannot reach "localhost" on the host machine.
-    # Rewrite the registry hostname to the special Minikube DNS alias so the kubelet
-    # can pull the image from the host-side local registry.
-    # The original image_name is preserved in the response for the caller.
-    k8s_image_name = image_name
-    if deploy_mode == "local" and image_name.startswith("localhost:"):
-        k8s_image_name = image_name.replace("localhost:", "host.minikube.internal:", 1)
-        logger.info(f"   Rewriting image ref for Minikube: {image_name} → {k8s_image_name}")
-
-    logger.info(f"Deploying agent '{agent_id}' to namespace '{namespace}'")
-
-    # Step 1: ConfigMap — non-secret env vars supplied by caller
-    env_data = env_config or {}
-    if env_data:
-        _create_configmap_kubectl(configmap_name, namespace, env_data)
-
-    # Step 2: Secret — credentials supplied by caller
-    secret_data = runtime_secrets or {}
-    if secret_data:
-        _create_secret_kubectl(secret_name, namespace, secret_data)
-
-    # Step 3: Deployment
-    deployment_yaml = _generate_deployment_yaml(
-        name=deployment_name,
-        namespace=namespace,
-        image=k8s_image_name,
-        port=AGENT_DEFAULT_PORT,
-        agent_id=k8s_name,
-        configmap_name=configmap_name if env_data else None,
-        secret_name=secret_name if secret_data else None,
-    )
-    _apply_yaml_kubectl(deployment_yaml)
-
-    # Step 4: Service (ClusterIP)
-    service_yaml = _generate_service_yaml(
-        name=service_name,
-        namespace=namespace,
-        port=AGENT_DEFAULT_PORT,
-        agent_id=k8s_name,
-    )
-    _apply_yaml_kubectl(service_yaml)
-
-    # Step 5: Wait for pod to be ready
-    logger.info("Waiting for pod to be ready...")
-    pod_ready = await wait_for_pod_ready(deployment_name, namespace, timeout=120)
-    if not pod_ready:
-        raise RuntimeError(f"Pod for deployment '{deployment_name}' did not become ready")
-
-    # Step 6: Construct in-cluster agent URL (Service DNS)
-    agent_url = f"http://{service_name}.{namespace}.svc.cluster.local:{AGENT_DEFAULT_PORT}"
-    logger.info(f"✅ Deployed agent '{agent_id}' to Kubernetes")
-    logger.info(f"   Service: {service_name}.{namespace}")
-    logger.info(f"   URL: {agent_url}")
-
-    # Step 7: Register the deployed agent with LiteLLM. Failure is a hard error —
-    # the caller receives a 500 so IH knows the agent is not yet reachable via
-    # the proxy. The K8s resources remain running so a retry is safe.
-    registration: dict[str, Any] = {
-        "status": "skipped",
-        "message": "LiteLLM registration not requested.",
-    }
-    registered_agent_url = ""
-
-    if register_to_litellm:
-        resolved_litellm_url = (litellm_url or settings.builder_litellm_base_url or "").rstrip("/")
-        if not resolved_litellm_url:
-            registration = {
-                "status": "skipped",
-                "message": "No LiteLLM URL configured; skipped registration.",
-            }
-        else:
-            resolved_api_key = (
-                litellm_api_key if litellm_api_key is not None else settings.builder_litellm_api_key
+    logger.info("[DEPLOY] Calling Deploy Service for agent '%s'", agent_id)
+    try:
+        async with httpx.AsyncClient(timeout=600.0) as client:
+            response = await client.post(
+                f"{settings.deploy_service_url}/deploy",
+                json={
+                    "agent_id": agent_id,
+                    "image_name": image_name,
+                    "namespace": namespace,
+                    "deploy_mode": deploy_mode,
+                    "runtime_secrets": runtime_secrets,
+                    "env_config": env_config,
+                    "register_to_litellm": register_to_litellm,
+                    "litellm_url": litellm_url,
+                    "litellm_api_key": litellm_api_key,
+                    "litellm_model_name": litellm_model_name,
+                    "agent_public_url": agent_public_url,
+                    "health_timeout": health_timeout,
+                },
             )
-            try:
-                # deploy_mode is caller-supplied ("local" or "eks")
-
-                if deploy_mode == "eks":
-                    # Step 7a (EKS): create ALB Ingress and use the public hostname
-                    ingress_yaml = _generate_ingress_yaml(
-                        name=k8s_name,
-                        namespace=namespace,
-                        service_name=service_name,
-                        agent_port=AGENT_DEFAULT_PORT,
-                    )
-                    _apply_yaml_kubectl(ingress_yaml)
-                    # Give ALB time to provision
-                    await asyncio.sleep(10)
-                    ingress_host = _get_ingress_host(k8s_name, namespace)
-                    eks_public_url = f"https://{ingress_host}/{k8s_name}"
-                    probe_url = eks_public_url
-                    url_for_litellm = agent_public_url or eks_public_url
-                    logger.info(
-                        f"   Ingress URL: {eks_public_url} (ALB hostname: {ingress_host})"
-                    )
-                else:
-                    # Step 7a (local): persistent port-forward so a host-side LiteLLM
-                    # proxy can reach the agent at http://localhost:<port>.  Kept alive
-                    # past this request; torn down on redeploy or ASL shutdown.
-                    local_port = ensure_agent_port_forward(
-                        agent_id=agent_id,
-                        service_name=service_name,
-                        namespace=namespace,
-                        agent_port=AGENT_DEFAULT_PORT,
-                    )
-                    # Let the forward bind before probing.
-                    await asyncio.sleep(2)
-                    probe_url = f"http://localhost:{local_port}"
-                    url_for_litellm = agent_public_url or probe_url
-                    logger.info(
-                        f"   To test locally: kubectl port-forward service/{service_name} "
-                        f"{local_port}:{AGENT_DEFAULT_PORT} -n {namespace}"
-                    )
-
-                response = await register_deployed_agent_litellm(
-                    probe_url=probe_url,
-                    registered_agent_url=url_for_litellm,
-                    litellm_url=resolved_litellm_url,
-                    litellm_api_key=resolved_api_key or "",
-                    litellm_model_name=litellm_model_name,
-                    health_timeout=health_timeout,
-                )
-                registered_agent_url = response.get("registered_agent_url", "")
-                reg_extra: dict[str, Any] = {"response": response}
-                if deploy_mode != "eks":
-                    reg_extra["local_port"] = local_port  # type: ignore[assignment]
-                registration = {
-                    "status": "registered",
-                    "litellm_url": resolved_litellm_url,
-                    "registered_agent_url": registered_agent_url,
-                    **reg_extra,
-                }
-            except Exception as exc:
-                logger.error(f"LiteLLM registration failed for '{agent_id}': {exc}")
-                if deploy_mode != "eks":
-                    stop_agent_port_forward(agent_id)
-                raise RuntimeError(
-                    f"LiteLLM registration failed for '{agent_id}': {exc}"
-                ) from exc
-
-    return {
-        "image_name": image_name,
-        "deployment_name": deployment_name,
-        "service_name": service_name,
-        "namespace": namespace,
-        "agent_url": agent_url,
-        "registration": registration,
-        "registered_agent_url": registered_agent_url,
-    }
-
-
-def _create_configmap_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
-    """Create Kubernetes ConfigMap using kubectl.
-    
-    Args:
-        name: ConfigMap name
-        namespace: Kubernetes namespace
-        data: Key-value pairs for ConfigMap
-    """
-    # Delete existing ConfigMap if present
-    subprocess.run(
-        ["kubectl", "delete", "configmap", name, "-n", namespace],
-        capture_output=True,
-        timeout=10
-    )
-    
-    # Build kubectl create configmap command
-    cmd = ["kubectl", "create", "configmap", name, "-n", namespace]
-    
-    for key, value in data.items():
-        cmd.extend([f"--from-literal={key}={value}"])
-    
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30
-        )
-        logger.info(f"✅ Created ConfigMap '{name}' in namespace '{namespace}'")
-        
-    except subprocess.CalledProcessError as e:
-        logger.error(f"Failed to create ConfigMap: {e.stderr}")
-        raise RuntimeError(f"Failed to create ConfigMap: {e.stderr}")
-
-
-def _create_secret_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
-    """Create Kubernetes Secret using kubectl.
-    
-    Args:
-        name: Secret name
-        namespace: Kubernetes namespace
-        data: Key-value pairs for Secret
-    """
-    # Delete existing Secret if present
-    subprocess.run(
-        ["kubectl", "delete", "secret", name, "-n", namespace],
-        capture_output=True,
-        timeout=10
-    )
-    
-    # Build kubectl create secret command
-    cmd = ["kubectl", "create", "secret", "generic", name, "-n", namespace]
-    
-    for key, value in data.items():
-        cmd.extend([f"--from-literal={key}={value}"])
-    
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30
-        )
-        logger.info(f"✅ Created Secret '{name}' in namespace '{namespace}' with {len(data)} keys")
-        
-    except subprocess.CalledProcessError as e:
-        logger.error(f"Failed to create Secret: {e.stderr}")
-        raise RuntimeError(f"Failed to create Secret: {e.stderr}")
-
-
-def _generate_deployment_yaml(
-    name: str,
-    namespace: str,
-    image: str,
-    port: int,
-    agent_id: str,
-    configmap_name: str | None = None,
-    secret_name: str | None = None,
-    cpu_request: str = K8S_CPU_REQUEST,
-    memory_request: str = K8S_MEMORY_REQUEST,
-    cpu_limit: str = K8S_CPU_LIMIT,
-    memory_limit: str = K8S_MEMORY_LIMIT,
-) -> str:
-    """Render Kubernetes Deployment YAML from k8s_templates/deployment.yaml.j2."""
-    template = _get_k8s_jinja_env().get_template("deployment.yaml.j2")
-    return template.render(
-        name=name,
-        namespace=namespace,
-        image=image,
-        port=port,
-        agent_id=agent_id,
-        configmap_name=configmap_name,
-        secret_name=secret_name,
-        cpu_request=cpu_request,
-        memory_request=memory_request,
-        cpu_limit=cpu_limit,
-        memory_limit=memory_limit,
-    )
-
-
-def _generate_service_yaml(
-    name: str,
-    namespace: str,
-    port: int,
-    agent_id: str,
-) -> str:
-    """Render Kubernetes Service YAML from k8s_templates/service.yaml.j2."""
-    deployment_name = f"{agent_id}-deployment"
-    template = _get_k8s_jinja_env().get_template("service.yaml.j2")
-    return template.render(
-        name=name,
-        namespace=namespace,
-        port=port,
-        agent_id=agent_id,
-        deployment_name=deployment_name,
-    )
-
-
-def _generate_ingress_yaml(
-    name: str,
-    namespace: str,
-    service_name: str,
-    agent_port: int,
-    ingress_class: str = "alb",
-) -> str:
-    """Render Kubernetes Ingress YAML from k8s_templates/ingress.yaml.j2."""
-    template = _get_k8s_jinja_env().get_template("ingress.yaml.j2")
-    return template.render(
-        name=name,
-        namespace=namespace,
-        service_name=service_name,
-        agent_port=agent_port,
-        ingress_class=ingress_class,
-    )
-
-
-def _get_ingress_host(name: str, namespace: str) -> str:
-    """Retrieve the ALB hostname assigned to an Ingress resource.
-
-    Args:
-        name: Base name used in _generate_ingress_yaml (ingress name = {name}-ingress)
-        namespace: Kubernetes namespace
-
-    Returns:
-        ALB hostname string
-
-    Raises:
-        RuntimeError: If kubectl cannot retrieve the hostname
-    """
-    ingress_name = f"{name}-ingress"
-    try:
-        result = subprocess.run(
-            [
-                "kubectl", "get", "ingress", ingress_name,
-                "-n", namespace,
-                "-o", "jsonpath={.status.loadBalancer.ingress[0].hostname}",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=15,
-        )
-        hostname = result.stdout.strip()
-        if not hostname:
-            raise RuntimeError(
-                f"ALB hostname not yet assigned to ingress '{ingress_name}' — "
-                "the load balancer may still be provisioning"
-            )
-        return hostname
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to get ingress hostname: {e.stderr}") from e
-
-
-def _apply_yaml_kubectl(yaml_content: str) -> None:
-    """Apply Kubernetes YAML using kubectl.
-    
-    Args:
-        yaml_content: YAML manifest as string
-        
-    Raises:
-        RuntimeError: If kubectl apply fails
-    """
-    try:
-        result = subprocess.run(
-            ["kubectl", "apply", "-f", "-"],
-            input=yaml_content,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30
-        )
-        logger.debug(f"kubectl apply output: {result.stdout}")
-        
-    except subprocess.CalledProcessError as e:
-        logger.error(f"Failed to apply YAML: {e.stderr}")
-        raise RuntimeError(f"Failed to apply YAML: {e.stderr}")
+            response.raise_for_status()
+            result = response.json()
+            logger.info("[DEPLOY] ✅ Deploy Service succeeded: deployment=%s", result.get("deployment_name"))
+            return result
+    except httpx.HTTPStatusError as e:
+        error_detail = e.response.text
+        logger.error("[DEPLOY] ❌ Deploy Service returned error: %s", error_detail)
+        raise RuntimeError(f"Deploy Service failed: {error_detail}") from e
+    except httpx.RequestError as e:
+        logger.error("[DEPLOY] ❌ Failed to connect to Deploy Service: %s", e)
+        raise RuntimeError(
+            f"Deploy Service unreachable at {settings.deploy_service_url}: {e}"
+        ) from e
+    except Exception as e:
+        logger.error("[DEPLOY] ❌ Unexpected error calling Deploy Service: %s", e)
+        raise RuntimeError(f"Deploy failed: {e}") from e
 
 
 async def test_agent(
