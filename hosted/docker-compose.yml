@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.codeserver
+      args:
+        VERSION: ${VERSION}
     command:
       - --auth
       - none
@@ -13,7 +15,7 @@ services:
       - "9080:8080"
     volumes:
       # Bind-mount from host — files survive container restarts and are editable on the host too.
-      - /Users/sagar.rijhwani/construct-sample-workspace:/home/coder/workspace
+      - ${WORKSPACE_PATH:-/home/coder/workspace}:/home/coder/workspace
       # Extension globalState (auth tokens, project config) persists across restarts.
       - construct-globalstate:/home/coder/.local/share/code-server/User/globalStorage
     restart: unless-stopped

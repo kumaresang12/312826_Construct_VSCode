@@ -2,7 +2,7 @@
   "name": "construct",
   "displayName": "Construct",
   "description": "AI orchestration frontend for VSCode",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "publisher": "accenture",
   "engines": {
     "vscode": "^1.101.0"
@@ -227,7 +227,7 @@
     "validate-bundles": "node scripts/validate-bundles.js",
     "create-extension": "vsce package --no-dependencies --allow-missing-repository",
     "package:vsix": "pnpm run create-extension",
-    "package:hosted": "npm run package && vsce package --no-dependencies --allow-missing-repository --allow-star-activation --out hosted/construct.vsix"
+    "package:hosted": "npm run package && vsce package --no-dependencies --allow-missing-repository --allow-star-activation --out hosted/construct-$npm_package_version.vsix"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
