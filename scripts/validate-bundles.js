@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const L10N_DIR = path.join(__dirname, '..', 'l10n');
-const LOCALES = ['de', 'es', 'fr', 'it', 'pl', 'pt', 'ru', 'zh-cn'];
+const LOCALES = ['de', 'es', 'fr', 'it', 'ja', 'pl', 'pt', 'ru', 'zh-cn'];
 
 const bundles = LOCALES.map(locale => {
   const file = path.join(L10N_DIR, `bundle.l10n.${locale}.json`);
