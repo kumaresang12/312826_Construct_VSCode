@@ -1423,6 +1423,10 @@ const JOURNEY_ACTION_BUILDERS: Record<
     const m = msg as Extract<JourneyActionMsg, { action: 'resumeWorkflow' }>;
     return { ...base, action: 'resumeWorkflow', nodeId: m.nodeId, label: m.label };
   },
+  refine_adaptive_agent_instruction: (base, _msg) => ({
+    ...base,
+    action: 'refine_adaptive_agent_instruction' as const,
+  }),
 };
 
 const NODE_TYPE_ICONS: Record<string, string> = {
