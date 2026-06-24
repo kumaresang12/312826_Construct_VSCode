@@ -39,14 +39,9 @@ REDIRECT_URI = "vscode://accenture.construct/auth/callback"
 # whose asExternalUri callback contains a build-specific hash and per-request
 # query params (e.g. http://localhost:9080/stable-<hash>/callback?vscode-reqid=N…).
 allowed_env = os.getenv("ALLOWED_REDIRECT_URIS")
-if allowed_env:
-    ALLOWED_REDIRECT_URIS = {u.strip() for u in allowed_env.split(",") if u.strip()}
-else:
-    ALLOWED_REDIRECT_URIS = {
-        REDIRECT_URI,
-        "code-oss://accenture.construct/auth/callback",
-        "http://localhost:9080/*",
-    }
+if not allowed_env:
+    raise RuntimeError("ALLOWED_REDIRECT_URIS environment variable is not set")
+ALLOWED_REDIRECT_URIS = {u.strip() for u in allowed_env.split(",") if u.strip()}
 
 
 def _is_allowed_redirect(uri: str) -> bool:

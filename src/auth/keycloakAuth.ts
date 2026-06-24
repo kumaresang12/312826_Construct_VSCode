@@ -6,31 +6,20 @@
  * to the ASL (Auxiliary Service Layer).  Keycloak URLs, realm names, client IDs
  * and client secrets never exist in the extension.
  *
- * Flow (Desktop VS Code)
- * ----------------------
+ * Flow
+ * ----
  * 1. Extension generates code_verifier + code_challenge locally.
  * 2. Extension → GET  aslUrl/auth/authorize-url → receives base Keycloak auth URL.
  * 3. Extension appends PKCE params, opens system browser.
  * 4. User authenticates → browser → vscode://accenture.construct/auth/callback?code=XXX
- * 5. Extension → POST aslUrl/auth/token {code, code_verifier} → {access_token, …}
+ * 5. Extension → POST aslUrl/auth/token {code, code_verifier, redirect_uri} → {access_token, …}
  * 6. Extension caches construct token in SecretStorage.
  * 7. For IH calls: POST aslUrl/token/exchange {audience} → IH-scoped token.
- *
- * Flow (code-server / hosted mode)
- * ---------------------------------
- * Same as above except steps 3-4 differ. Keycloak percent-encodes the `?` in
- * redirect URIs that already contain query parameters (e.g. `?vscode-reqid=1`
- * added by vscode.env.asExternalUri), causing code-server to return 404.
- * Instead we start a temporary loopback HTTP server and let code-server proxy
- * the Keycloak redirect to it via its `/proxy/{port}/` mechanism — giving a
- * clean redirect URI with no pre-existing query parameters.
  *
  * @module auth/keycloakAuth
  */
 
 import * as crypto from 'crypto';
-import * as http from 'http';
-import * as net from 'net';
 import * as vscode from 'vscode';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -75,25 +64,6 @@ interface PendingAuth {
   redirectUri: string;
   resolve: () => void;
   reject: (err: Error) => void;
-}
-
-// ── Loopback server helpers ────────────────────────────────────────────────────
-
-/**
- * Finds an available local TCP port in the given range.
- * Used to start a temporary OAuth callback server in code-server mode.
- */
-async function _findAvailablePort(start = 10000, end = 10100): Promise<number> {
-  for (let port = start; port <= end; port++) {
-    const available = await new Promise<boolean>((resolve) => {
-      const s = net.createServer();
-      s.once('error', () => resolve(false));
-      s.once('listening', () => s.close(() => resolve(true)));
-      s.listen(port, '127.0.0.1');
-    });
-    if (available) { return port; }
-  }
-  throw new Error('No available local port found for OAuth callback server');
 }
 
 // ── KeycloakAuthProvider ───────────────────────────────────────────────────────
@@ -249,38 +219,19 @@ export class KeycloakAuthProvider {
     }
     const { auth_url: baseUrl } = (await urlResp.json()) as { auth_url: string };
 
-    // Detect code-server: asExternalUri maps http://localhost:{port}/ to a proxy
-    // URL (e.g. http://localhost:9080/proxy/{port}/). On desktop it returns the
-    // URI unchanged. We use this to choose the right callback mechanism.
-    const probePort = await _findAvailablePort();
-    const probeLocal = vscode.Uri.parse(`http://localhost:${probePort}/auth/callback`);
-    const probeExternal = await vscode.env.asExternalUri(probeLocal);
-    const isCodeServer = probeExternal.toString(true) !== probeLocal.toString(true);
-
-    let redirectUri: string;
-    let authPromise: Promise<void>;
-
-    if (isCodeServer) {
-      // code-server: Keycloak percent-encodes '?' in redirect URIs that already
-      // have query parameters (like ?vscode-reqid=1 from asExternalUri on a
-      // vscode:// URI), causing code-server to return 404 on the callback.
-      // Instead we start a loopback HTTP server and use code-server's
-      // /proxy/{port}/ mechanism — the redirect URI has no pre-existing query
-      // parameters so Keycloak appends ?code=...&state=... cleanly.
-      redirectUri = probeExternal.toString(true);
-      authPromise = this._serveLoopbackCallback(probePort, state, codeVerifier, redirectUri);
-    } else {
-      // Desktop VS Code: use the vscode:// URI handler (registered in extension.ts).
-      const callbackUri = await vscode.env.asExternalUri(
-        vscode.Uri.parse(`${vscode.env.uriScheme}://accenture.construct/auth/callback`)
-      );
-      redirectUri = callbackUri.toString(true);
-      // PKCE requires the token-exchange redirect_uri to byte-for-byte match the
-      // authorize redirect_uri, so store it on the pending entry for handleCallback.
-      authPromise = new Promise<void>((resolve, reject) => {
-        this._pending.set(state, { codeVerifier, redirectUri, resolve, reject });
-      });
-    }
+    // Derive the redirect URI via vscode.env.asExternalUri — this works for
+    // both desktop VS Code (returns the vscode:// URI unchanged) and code-server
+    // (returns the hosted HTTPS callback URL). The URI is stored on the pending
+    // entry so it can be forwarded to the ASL at token-exchange time, since
+    // Keycloak requires the token request redirect_uri to exactly match the one
+    // used in the authorization request.
+    const callbackUri = await vscode.env.asExternalUri(
+      vscode.Uri.parse(`${vscode.env.uriScheme}://accenture.construct/auth/callback`)
+    );
+    const redirectUri = callbackUri.toString(true);
+    const authPromise = new Promise<void>((resolve, reject) => {
+      this._pending.set(state, { codeVerifier, redirectUri, resolve, reject });
+    });
 
     // Append PKCE and state parameters (extension owns these)
     const authUrl = new URL(baseUrl);
@@ -307,69 +258,6 @@ export class KeycloakAuthProvider {
     );
 
     await Promise.race([authPromise, timeoutPromise]);
-  }
-
-  /**
-   * Starts a temporary local HTTP server to receive the OAuth authorization
-   * code callback in code-server mode.
-   *
-   * Code-server proxies `http://localhost:9080/proxy/{port}/auth/callback`
-   * to `http://localhost:{port}/auth/callback`, so Keycloak can redirect to
-   * a clean URL without pre-existing query parameters.
-   */
-  private _serveLoopbackCallback(
-    port: number,
-    expectedState: string,
-    codeVerifier: string,
-    redirectUri: string,
-  ): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      const server = http.createServer((req, res) => {
-        const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-
-        const code = url.searchParams.get('code');
-        const state = url.searchParams.get('state');
-        const error = url.searchParams.get('error');
-        const errorDescription = url.searchParams.get('error_description');
-
-        // Ignore requests that aren't OAuth callbacks (e.g. favicon).
-        if (!code && !error) {
-          res.writeHead(404);
-          res.end();
-          return;
-        }
-
-        // Respond immediately so the browser shows a friendly page.
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(
-          '<!DOCTYPE html><html><body style="font-family:sans-serif;text-align:center;padding:3rem">' +
-          '<h2>Authentication complete</h2>' +
-          '<p>You can close this tab and return to Construct.</p>' +
-          '<script>window.close();</script>' +
-          '</body></html>',
-        );
-        server.close();
-
-        if (error || !code) {
-          reject(new Error(errorDescription ?? error ?? 'No authorization code received'));
-          return;
-        }
-        if (state !== expectedState) {
-          reject(new Error('OAuth state mismatch — possible CSRF. Please try signing in again.'));
-          return;
-        }
-
-        void this._exchangeCodeViaAsl(code, codeVerifier, redirectUri)
-          .then((tokens) => this._storeTokens(tokens))
-          .then(() => resolve())
-          .catch((err: unknown) => reject(err instanceof Error ? err : new Error(String(err))));
-      });
-
-      // Listen on all interfaces so code-server's proxy can reach us regardless
-      // of whether it connects via 127.0.0.1 (IPv4) or ::1 (IPv6 loopback).
-      server.listen(port);
-      server.on('error', (err) => reject(err));
-    });
   }
 
   /**
