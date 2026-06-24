@@ -195,26 +195,32 @@ async def deploy_agent(
     10. Returns deployment information
     """
     try:
-        # If the caller didn't supply runtime_secrets, fetch them from the .env
+        # If the caller didn't supply runtime_secrets or env_config, fetch them from the .env
         # stored in S3 at create time — the agent needs LLM_MODEL (and possibly
         # API keys) to start up, and re-sending them every deploy call is bad UX.
         runtime_secrets = request.runtime_secrets
-        if not runtime_secrets:
+        env_config = request.env_config
+        if not runtime_secrets or not env_config:
             try:
                 files, _ = s3_service.download_and_extract_agent_tarball(
                     agent_id=request.agent_id,
                     user_id=token_claims.user_id,
                 )
                 if ".env" in files:
-                    runtime_secrets = _parse_dotenv(files[".env"])
+                    env_vars = _parse_dotenv(files[".env"])
+                    # Use env_vars for both runtime_secrets and env_config if not provided by caller
+                    if not runtime_secrets:
+                        runtime_secrets = env_vars
+                    if not env_config:
+                        env_config = env_vars
                     logger.info(
-                        "Loaded runtime_secrets from S3 .env for agent '%s' (keys: %s)",
+                        "Loaded env config from S3 .env for agent '%s' (keys: %s)",
                         request.agent_id,
-                        list(runtime_secrets.keys()),
+                        list(env_vars.keys()),
                     )
             except RuntimeError as exc:
                 logger.warning(
-                    "Could not load .env from S3 for agent '%s': %s — deploying without secrets",
+                    "Could not load .env from S3 for agent '%s': %s — deploying without config",
                     request.agent_id,
                     exc,
                 )
@@ -225,7 +231,7 @@ async def deploy_agent(
             namespace=request.namespace,
             deploy_mode=request.deploy_mode,
             runtime_secrets=runtime_secrets,
-            env_config=request.env_config,
+            env_config=env_config,
             register_to_litellm=request.register_to_litellm,
             litellm_url=request.litellm_url,
             litellm_api_key=request.litellm_api_key,
