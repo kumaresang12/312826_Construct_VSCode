@@ -14,6 +14,7 @@ Architecture:
 import base64
 import logging
 import os
+import shlex
 import subprocess
 import tarfile
 import tempfile
@@ -46,6 +47,52 @@ class BuildResponse(BaseModel):
     image_ref: str = Field(description="Full image reference that was built")
     build_id: str = Field(description="Build ID extracted from tag")
     build_output: str = Field(description="Combined build and push output")
+
+
+# ── Build command configuration ─────────────────────────────────────────────
+# Controlled entirely via environment variables — no code changes needed.
+#
+# BUILD_CMD_TEMPLATE : command to build the image.
+#                      Placeholders: {image_ref}  {build_context}  {s3_bucket}  {s3_key}
+# PUSH_CMD_TEMPLATE  : command to push the image.
+#                      Placeholder:  {image_ref}
+#                      Set to empty string when the build command already pushes.
+#
+# Defaults (set in .env for local dev, overridden in K8s ConfigMap/env for production):
+#   BUILD_CMD_TEMPLATE=docker build -t {image_ref} {build_context}
+#   PUSH_CMD_TEMPLATE=docker push {image_ref}
+BUILD_CMD_TEMPLATE = os.environ["BUILD_CMD_TEMPLATE"]
+PUSH_CMD_TEMPLATE = os.environ["PUSH_CMD_TEMPLATE"]
+
+
+def _run_build_cmd(image_ref: str, build_context: str, s3_bucket: str, s3_key: str) -> str:
+    cmd = BUILD_CMD_TEMPLATE.format(
+        image_ref=image_ref,
+        build_context=build_context,
+        s3_bucket=s3_bucket,
+        s3_key=s3_key,
+    )
+    logger.info(f"[BUILD] Build command: {cmd}")
+    result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        logger.error(f"[BUILD] ❌ Build failed:\n{result.stderr}")
+        raise RuntimeError(f"Build failed: {result.stderr}")
+    logger.info("[BUILD] ✅ Build completed")
+    return f"{result.stdout}\n{result.stderr}"
+
+
+def _run_push_cmd(image_ref: str) -> str:
+    if not PUSH_CMD_TEMPLATE.strip():
+        logger.info("[BUILD] PUSH_CMD_TEMPLATE is empty — push was handled by build command")
+        return ""
+    cmd = PUSH_CMD_TEMPLATE.format(image_ref=image_ref)
+    logger.info(f"[BUILD] Push command: {cmd}")
+    result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        logger.error(f"[BUILD] ❌ Push failed:\n{result.stderr}")
+        raise RuntimeError(f"Push failed: {result.stderr}")
+    logger.info("[BUILD] ✅ Push completed")
+    return f"{result.stdout}\n{result.stderr}"
 
 
 def is_local_registry(image_ref: str) -> bool:
@@ -156,57 +203,37 @@ async def build_agent(request: BuildRequest):
             
             logger.info(f"[BUILD] ✅ Extracted tarball, Dockerfile found")
             
-            # Step 3: Docker build
-            logger.info(f"[BUILD] Running docker build -t {request.image_ref} {build_context}")
-            
-            build_result = subprocess.run(
-                ["docker", "build", "-t", request.image_ref, str(build_context)],
-                capture_output=True,
-                text=True,
-                timeout=600  # 10 minute timeout
-            )
-            
-            if build_result.returncode != 0:
-                logger.error(f"[BUILD] ❌ Docker build failed:\n{build_result.stderr}")
-                raise RuntimeError(f"Docker build failed: {build_result.stderr}")
-            
-            logger.info(f"[BUILD] ✅ Docker build completed successfully")
-            
-            # Step 4: Authenticate to ECR if needed
+            # Step 3: Authenticate to ECR if needed
             auth_output = ""
             if not is_local_registry(request.image_ref):
                 logger.info("[BUILD] Remote registry detected, authenticating to ECR")
                 auth_output = authenticate_ecr()
             else:
-                logger.info("[BUILD] Local registry detected, skipping ECR auth")
-            
-            # Step 5: Push to registry
-            logger.info(f"[BUILD] Pushing image to registry: {request.image_ref}")
-            
-            push_result = subprocess.run(
-                ["docker", "push", request.image_ref],
-                capture_output=True,
-                text=True,
-                timeout=600  # 10 minute timeout
+                logger.info("[BUILD] Local registry, skipping ECR auth")
+
+            # Step 4: Build (and optionally push) via configured command / script
+            logger.info(f"[BUILD] Starting build for {request.image_ref}")
+            build_output = _run_build_cmd(
+                image_ref=request.image_ref,
+                build_context=str(build_context),
+                s3_bucket=request.s3_bucket,
+                s3_key=request.s3_key,
             )
-            
-            if push_result.returncode != 0:
-                logger.error(f"[BUILD] ❌ Docker push failed:\n{push_result.stderr}")
-                raise RuntimeError(f"Docker push failed: {push_result.stderr}")
-            
-            logger.info(f"[BUILD] ✅ Image pushed successfully to registry")
-            
+
+            # Step 5: Push (skipped when build cmd/script already pushed)
+            push_output = _run_push_cmd(request.image_ref)
+
             # Extract build_id from tag
             build_id = request.image_ref.split(":")[-1] if ":" in request.image_ref else "latest"
-            
+
             # Combine all output for debugging
             combined_output = (
                 "=== BUILD OUTPUT ===\n"
-                f"{build_result.stdout}\n{build_result.stderr}\n"
+                f"{build_output}\n"
                 "=== AUTH OUTPUT ===\n"
                 f"{auth_output}\n"
                 "=== PUSH OUTPUT ===\n"
-                f"{push_result.stdout}\n{push_result.stderr}"
+                f"{push_output}"
             )
             
             logger.info(f"[BUILD] ✅ Build complete: {request.image_ref}")
