@@ -76,7 +76,8 @@ def _run_build_cmd(image_ref: str, build_context: str, s3_bucket: str, s3_key: s
     result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=600)
     if result.returncode != 0:
         logger.error(f"[BUILD] ❌ Build failed:\n{result.stderr}")
-        raise RuntimeError(f"Build failed: {result.stderr}")
+        # Include stdout too — docker build sends layer output (e.g. pytest results) to stdout
+        raise RuntimeError(f"Build failed: {result.stdout}\n{result.stderr}")
     logger.info("[BUILD] ✅ Build completed")
     return f"{result.stdout}\n{result.stderr}"
 

@@ -579,7 +579,16 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
         _create_configmap_kubectl(configmap_name, request.namespace, env_data)
 
     # Secret
-    secret_data = request.runtime_secrets or {}
+    secret_data = dict(request.runtime_secrets or {})
+    if request.deploy_mode == "local" and "LLM_API_BASE" in secret_data:
+        original = secret_data["LLM_API_BASE"]
+        if "localhost" in original:
+            secret_data["LLM_API_BASE"] = original.replace("localhost", "host.minikube.internal", 1)
+            logger.info(
+                "[DEPLOY] Rewrote LLM_API_BASE for Minikube: %s → %s",
+                original,
+                secret_data["LLM_API_BASE"],
+            )
     if secret_data:
         _create_secret_kubectl(secret_name, request.namespace, secret_data)
 
