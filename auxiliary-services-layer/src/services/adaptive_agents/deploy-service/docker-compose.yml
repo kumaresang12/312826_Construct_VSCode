@@ -4,15 +4,23 @@ services:
   deploy-service:
     build: .
     container_name: adaptive-agent-deploy-service
-    ports:
-      - "8004:8000"
     volumes:
       # Mount kubeconfig so the service can reach the local Minikube cluster.
       # In production (EKS) this is replaced by in-cluster ServiceAccount auth.
       - ~/.kube:/root/.kube:ro
+      # Minikube certs are referenced by absolute path in kubeconfig, so mount
+      # them at the same path they appear on the host.
+      - ~/.minikube:/Users/raksha.ramkumar/.minikube:ro
     environment:
       - LITELLM_BASE_URL=${LITELLM_BASE_URL:-http://host.docker.internal:4000}
       - LITELLM_API_KEY=${LITELLM_API_KEY:-sk-local-test}
+      # Deploy command templates — swap these to change the deployment backend.
+      - DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=${DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE:-kubectl apply -f -}
+      - DEPLOY_WAIT_READY_CMD_TEMPLATE=${DEPLOY_WAIT_READY_CMD_TEMPLATE:-kubectl wait --for=condition=ready pod --selector=app={name} --namespace={namespace} --timeout={timeout}s}
+      - DEPLOY_GET_URL_CMD_TEMPLATE=${DEPLOY_GET_URL_CMD_TEMPLATE:-kubectl get ingress {name}-ingress -n {namespace} -o jsonpath={.status.loadBalancer.ingress[0].hostname}}
+      - DEPLOY_VERIFY_CMD_TEMPLATE=${DEPLOY_VERIFY_CMD_TEMPLATE:-kubectl cluster-info}
+      - DEPLOY_PORT_FORWARD_CMD_TEMPLATE=${DEPLOY_PORT_FORWARD_CMD_TEMPLATE:-kubectl port-forward service/{service_name} {local_port}:{remote_port} --namespace={namespace}}
+      # Workload resource sizing (K8S_ prefix kept for backwards compatibility).
       - K8S_CPU_REQUEST=${K8S_CPU_REQUEST:-100m}
       - K8S_MEMORY_REQUEST=${K8S_MEMORY_REQUEST:-256Mi}
       - K8S_CPU_LIMIT=${K8S_CPU_LIMIT:-500m}

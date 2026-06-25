@@ -1,21 +1,28 @@
 """
-Deploy Service - Handles Kubernetes deployment of adaptive agents.
+Deploy Service - Handles deployment of adaptive agents.
 
 Called by ASL but runs as a separate process/container with its own
-kubectl access. ASL has no knowledge of Kubernetes — only this service does.
+deploy-target access. ASL has no knowledge of the deployment platform —
+only this service does.
 
 Architecture:
   ASL calls POST /deploy with agent_id, image_name, and config
-  This service creates K8s Deployment, Service, (Ingress), registers with LiteLLM
+  This service creates the workload, registers with LiteLLM
   Returns deployment result to ASL
+
+The deployment platform (Kubernetes, ECS, Nomad, …) is selected entirely
+via environment variables — no code changes needed to swap backends.
 """
 
 import asyncio
 import atexit
+import base64
 import logging
 import os
+import shlex
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -37,24 +44,73 @@ app = FastAPI(title="Adaptive Agent Deploy Service", version="0.1.0")
 
 AGENT_DEFAULT_PORT = 8000
 
-K8S_TEMPLATE_DIR = Path(__file__).resolve().parent / "k8s_templates"
-_K8S_JINJA_ENV: Environment | None = None
-
-K8S_CPU_REQUEST = os.getenv("K8S_CPU_REQUEST", "100m")
-K8S_MEMORY_REQUEST = os.getenv("K8S_MEMORY_REQUEST", "256Mi")
-K8S_CPU_LIMIT = os.getenv("K8S_CPU_LIMIT", "500m")
-K8S_MEMORY_LIMIT = os.getenv("K8S_MEMORY_LIMIT", "512Mi")
-
 # Persistent port-forwards: agent_id → (local_port, Popen).
 # Only used in local/Minikube mode where LiteLLM runs on the host.
 _AGENT_PORT_FORWARDS: dict[str, tuple[int, subprocess.Popen]] = {}
+
+
+# ── Deploy command configuration ──────────────────────────────────────────────
+# Controlled entirely via environment variables — no code changes needed.
+#
+# DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE
+#   Command to apply a workload manifest.
+#   Use "-" at the end for stdin: "kubectl apply -f -"
+#   Or use {manifest_file} placeholder for file-based tools:
+#     "aws ecs register-task-definition --cli-input-json {manifest_file}"
+#
+# DEPLOY_WAIT_READY_CMD_TEMPLATE
+#   Command to poll for workload readiness.  Called in a retry loop.
+#   Placeholders: {name}  {namespace}  {timeout}
+#   e.g. "kubectl wait --for=condition=ready pod --selector=app={name} --namespace={namespace} --timeout={timeout}s"
+#
+# DEPLOY_GET_URL_CMD_TEMPLATE
+#   Command to retrieve the public URL of the deployed workload.
+#   Placeholders: {name}  {namespace}
+#   e.g. "kubectl get ingress {name}-ingress -n {namespace} -o jsonpath={.status.loadBalancer.ingress[0].hostname}"
+#
+# DEPLOY_VERIFY_CMD_TEMPLATE  (optional, default "" = skip)
+#   Command to verify connectivity to the deploy target before proceeding.
+#   e.g. "kubectl cluster-info"
+#
+# DEPLOY_PORT_FORWARD_CMD_TEMPLATE  (optional, default "" = skip; only used in local mode)
+#   Command to open a port-forward to a running workload.
+#   Placeholders: {service_name}  {local_port}  {remote_port}  {namespace}
+#   e.g. "kubectl port-forward service/{service_name} {local_port}:{remote_port} --namespace={namespace}"
+#
+# DEPLOY_TEMPLATE_DIR  (optional, default = bundled k8s_templates/)
+#   Path to the Jinja2 manifest template directory.
+#
+# Defaults (set in .env for local dev, overridden in K8s ConfigMap for production):
+#   DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=kubectl apply -f -
+#   DEPLOY_WAIT_READY_CMD_TEMPLATE=kubectl wait --for=condition=ready pod --selector=app={name} --namespace={namespace} --timeout={timeout}s
+#   DEPLOY_GET_URL_CMD_TEMPLATE=kubectl get ingress {name}-ingress -n {namespace} -o jsonpath={.status.loadBalancer.ingress[0].hostname}
+#   DEPLOY_VERIFY_CMD_TEMPLATE=kubectl cluster-info
+#   DEPLOY_PORT_FORWARD_CMD_TEMPLATE=kubectl port-forward service/{service_name} {local_port}:{remote_port} --namespace={namespace}
+#   DEPLOY_TEMPLATE_DIR=<bundled k8s_templates>
+DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE = os.environ["DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE"]
+DEPLOY_WAIT_READY_CMD_TEMPLATE = os.environ["DEPLOY_WAIT_READY_CMD_TEMPLATE"]
+DEPLOY_GET_URL_CMD_TEMPLATE = os.environ["DEPLOY_GET_URL_CMD_TEMPLATE"]
+DEPLOY_VERIFY_CMD_TEMPLATE = os.environ.get("DEPLOY_VERIFY_CMD_TEMPLATE", "")
+DEPLOY_PORT_FORWARD_CMD_TEMPLATE = os.environ.get("DEPLOY_PORT_FORWARD_CMD_TEMPLATE", "")
+
+DEPLOY_TEMPLATE_DIR = Path(
+    os.environ.get("DEPLOY_TEMPLATE_DIR", str(Path(__file__).resolve().parent / "k8s_templates"))
+)
+
+# Workload resource sizing — env var names kept for backwards compatibility.
+WORKLOAD_CPU_REQUEST = os.getenv("K8S_CPU_REQUEST", "100m")
+WORKLOAD_MEMORY_REQUEST = os.getenv("K8S_MEMORY_REQUEST", "256Mi")
+WORKLOAD_CPU_LIMIT = os.getenv("K8S_CPU_LIMIT", "500m")
+WORKLOAD_MEMORY_LIMIT = os.getenv("K8S_MEMORY_LIMIT", "512Mi")
+
+_JINJA_ENV: Environment | None = None
 
 
 # ── HTTP Models ───────────────────────────────────────────────────────────────
 
 
 class DeployRequest(BaseModel):
-    agent_id: str = Field(description="Agent ID (used for K8s resource names)")
+    agent_id: str = Field(description="Agent ID (used for resource names)")
     image_name: str = Field(description="Full Docker image reference with tag (from /build)")
     namespace: str = Field(default="adaptive-agents")
     deploy_mode: str = Field(
@@ -84,19 +140,19 @@ class DeployResponse(BaseModel):
 # ── Jinja2 template env ───────────────────────────────────────────────────────
 
 
-def _get_k8s_jinja_env() -> Environment:
-    global _K8S_JINJA_ENV
-    if _K8S_JINJA_ENV is None:
-        _K8S_JINJA_ENV = Environment(
-            loader=FileSystemLoader(str(K8S_TEMPLATE_DIR)),
+def _get_jinja_env() -> Environment:
+    global _JINJA_ENV
+    if _JINJA_ENV is None:
+        _JINJA_ENV = Environment(
+            loader=FileSystemLoader(str(DEPLOY_TEMPLATE_DIR)),
             trim_blocks=True,
             lstrip_blocks=True,
             keep_trailing_newline=True,
         )
-    return _K8S_JINJA_ENV
+    return _JINJA_ENV
 
 
-# ── K8s YAML generation ───────────────────────────────────────────────────────
+# ── Manifest generation (Jinja2) ──────────────────────────────────────────────
 
 
 def _generate_deployment_yaml(
@@ -107,12 +163,12 @@ def _generate_deployment_yaml(
     agent_id: str,
     configmap_name: str | None = None,
     secret_name: str | None = None,
-    cpu_request: str = K8S_CPU_REQUEST,
-    memory_request: str = K8S_MEMORY_REQUEST,
-    cpu_limit: str = K8S_CPU_LIMIT,
-    memory_limit: str = K8S_MEMORY_LIMIT,
+    cpu_request: str = WORKLOAD_CPU_REQUEST,
+    memory_request: str = WORKLOAD_MEMORY_REQUEST,
+    cpu_limit: str = WORKLOAD_CPU_LIMIT,
+    memory_limit: str = WORKLOAD_MEMORY_LIMIT,
 ) -> str:
-    return _get_k8s_jinja_env().get_template("deployment.yaml.j2").render(
+    return _get_jinja_env().get_template("deployment.yaml.j2").render(
         name=name,
         namespace=namespace,
         image=image,
@@ -128,7 +184,7 @@ def _generate_deployment_yaml(
 
 
 def _generate_service_yaml(name: str, namespace: str, port: int, agent_id: str) -> str:
-    return _get_k8s_jinja_env().get_template("service.yaml.j2").render(
+    return _get_jinja_env().get_template("service.yaml.j2").render(
         name=name,
         namespace=namespace,
         port=port,
@@ -144,7 +200,7 @@ def _generate_ingress_yaml(
     agent_port: int,
     ingress_class: str = "alb",
 ) -> str:
-    return _get_k8s_jinja_env().get_template("ingress.yaml.j2").render(
+    return _get_jinja_env().get_template("ingress.yaml.j2").render(
         name=name,
         namespace=namespace,
         service_name=service_name,
@@ -153,147 +209,198 @@ def _generate_ingress_yaml(
     )
 
 
-# ── kubectl helpers ───────────────────────────────────────────────────────────
+def _generate_namespace_yaml(namespace: str) -> str:
+    return _get_jinja_env().get_template("namespace.yaml.j2").render(namespace=namespace)
 
 
-def _apply_yaml_kubectl(yaml_content: str) -> None:
+def _generate_configmap_yaml(name: str, namespace: str, data: dict[str, str]) -> str:
+    return _get_jinja_env().get_template("configmap.yaml.j2").render(
+        name=name,
+        namespace=namespace,
+        items=data,
+    )
+
+
+def _generate_secret_yaml(name: str, namespace: str, data: dict[str, str]) -> str:
+    encoded = {k: base64.b64encode(v.encode()).decode() for k, v in data.items()}
+    return _get_jinja_env().get_template("secret.yaml.j2").render(
+        name=name,
+        namespace=namespace,
+        items=encoded,
+    )
+
+
+# ── Command runner functions ──────────────────────────────────────────────────
+# These mirror the pattern from the build-service: format the env var template
+# with placeholders then execute via subprocess.  No tool names are hardcoded.
+
+
+def _run_apply_manifest(yaml_content: str) -> None:
+    """Apply a manifest.  Supports stdin ("-f -") and file-based ("{manifest_file}") modes."""
+    cmd_template = DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE
+    try:
+        if "{manifest_file}" in cmd_template:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
+                f.write(yaml_content)
+                manifest_file = f.name
+            try:
+                cmd = cmd_template.format(manifest_file=manifest_file)
+                subprocess.run(shlex.split(cmd), capture_output=True, text=True, check=True, timeout=30)
+            finally:
+                os.unlink(manifest_file)
+        else:
+            subprocess.run(
+                shlex.split(cmd_template),
+                input=yaml_content,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=30,
+            )
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(f"Manifest apply failed: {e.stderr}") from e
+
+
+def _run_verify() -> bool:
+    """Verify connectivity to the deploy target.  Returns True if ok or check is skipped."""
+    if not DEPLOY_VERIFY_CMD_TEMPLATE.strip():
+        logger.info("[DEPLOY] DEPLOY_VERIFY_CMD_TEMPLATE is empty — skipping connectivity check")
+        return True
     try:
         subprocess.run(
-            ["kubectl", "apply", "-f", "-"],
-            input=yaml_content,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30,
+            shlex.split(DEPLOY_VERIFY_CMD_TEMPLATE),
+            capture_output=True, text=True, check=True, timeout=10,
         )
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"kubectl apply failed: {e.stderr}") from e
-
-
-def _create_configmap_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
-    subprocess.run(
-        ["kubectl", "delete", "configmap", name, "-n", namespace],
-        capture_output=True,
-        timeout=10,
-    )
-    cmd = ["kubectl", "create", "configmap", name, "-n", namespace]
-    for key, value in data.items():
-        cmd.append(f"--from-literal={key}={value}")
-    try:
-        subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=30)
-        logger.info("✅ Created ConfigMap '%s' in namespace '%s'", name, namespace)
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to create ConfigMap: {e.stderr}") from e
-
-
-def _create_secret_kubectl(name: str, namespace: str, data: dict[str, str]) -> None:
-    subprocess.run(
-        ["kubectl", "delete", "secret", name, "-n", namespace],
-        capture_output=True,
-        timeout=10,
-    )
-    cmd = ["kubectl", "create", "secret", "generic", name, "-n", namespace]
-    for key, value in data.items():
-        cmd.append(f"--from-literal={key}={value}")
-    try:
-        subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=30)
-        logger.info("✅ Created Secret '%s' in '%s' with %d keys", name, namespace, len(data))
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to create Secret: {e.stderr}") from e
-
-
-def _ensure_namespace(namespace: str) -> None:
-    result = subprocess.run(
-        ["kubectl", "get", "namespace", namespace],
-        capture_output=True,
-        timeout=5,
-    )
-    if result.returncode != 0:
-        subprocess.run(
-            ["kubectl", "create", "namespace", namespace],
-            capture_output=True,
-            check=True,
-            timeout=10,
-        )
-        logger.info("✅ Created namespace '%s'", namespace)
-
-
-def _verify_kubectl() -> bool:
-    try:
-        result = subprocess.run(
-            ["kubectl", "cluster-info"],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=10,
-        )
-        return "Kubernetes" in result.stdout
+        return True
     except Exception:
         return False
 
 
-def _log_kubectl_context() -> None:
-    try:
-        result = subprocess.run(
-            ["kubectl", "config", "current-context"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode == 0:
-            logger.info("   kubectl context: %s", result.stdout.strip())
-    except Exception:
-        pass
+def _run_ensure_namespace(namespace: str) -> None:
+    """Ensure the target namespace/group exists (idempotent apply)."""
+    _run_apply_manifest(_generate_namespace_yaml(namespace))
+    logger.info("✅ Namespace '%s' ensured", namespace)
 
 
-async def _wait_for_pod_ready(deployment_name: str, namespace: str, timeout: int = 120) -> bool:
+async def _wait_for_ready(name: str, namespace: str, timeout: int = 120) -> bool:
+    """Poll for workload readiness using the configured wait command."""
+    if not DEPLOY_WAIT_READY_CMD_TEMPLATE.strip():
+        logger.info("[DEPLOY] DEPLOY_WAIT_READY_CMD_TEMPLATE is empty — skipping readiness check")
+        return True
     start = time.time()
     while time.time() - start < timeout:
         try:
+            cmd = DEPLOY_WAIT_READY_CMD_TEMPLATE.format(name=name, namespace=namespace, timeout=10)
             result = subprocess.run(
-                [
-                    "kubectl", "wait", "--for=condition=ready", "pod",
-                    f"--selector=app={deployment_name}",
-                    f"--namespace={namespace}",
-                    "--timeout=10s",
-                ],
+                shlex.split(cmd),
                 capture_output=True,
                 text=True,
                 timeout=15,
             )
             if result.returncode == 0:
-                logger.info("✅ Pod for deployment '%s' is ready", deployment_name)
+                logger.info("✅ Workload '%s' is ready", name)
                 return True
         except subprocess.TimeoutExpired:
             pass
         await asyncio.sleep(2)
-    logger.error("❌ Timeout waiting for pod '%s' to be ready", deployment_name)
+    logger.error("❌ Timeout waiting for workload '%s' to be ready", name)
     return False
 
 
-def _get_ingress_host(name: str, namespace: str) -> str:
-    ingress_name = f"{name}-ingress"
+def _run_get_url(name: str, namespace: str) -> str:
+    """Retrieve the public URL of the deployed workload."""
+    cmd = DEPLOY_GET_URL_CMD_TEMPLATE.format(name=name, namespace=namespace)
     try:
         result = subprocess.run(
-            [
-                "kubectl", "get", "ingress", ingress_name,
-                "-n", namespace,
-                "-o", "jsonpath={.status.loadBalancer.ingress[0].hostname}",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=15,
+            shlex.split(cmd),
+            capture_output=True, text=True, check=True, timeout=15,
         )
         hostname = result.stdout.strip()
         if not hostname:
             raise RuntimeError(
-                f"ALB hostname not yet assigned to ingress '{ingress_name}' — "
-                "the load balancer may still be provisioning"
+                f"URL command returned empty output for '{name}' — "
+                "the load balancer / ingress may still be provisioning"
             )
         return hostname
     except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to get ingress hostname: {e.stderr}") from e
+        raise RuntimeError(f"Failed to get workload URL: {e.stderr}") from e
+
+
+def _run_port_forward(
+    service_name: str, local_port: int, remote_port: int, namespace: str
+) -> subprocess.Popen | None:
+    """Start a persistent port-forward process (local mode only)."""
+    if not DEPLOY_PORT_FORWARD_CMD_TEMPLATE.strip():
+        logger.warning("[DEPLOY] DEPLOY_PORT_FORWARD_CMD_TEMPLATE is empty — port-forward not started")
+        return None
+    cmd = DEPLOY_PORT_FORWARD_CMD_TEMPLATE.format(
+        service_name=service_name,
+        local_port=local_port,
+        remote_port=remote_port,
+        namespace=namespace,
+    )
+    logger.info("[DEPLOY] Port-forward command: %s", cmd)
+    try:
+        proc = subprocess.Popen(
+            shlex.split(cmd),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        time.sleep(2)
+        if proc.poll() is not None:
+            _, stderr = proc.communicate()
+            logger.error("Port-forward failed immediately: %s", stderr)
+            return None
+        logger.info("✅ Port-forward: %d -> %s:%d (ns=%s)", local_port, service_name, remote_port, namespace)
+        return proc
+    except Exception as e:
+        logger.error("Failed to start port-forward: %s", e)
+        return None
+
+
+# ── Port-forward management (local mode only) ─────────────────────────────────
+
+
+def _find_free_local_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _stop_port_forward_proc(proc: subprocess.Popen) -> None:
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def stop_agent_port_forward(agent_id: str) -> None:
+    entry = _AGENT_PORT_FORWARDS.pop(agent_id, None)
+    if entry is not None:
+        _, proc = entry
+        _stop_port_forward_proc(proc)
+        logger.info("Stopped port-forward for agent '%s'", agent_id)
+
+
+def ensure_agent_port_forward(
+    agent_id: str, service_name: str, namespace: str, agent_port: int
+) -> int:
+    stop_agent_port_forward(agent_id)
+    local_port = _find_free_local_port()
+    proc = _run_port_forward(service_name, local_port, agent_port, namespace)
+    if not proc:
+        raise RuntimeError(f"Failed to start port-forward to service '{service_name}'")
+    _AGENT_PORT_FORWARDS[agent_id] = (local_port, proc)
+    return local_port
+
+
+@atexit.register
+def _cleanup_all_port_forwards() -> None:
+    for agent_id in list(_AGENT_PORT_FORWARDS.keys()):
+        stop_agent_port_forward(agent_id)
 
 
 # ── Image verification ────────────────────────────────────────────────────────
@@ -371,77 +478,6 @@ async def _verify_image_in_registry(image_name: str) -> None:
         await _verify_ecr_image(image_name)
     else:
         await _verify_local_registry_image(image_name)
-
-
-# ── Port-forward management (local mode only) ─────────────────────────────────
-
-
-def _find_free_local_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def _start_port_forward(
-    service_name: str, local_port: int, remote_port: int, namespace: str
-) -> subprocess.Popen | None:
-    try:
-        proc = subprocess.Popen(
-            [
-                "kubectl", "port-forward",
-                f"service/{service_name}",
-                f"{local_port}:{remote_port}",
-                f"--namespace={namespace}",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        time.sleep(2)
-        if proc.poll() is not None:
-            _, stderr = proc.communicate()
-            logger.error("Port-forward failed immediately: %s", stderr)
-            return None
-        logger.info("✅ Port-forward: %d -> %s:%d (ns=%s)", local_port, service_name, remote_port, namespace)
-        return proc
-    except Exception as e:
-        logger.error("Failed to start port-forward: %s", e)
-        return None
-
-
-def _stop_port_forward_proc(proc: subprocess.Popen) -> None:
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-
-
-def stop_agent_port_forward(agent_id: str) -> None:
-    entry = _AGENT_PORT_FORWARDS.pop(agent_id, None)
-    if entry is not None:
-        _, proc = entry
-        _stop_port_forward_proc(proc)
-        logger.info("Stopped port-forward for agent '%s'", agent_id)
-
-
-def ensure_agent_port_forward(
-    agent_id: str, service_name: str, namespace: str, agent_port: int
-) -> int:
-    stop_agent_port_forward(agent_id)
-    local_port = _find_free_local_port()
-    proc = _start_port_forward(service_name, local_port, agent_port, namespace)
-    if not proc:
-        raise RuntimeError(f"Failed to start port-forward to service '{service_name}'")
-    _AGENT_PORT_FORWARDS[agent_id] = (local_port, proc)
-    return local_port
-
-
-@atexit.register
-def _cleanup_all_port_forwards() -> None:
-    for agent_id in list(_AGENT_PORT_FORWARDS.keys()):
-        stop_agent_port_forward(agent_id)
 
 
 # ── LiteLLM registration ──────────────────────────────────────────────────────
@@ -553,30 +589,31 @@ async def _register_with_litellm(
 
 
 async def _deploy(request: DeployRequest) -> dict[str, Any]:
-    if not _verify_kubectl():
-        raise RuntimeError("kubectl cannot connect to Kubernetes cluster")
-    _log_kubectl_context()
+    if not _run_verify():
+        raise RuntimeError("Deploy target is unreachable — check DEPLOY_VERIFY_CMD_TEMPLATE")
 
     await _verify_image_in_registry(request.image_name)
 
-    _ensure_namespace(request.namespace)
+    _run_ensure_namespace(request.namespace)
 
-    # DNS-1035: resource names must start with a letter
-    k8s_name = request.agent_id.replace("_", "-")
-    if k8s_name[0].isdigit():
-        k8s_name = f"agent-{k8s_name}"
+    # Resource names must start with a letter (DNS-1035 compliance for K8s;
+    # also good hygiene for other platforms).
+    workload_name = request.agent_id.replace("_", "-")
+    if workload_name[0].isdigit():
+        workload_name = f"agent-{workload_name}"
 
-    deployment_name = f"{k8s_name}-deployment"
-    service_name = f"{k8s_name}-service"
-    configmap_name = f"{k8s_name}-config"
-    secret_name = f"{k8s_name}-secret"
+    deployment_name = f"{workload_name}-deployment"
+    service_name = f"{workload_name}-service"
+    configmap_name = f"{workload_name}-config"
+    secret_name = f"{workload_name}-secret"
 
     logger.info("[DEPLOY] Agent '%s' → namespace '%s'", request.agent_id, request.namespace)
 
     # ConfigMap
     env_data = request.env_config or {}
     if env_data:
-        _create_configmap_kubectl(configmap_name, request.namespace, env_data)
+        _run_apply_manifest(_generate_configmap_yaml(configmap_name, request.namespace, env_data))
+        logger.info("✅ Applied ConfigMap '%s'", configmap_name)
 
     # Secret
     secret_data = dict(request.runtime_secrets or {})
@@ -590,36 +627,37 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
                 secret_data["LLM_API_BASE"],
             )
     if secret_data:
-        _create_secret_kubectl(secret_name, request.namespace, secret_data)
+        _run_apply_manifest(_generate_secret_yaml(secret_name, request.namespace, secret_data))
+        logger.info("✅ Applied Secret '%s'", secret_name)
 
     # Rewrite image hostname for Minikube: localhost → host.minikube.internal
-    k8s_image_name = request.image_name
+    workload_image = request.image_name
     if request.deploy_mode == "local" and request.image_name.startswith("localhost:"):
-        k8s_image_name = request.image_name.replace("localhost:", "host.minikube.internal:", 1)
-        logger.info("[DEPLOY] Rewrote image ref for Minikube: %s → %s", request.image_name, k8s_image_name)
+        workload_image = request.image_name.replace("localhost:", "host.minikube.internal:", 1)
+        logger.info("[DEPLOY] Rewrote image ref for Minikube: %s → %s", request.image_name, workload_image)
 
     # Deployment
-    _apply_yaml_kubectl(_generate_deployment_yaml(
+    _run_apply_manifest(_generate_deployment_yaml(
         name=deployment_name,
         namespace=request.namespace,
-        image=k8s_image_name,
+        image=workload_image,
         port=AGENT_DEFAULT_PORT,
-        agent_id=k8s_name,
+        agent_id=workload_name,
         configmap_name=configmap_name if env_data else None,
         secret_name=secret_name if secret_data else None,
     ))
 
     # Service
-    _apply_yaml_kubectl(_generate_service_yaml(
+    _run_apply_manifest(_generate_service_yaml(
         name=service_name,
         namespace=request.namespace,
         port=AGENT_DEFAULT_PORT,
-        agent_id=k8s_name,
+        agent_id=workload_name,
     ))
 
-    logger.info("[DEPLOY] Waiting for pod to be ready...")
-    if not await _wait_for_pod_ready(deployment_name, request.namespace, timeout=request.health_timeout):
-        raise RuntimeError(f"Pod for deployment '{deployment_name}' did not become ready")
+    logger.info("[DEPLOY] Waiting for workload to be ready...")
+    if not await _wait_for_ready(deployment_name, request.namespace, timeout=request.health_timeout):
+        raise RuntimeError(f"Workload '{deployment_name}' did not become ready")
 
     agent_url = f"http://{service_name}.{request.namespace}.svc.cluster.local:{AGENT_DEFAULT_PORT}"
     logger.info("[DEPLOY] ✅ Agent '%s' deployed — service: %s", request.agent_id, service_name)
@@ -637,15 +675,15 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
             try:
                 if request.deploy_mode == "eks":
                     # EKS: create ALB Ingress, get public hostname
-                    _apply_yaml_kubectl(_generate_ingress_yaml(
-                        name=k8s_name,
+                    _run_apply_manifest(_generate_ingress_yaml(
+                        name=workload_name,
                         namespace=request.namespace,
                         service_name=service_name,
                         agent_port=AGENT_DEFAULT_PORT,
                     ))
                     await asyncio.sleep(10)
-                    ingress_host = _get_ingress_host(k8s_name, request.namespace)
-                    eks_public_url = f"https://{ingress_host}/{k8s_name}"
+                    ingress_host = _run_get_url(workload_name, request.namespace)
+                    eks_public_url = f"https://{ingress_host}/{workload_name}"
                     probe_url = eks_public_url
                     url_for_litellm = request.agent_public_url or eks_public_url
                     logger.info("[DEPLOY] Ingress URL: %s", eks_public_url)
@@ -708,11 +746,11 @@ async def health_check():
 @app.post("/deploy", response_model=DeployResponse)
 async def deploy_agent(request: DeployRequest):
     """
-    Deploy an adaptive agent Docker image to Kubernetes.
+    Deploy an adaptive agent image to the configured deployment platform.
 
     Caller (ASL) supplies the image_name produced by the Build Service and any
-    runtime config. This service owns all kubectl operations — ASL has no direct
-    Kubernetes access.
+    runtime config. This service owns all platform operations — ASL has no
+    direct access to the deployment target.
     """
     logger.info("[DEPLOY] Received deploy request: agent_id=%s image=%s mode=%s",
                 request.agent_id, request.image_name, request.deploy_mode)
@@ -720,8 +758,8 @@ async def deploy_agent(request: DeployRequest):
         result = await _deploy(request)
         return DeployResponse(**result)
     except subprocess.TimeoutExpired as e:
-        logger.error("[DEPLOY] ❌ kubectl timed out: %s", e)
-        raise HTTPException(status_code=504, detail=f"kubectl timed out: {e}")
+        logger.error("[DEPLOY] ❌ Command timed out: %s", e)
+        raise HTTPException(status_code=504, detail=f"Deploy command timed out: {e}")
     except RuntimeError as e:
         logger.error("[DEPLOY] ❌ Deploy failed: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
