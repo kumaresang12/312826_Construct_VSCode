@@ -14,11 +14,12 @@ services:
     ports:
       - "9080:8080"
     volumes:
-      # Bind-mount from host — files survive container restarts and are editable on the host too.
-      - ${WORKSPACE_PATH:-/home/coder/workspace}:/home/coder/workspace
+      # Named volume — created automatically by Docker, no host path configuration needed.
+      - construct-workspace:/home/coder/workspace
       # Extension globalState (auth tokens, project config) persists across restarts.
       - construct-globalstate:/home/coder/.local/share/code-server/User/globalStorage
     restart: unless-stopped
 
 volumes:
+  construct-workspace:
   construct-globalstate:
