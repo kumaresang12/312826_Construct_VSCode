@@ -4,3 +4,4 @@ boto3==1.35.50
 botocore[crt]==1.35.50
 pydantic==2.9.2
 pydantic-settings==2.6.0
+kubernetes>=29.0.0
