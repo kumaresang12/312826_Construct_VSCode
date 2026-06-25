@@ -1,5 +1,6 @@
 import type { NodeProps } from "@xyflow/react";
 import { Handle, Position } from "@xyflow/react";
+import * as l10n from '@vscode/l10n';
 import { isAdaptiveAgent } from '../../../shared/agent-utils';
 import { useNodeClickAction } from "../hooks";
 import { StatusBadge } from "../StatusBadge";
@@ -33,7 +34,7 @@ export function AgentNode({ data }: NodeProps) {
       className="journey-circle-node journey-circle-node--default"
       onClick={handleClick}
       style={{ cursor: adaptive ? 'pointer' : 'default' }}
-      title={adaptive ? 'Click to configure Adaptive Agent' : undefined}
+      title={adaptive ? l10n.t('Click to configure Adaptive Agent') : undefined}
     >
       <div className="journey-circle-node__circle" style={circleStyle}>
         <Handle type="target" position={Position.Left} id="left" />
@@ -42,7 +43,7 @@ export function AgentNode({ data }: NodeProps) {
         <StatusBadge status={d.status} />
       </div>
       <div className="journey-circle-node__label">
-        {d.label ?? "Agent"}
+        {d.label ?? l10n.t('Agent')}
       </div>
     </div>
   );

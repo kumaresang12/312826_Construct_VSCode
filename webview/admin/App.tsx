@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useCallback, useEffect } from 'react';
+import * as l10n from '@vscode/l10n';
 import './styles.css';
 
 // Acquire VS Code API (only call once)
@@ -147,7 +148,7 @@ const App: React.FC = () => {
         const serverErrors = message.errors as string[] | undefined;
         setErrors(prev => ({
           ...prev,
-          refine: serverErrors?.length ? serverErrors.join('. ') : 'Refinement failed',
+          refine: serverErrors?.length ? serverErrors.join('. ') : l10n.t('Refinement failed'),
         }));
       } else if (message.type === 'agentCreated') {
         setAgentCreated(true);
@@ -172,7 +173,7 @@ const App: React.FC = () => {
         const serverErrors = message.errors as string[] | undefined;
         setErrors(prev => ({
           ...prev,
-          deploy: serverErrors?.length ? serverErrors.join('. ') : 'Deploy failed',
+          deploy: serverErrors?.length ? serverErrors.join('. ') : l10n.t('Deploy failed'),
         }));
       } else if (message.type === 'buildFailed') {
         // Build failed — keep Deploy gated and let the user retry from the Build step.
@@ -181,7 +182,7 @@ const App: React.FC = () => {
         const serverErrors = message.errors as string[] | undefined;
         setErrors(prev => ({
           ...prev,
-          build: serverErrors?.length ? serverErrors.join('. ') : 'Build failed',
+          build: serverErrors?.length ? serverErrors.join('. ') : l10n.t('Build failed'),
         }));
       } else if (message.type === 'error') {
         setIsSubmitting(false);
@@ -214,56 +215,56 @@ const App: React.FC = () => {
 
     if (step === 'identity') {
       if (!config.name.trim()) {
-        newErrors.name = 'Agent name is required';
+        newErrors.name = l10n.t('Agent name is required');
       }
       if (!config.description.trim()) {
-        newErrors.description = 'Agent description is required';
+        newErrors.description = l10n.t('Agent description is required');
       }
     } else if (step === 'instructions') {
       if (!config.instructions.trim()) {
-        newErrors.instructions = 'Agent instructions are required';
+        newErrors.instructions = l10n.t('Agent instructions are required');
       }
       // Validate model only if the user has expanded and filled in the section
       if (modelExpanded) {
         const { LLM_MODEL } = config.runtimeSecrets;
         if (LLM_MODEL.trim() && !LLM_MODEL.includes('/')) {
-          newErrors.llmModel = 'Model name must be in LiteLLM format (e.g., bedrock/model-name)';
+          newErrors.llmModel = l10n.t('Model name must be in LiteLLM format (e.g., bedrock/model-name)');
         }
         if (config.provider === 'aws-bedrock') {
           const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY } = config.runtimeSecrets;
           if (AWS_ACCESS_KEY_ID?.trim()) {
             if (AWS_ACCESS_KEY_ID.length < 16 || AWS_ACCESS_KEY_ID.length > 128)
-              newErrors.awsAccessKey = 'AWS Access Key ID must be between 16 and 128 characters';
+              newErrors.awsAccessKey = l10n.t('AWS Access Key ID must be between 16 and 128 characters');
             else if (!/^[A-Z0-9]+$/.test(AWS_ACCESS_KEY_ID))
-              newErrors.awsAccessKey = 'AWS Access Key ID must contain only uppercase letters and numbers';
+              newErrors.awsAccessKey = l10n.t('AWS Access Key ID must contain only uppercase letters and numbers');
           }
           if (AWS_SECRET_ACCESS_KEY?.trim()) {
             if (AWS_SECRET_ACCESS_KEY.length !== 40)
-              newErrors.awsSecretKey = 'AWS Secret Access Key must be exactly 40 characters';
+              newErrors.awsSecretKey = l10n.t('AWS Secret Access Key must be exactly 40 characters');
             else if (!/^[A-Za-z0-9/+=]+$/.test(AWS_SECRET_ACCESS_KEY))
-              newErrors.awsSecretKey = 'AWS Secret Access Key contains invalid characters';
+              newErrors.awsSecretKey = l10n.t('AWS Secret Access Key contains invalid characters');
           }
         } else if (config.provider === 'azure') {
           const { AZURE_API_BASE } = config.runtimeSecrets;
           if (AZURE_API_BASE?.trim() && !AZURE_API_BASE.startsWith('https://'))
-            newErrors.azureApiBase = 'Azure API Base must be a valid HTTPS URL';
+            newErrors.azureApiBase = l10n.t('Azure API Base must be a valid HTTPS URL');
         } else if (config.provider === 'openai') {
           const { OPENAI_API_KEY } = config.runtimeSecrets;
           if (OPENAI_API_KEY?.trim() && !OPENAI_API_KEY.startsWith('sk-'))
-            newErrors.openaiApiKey = 'OpenAI API Key must start with "sk-"';
+            newErrors.openaiApiKey = l10n.t('OpenAI API Key must start with "sk-"');
         } else if (config.provider === 'anthropic') {
           const { ANTHROPIC_API_KEY } = config.runtimeSecrets;
           if (ANTHROPIC_API_KEY?.trim() && !ANTHROPIC_API_KEY.startsWith('sk-ant-'))
-            newErrors.anthropicApiKey = 'Anthropic API Key must start with "sk-ant-"';
+            newErrors.anthropicApiKey = l10n.t('Anthropic API Key must start with "sk-ant-"');
         }
       }
     } else if (step === 'intelligence') {
       config.skills.forEach((skill, index) => {
         if (!skill.name.trim()) {
-          newErrors[`skills.${index}.name`] = 'Skill name is required';
+          newErrors[`skills.${index}.name`] = l10n.t('Skill name is required');
         }
         if (!skill.description.trim()) {
-          newErrors[`skills.${index}.description`] = 'Skill description is required';
+          newErrors[`skills.${index}.description`] = l10n.t('Skill description is required');
         }
       });
     }
@@ -472,7 +473,7 @@ const App: React.FC = () => {
     <div className="wizard-container">
       <div className="wizard-sidebar">
         <div className="wizard-sidebar-header">
-          <span className="setup-label">SETUP WIZARD</span>
+          <span className="setup-label">{l10n.t('SETUP WIZARD')}</span>
         </div>
 
         <nav className="wizard-steps">
@@ -481,7 +482,7 @@ const App: React.FC = () => {
             onClick={() => setCurrentStep('identity')}
           >
             <span className="step-number">1</span>
-            <span className="step-label">Identity</span>
+            <span className="step-label">{l10n.t('Identity')}</span>
           </button>
           <button
             className={`step-item ${currentStep === 'instructions' ? 'active' : ''} ${getStepNumber(currentStep) > 2 ? 'completed' : ''}`}
@@ -489,7 +490,7 @@ const App: React.FC = () => {
             disabled={getStepNumber(currentStep) < 2}
           >
             <span className="step-number">2</span>
-            <span className="step-label">Instructions</span>
+            <span className="step-label">{l10n.t('Instructions')}</span>
           </button>
           <button
             className={`step-item ${currentStep === 'intelligence' ? 'active' : ''} ${getStepNumber(currentStep) > 3 ? 'completed' : ''}`}
@@ -497,7 +498,7 @@ const App: React.FC = () => {
             disabled={getStepNumber(currentStep) < 3}
           >
             <span className="step-number">3</span>
-            <span className="step-label">Intelligence</span>
+            <span className="step-label">{l10n.t('Intelligence')}</span>
           </button>
           <button
             className={`step-item ${currentStep === 'build' ? 'active' : ''} ${getStepNumber(currentStep) > 4 ? 'completed' : ''}`}
@@ -505,7 +506,7 @@ const App: React.FC = () => {
             disabled={getStepNumber(currentStep) < 4}
           >
             <span className="step-number">4</span>
-            <span className="step-label">Build</span>
+            <span className="step-label">{l10n.t('Build')}</span>
           </button>
           <button
             className={`step-item ${currentStep === 'deploy' ? 'active' : ''}`}
@@ -513,14 +514,14 @@ const App: React.FC = () => {
             disabled={getStepNumber(currentStep) < 5}
           >
             <span className="step-number">5</span>
-            <span className="step-label">Deploy</span>
+            <span className="step-label">{l10n.t('Deploy')}</span>
           </button>
         </nav>
 
         <div className="wizard-sidebar-footer">
           <div className="sidebar-progress-row">
-            <span className="sidebar-progress-label">Progress</span>
-            <span className="sidebar-progress-count">{getStepNumber(currentStep)} of 5</span>
+            <span className="sidebar-progress-label">{l10n.t('Progress')}</span>
+            <span className="sidebar-progress-count">{l10n.t('{0} of 5', getStepNumber(currentStep))}</span>
           </div>
           <div className="progress-bar">
             <div className="progress-fill" style={{ width: `${progress}%` }} />
@@ -530,21 +531,21 @@ const App: React.FC = () => {
 
       <div className="wizard-content">
         <div className="wizard-breadcrumb">
-          <span className="breadcrumb-item">Agents</span>
+          <span className="breadcrumb-item">{l10n.t('Agents')}</span>
           <span className="breadcrumb-sep">/</span>
-          <span className="breadcrumb-item">New agent</span>
+          <span className="breadcrumb-item">{l10n.t('New agent')}</span>
           <span className="breadcrumb-sep">/</span>
           <span className="breadcrumb-item breadcrumb-active">
-            {currentStep.charAt(0).toUpperCase() + currentStep.slice(1)}
+            {({ identity: l10n.t('Identity'), instructions: l10n.t('Instructions'), intelligence: l10n.t('Intelligence'), build: l10n.t('Build'), deploy: l10n.t('Deploy') } as Record<Step, string>)[currentStep]}
           </span>
         </div>
 
         {(stepContext?.stepName || stepContext?.stepDescription || stepContext?.stepNumber) && (
           <div className="step-context-card">
-            <div className="step-context-card__label">Configuring For Step</div>
+            <div className="step-context-card__label">{l10n.t('Configuring For Step')}</div>
             <div className="step-context-card__title">
               {stepContext.stepNumber ? `${stepContext.stepNumber} - ` : ''}
-              {stepContext.stepName ?? 'Selected workflow step'}
+              {stepContext.stepName ?? l10n.t('Selected workflow step')}
             </div>
             {stepContext.stepDescription && (
               <p className="step-context-card__description">{stepContext.stepDescription}</p>
@@ -555,20 +556,20 @@ const App: React.FC = () => {
         {currentStep === 'identity' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 1 — IDENTITY</span>
-              <h1 className="step-title">Who is this agent?</h1>
-              <p className="step-subtitle">Define how your agent presents itself across your workspace — its name and purpose.</p>
+              <span className="step-tag">{l10n.t('STEP 1 — IDENTITY')}</span>
+              <h1 className="step-title">{l10n.t('Who is this agent?')}</h1>
+              <p className="step-subtitle">{l10n.t('Define how your agent presents itself across your workspace — its name and purpose.')}</p>
             </div>
 
             <div className="form-section">
               <div className="label-row">
-                <label className="form-label">Agent Name <span className="required">*</span></label>
-                <span className="form-hint">Visible to all users</span>
+                <label className="form-label">{l10n.t('Agent Name')} <span className="required">*</span></label>
+                <span className="form-hint">{l10n.t('Visible to all users')}</span>
               </div>
               <input
                 type="text"
                 className="form-input"
-                placeholder="E.g., Research Assistant, Data Analyst..."
+                placeholder={l10n.t('E.g., Research Assistant, Data Analyst...')}
                 value={config.name}
                 onChange={(e) => setConfig({ ...config, name: e.target.value })}
               />
@@ -577,12 +578,12 @@ const App: React.FC = () => {
 
             <div className="form-section">
               <div className="label-row">
-                <label className="form-label">Description <span className="required">*</span></label>
-                <span className="form-hint">Used by the model to understand context</span>
+                <label className="form-label">{l10n.t('Description')} <span className="required">*</span></label>
+                <span className="form-hint">{l10n.t('Used by the model to understand context')}</span>
               </div>
               <textarea
                 className="form-textarea"
-                placeholder="Describe what your agent does..."
+                placeholder={l10n.t('Describe what your agent does...')}
                 value={config.description}
                 onChange={(e) => setConfig({ ...config, description: e.target.value })}
                 rows={4}
@@ -599,13 +600,13 @@ const App: React.FC = () => {
         {currentStep === 'instructions' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 2 — INSTRUCTIONS</span>
-              <h1 className="step-title">How should it behave?</h1>
-              <p className="step-subtitle">Tell your agent how to behave and what to prioritize</p>
+              <span className="step-tag">{l10n.t('STEP 2 — INSTRUCTIONS')}</span>
+              <h1 className="step-title">{l10n.t('How should it behave?')}</h1>
+              <p className="step-subtitle">{l10n.t('Tell your agent how to behave and what to prioritize')}</p>
             </div>
 
             <div className="form-section">
-              <label className="form-label">Quick Templates</label>
+              <label className="form-label">{l10n.t('Quick Templates')}</label>
               <div className="template-buttons">
                 {QUICK_TEMPLATES.map((template) => (
                   <button
@@ -614,7 +615,7 @@ const App: React.FC = () => {
                     onClick={() => applyTemplate(template)}
                   >
                     <span className="template-icon">{template.icon}</span>
-                    <span className="template-name">{template.name}</span>
+                    <span className="template-name">{l10n.t(template.name)}</span>
                   </button>
                 ))}
               </div>
@@ -623,30 +624,30 @@ const App: React.FC = () => {
             <div className="form-section">
               <div className="label-row">
                 <label className="form-label">
-                  Agent Instructions <span className="required">*</span>
+                  {l10n.t('Agent Instructions')} <span className="required">*</span>
                 </label>
                 <button
                   className="refine-ai-button"
                   onClick={handleRefineWithAI}
                   disabled={isRefining}
-                  title="Use AI to refine and improve the agent instructions"
+                  title={l10n.t('Use AI to refine and improve the agent instructions')}
                 >
                   {isRefining ? (
                     <>
                       <span className="codicon codicon-loading codicon-modifier-spin" />
-                      Refining...
+                      {l10n.t('Refining...')}
                     </>
                   ) : (
                     <>
                       <span className="codicon codicon-sparkle" />
-                      Refine with AI
+                      {l10n.t('Refine with AI')}
                     </>
                   )}
                 </button>
               </div>
               <textarea
                 className={`form-textarea large${isRefining ? ' refining' : ''}`}
-                placeholder="Click to add instructions..."
+                placeholder={l10n.t('Click to add instructions...')}
                 value={config.instructions}
                 onChange={(e) => setConfig({ ...config, instructions: e.target.value })}
                 rows={12}
@@ -661,15 +662,15 @@ const App: React.FC = () => {
                 className="wizard-model-collapsible__header"
                 onClick={() => setModelExpanded(v => !v)}
               >
-                <span>Model Configuration</span>
-                <span className="wizard-model-collapsible__meta">optional</span>
+                <span>{l10n.t('Model Configuration')}</span>
+                <span className="wizard-model-collapsible__meta">{l10n.t('optional')}</span>
                 <span className={`codicon ${modelExpanded ? 'codicon-chevron-up' : 'codicon-chevron-down'} wizard-model-collapsible__chevron`} />
               </button>
 
               {modelExpanded && <div className="wizard-model-collapsible__body">
 
             <div className="form-section">
-              <label className="form-label">Select Provider</label>
+              <label className="form-label">{l10n.t('Select Provider')}</label>
               <div className="provider-grid">
                 <button
                   className={`provider-card ${config.provider === 'aws-bedrock' ? 'selected' : ''}`}
@@ -688,9 +689,9 @@ const App: React.FC = () => {
                   }}
                 >
                   <span className="provider-icon">☁️</span>
-                  <span className="provider-name">AWS Bedrock</span>
+                  <span className="provider-name">{l10n.t('AWS Bedrock')}</span>
                 </button>
-                
+
                 <button
                   className={`provider-card ${config.provider === 'azure' ? 'selected' : ''}`}
                   onClick={() => {
@@ -708,9 +709,9 @@ const App: React.FC = () => {
                   }}
                 >
                   <span className="provider-icon">🔷</span>
-                  <span className="provider-name">Azure OpenAI</span>
+                  <span className="provider-name">{l10n.t('Azure OpenAI')}</span>
                 </button>
-                
+
                 <button
                   className={`provider-card ${config.provider === 'openai' ? 'selected' : ''}`}
                   onClick={() => {
@@ -726,9 +727,9 @@ const App: React.FC = () => {
                   }}
                 >
                   <span className="provider-icon">🤖</span>
-                  <span className="provider-name">OpenAI</span>
+                  <span className="provider-name">{l10n.t('OpenAI')}</span>
                 </button>
-                
+
                 <button
                   className={`provider-card ${config.provider === 'anthropic' ? 'selected' : ''}`}
                   onClick={() => {
@@ -744,9 +745,9 @@ const App: React.FC = () => {
                   }}
                 >
                   <span className="provider-icon">🧠</span>
-                  <span className="provider-name">Anthropic</span>
+                  <span className="provider-name">{l10n.t('Anthropic')}</span>
                 </button>
-                
+
                 <button
                   className={`provider-card ${config.provider === 'vertex-ai' ? 'selected' : ''}`}
                   onClick={() => {
@@ -761,13 +762,13 @@ const App: React.FC = () => {
                   }}
                 >
                   <span className="provider-icon">🔺</span>
-                  <span className="provider-name">Vertex AI</span>
+                  <span className="provider-name">{l10n.t('Vertex AI')}</span>
                 </button>
               </div>
             </div>
 
             <div className="form-section">
-              <label className="form-label">Model Name</label>
+              <label className="form-label">{l10n.t('Model Name')}</label>
               <input
                 type="text"
                 className="form-input"
@@ -796,12 +797,12 @@ const App: React.FC = () => {
 
             {config.provider === 'aws-bedrock' && (
               <div className="credentials-section">
-                <h3 className="credentials-title">🔐 AWS Credentials</h3>
-                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+                <h3 className="credentials-title">🔐 {l10n.t('AWS Credentials')}</h3>
+                <p className="credentials-subtitle">{l10n.t('These credentials will be securely stored and used only by your agent')}</p>
 
                 <div className="form-section">
                   <label className="form-label">
-                    AWS Access Key ID <span className="required">*</span>
+                    {l10n.t('AWS Access Key ID')} <span className="required">*</span>
                   </label>
                   <input
                     type="password"
@@ -818,7 +819,7 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <label className="form-label">
-                    AWS Secret Access Key <span className="required">*</span>
+                    {l10n.t('AWS Secret Access Key')} <span className="required">*</span>
                   </label>
                   <input
                     type="password"
@@ -835,7 +836,7 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <label className="form-label">
-                    AWS Region <span className="required">*</span>
+                    {l10n.t('AWS Region')} <span className="required">*</span>
                   </label>
                   <select
                     className="form-input"
@@ -859,12 +860,12 @@ const App: React.FC = () => {
 
             {config.provider === 'azure' && (
               <div className="credentials-section">
-                <h3 className="credentials-title">🔐 Azure Credentials</h3>
-                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+                <h3 className="credentials-title">🔐 {l10n.t('Azure Credentials')}</h3>
+                <p className="credentials-subtitle">{l10n.t('These credentials will be securely stored and used only by your agent')}</p>
 
                 <div className="form-section">
                   <label className="form-label">
-                    Azure API Key <span className="required">*</span>
+                    {l10n.t('Azure API Key')} <span className="required">*</span>
                   </label>
                   <input
                     type="password"
@@ -881,7 +882,7 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <label className="form-label">
-                    Azure API Base URL <span className="required">*</span>
+                    {l10n.t('Azure API Base URL')} <span className="required">*</span>
                   </label>
                   <input
                     type="text"
@@ -899,7 +900,7 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <label className="form-label">
-                    Azure API Version
+                    {l10n.t('Azure API Version')}
                   </label>
                   <input
                     type="text"
@@ -911,19 +912,19 @@ const App: React.FC = () => {
                       runtimeSecrets: { ...config.runtimeSecrets, AZURE_API_VERSION: e.target.value }
                     })}
                   />
-                  <span className="field-hint">Optional: Azure API version (default: 2024-02-15-preview)</span>
+                  <span className="field-hint">{l10n.t('Optional: Azure API version (default: 2024-02-15-preview)')}</span>
                 </div>
               </div>
             )}
 
             {config.provider === 'openai' && (
               <div className="credentials-section">
-                <h3 className="credentials-title">🔐 OpenAI Credentials</h3>
-                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+                <h3 className="credentials-title">🔐 {l10n.t('OpenAI Credentials')}</h3>
+                <p className="credentials-subtitle">{l10n.t('These credentials will be securely stored and used only by your agent')}</p>
 
                 <div className="form-section">
                   <label className="form-label">
-                    OpenAI API Key <span className="required">*</span>
+                    {l10n.t('OpenAI API Key')} <span className="required">*</span>
                   </label>
                   <input
                     type="password"
@@ -936,19 +937,19 @@ const App: React.FC = () => {
                     })}
                   />
                   {errors.openaiApiKey && <span className="error-text">{errors.openaiApiKey}</span>}
-                  <span className="field-hint">Your OpenAI API key (starts with sk-)</span>
+                  <span className="field-hint">{l10n.t('Your OpenAI API key (starts with sk-)')}</span>
                 </div>
               </div>
             )}
 
             {config.provider === 'anthropic' && (
               <div className="credentials-section">
-                <h3 className="credentials-title">🔐 Anthropic Credentials</h3>
-                <p className="credentials-subtitle">These credentials will be securely stored and used only by your agent</p>
+                <h3 className="credentials-title">🔐 {l10n.t('Anthropic Credentials')}</h3>
+                <p className="credentials-subtitle">{l10n.t('These credentials will be securely stored and used only by your agent')}</p>
 
                 <div className="form-section">
                   <label className="form-label">
-                    Anthropic API Key <span className="required">*</span>
+                    {l10n.t('Anthropic API Key')} <span className="required">*</span>
                   </label>
                   <input
                     type="password"
@@ -961,15 +962,15 @@ const App: React.FC = () => {
                     })}
                   />
                   {errors.anthropicApiKey && <span className="error-text">{errors.anthropicApiKey}</span>}
-                  <span className="field-hint">Your Anthropic API key (starts with sk-ant-)</span>
+                  <span className="field-hint">{l10n.t('Your Anthropic API key (starts with sk-ant-)')}</span>
                 </div>
               </div>
             )}
 
             {config.provider === 'vertex-ai' && (
               <div className="credentials-section">
-                <h3 className="credentials-title">🔐 Vertex AI Configuration</h3>
-                <p className="credentials-subtitle">Vertex AI uses Application Default Credentials (ADC) or service account keys</p>
+                <h3 className="credentials-title">🔐 {l10n.t('Vertex AI Configuration')}</h3>
+                <p className="credentials-subtitle">{l10n.t('Vertex AI uses Application Default Credentials (ADC) or service account keys')}</p>
 
                 <div className="info-box">
                   <p><strong>Note:</strong> Vertex AI authentication typically uses:</p>
@@ -991,34 +992,34 @@ const App: React.FC = () => {
         {currentStep === 'intelligence' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 3 — INTELLIGENCE</span>
-              <h1 className="step-title">What can it do?</h1>
-              <p className="step-subtitle">Specify the capabilities and example prompts to guide users</p>
+              <span className="step-tag">{l10n.t('STEP 3 — INTELLIGENCE')}</span>
+              <h1 className="step-title">{l10n.t('What can it do?')}</h1>
+              <p className="step-subtitle">{l10n.t('Specify the capabilities and example prompts to guide users')}</p>
             </div>
 
             {config.skills.map((skill, skillIndex) => (
               <div key={skillIndex} className="skill-card">
                 <div className="skill-card-header">
-                  <h3 className="skill-card-title">Skill {skillIndex + 1}</h3>
+                  <h3 className="skill-card-title">{l10n.t('Skill {0}', skillIndex + 1)}</h3>
                   {config.skills.length > 1 && (
                     <button
                       className="remove-skill-button"
                       onClick={() => removeSkill(skillIndex)}
-                      title="Remove skill"
+                      title={l10n.t('Remove skill')}
                     >
-                      🗑️ Remove
+                      🗑️ {l10n.t('Remove')}
                     </button>
                   )}
                 </div>
 
                 <div className="form-section">
                   <label className="form-label">
-                    Skill Name <span className="required">*</span>
+                    {l10n.t('Skill Name')} <span className="required">*</span>
                   </label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="E.g., Research Analysis, Data Processing..."
+                    placeholder={l10n.t('E.g., Research Analysis, Data Processing...')}
                     value={skill.name}
                     onChange={(e) => updateSkill(skillIndex, 'name', e.target.value)}
                   />
@@ -1027,11 +1028,11 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <label className="form-label">
-                    Skill Description <span className="required">*</span>
+                    {l10n.t('Skill Description')} <span className="required">*</span>
                   </label>
                   <textarea
                     className="form-textarea"
-                    placeholder="Describe what this skill does..."
+                    placeholder={l10n.t('Describe what this skill does...')}
                     value={skill.description}
                     onChange={(e) => updateSkill(skillIndex, 'description', e.target.value)}
                     rows={3}
@@ -1041,9 +1042,9 @@ const App: React.FC = () => {
 
                 <div className="form-section">
                   <div className="label-row">
-                    <label className="form-label">Prompt Examples</label>
+                    <label className="form-label">{l10n.t('Prompt Examples')}</label>
                     <button className="add-button" onClick={() => addExample(skillIndex)}>
-                      <span className="add-icon">+</span> Add Example
+                      <span className="add-icon">+</span> {l10n.t('Add Example')}
                     </button>
                   </div>
                   <div className="examples-list">
@@ -1071,11 +1072,11 @@ const App: React.FC = () => {
                 </div>
 
                 <div className="form-section">
-                  <label className="form-label">Tags (comma-separated)</label>
+                  <label className="form-label">{l10n.t('Tags (comma-separated)')}</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="E.g., research, analysis, data"
+                    placeholder={l10n.t('E.g., research, analysis, data')}
                     value={skill.tags.join(', ')}
                     onChange={(e) => updateSkill(skillIndex, 'tags', e.target.value.split(',').map(t => t.trim()).filter(Boolean))}
                   />
@@ -1084,7 +1085,7 @@ const App: React.FC = () => {
             ))}
 
             <button className="add-skill-button" onClick={addSkill}>
-              <span className="add-icon">+</span> Add Another Skill
+              <span className="add-icon">+</span> {l10n.t('Add Another Skill')}
             </button>
           </div>
         )}
@@ -1092,8 +1093,8 @@ const App: React.FC = () => {
         {currentStep === 'build' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 5 — BUILD</span>
-              <h1 className="step-title">Build Your Agent</h1>
+              <span className="step-tag">{l10n.t('STEP 5 — BUILD')}</span>
+              <h1 className="step-title">{l10n.t('Build Your Agent')}</h1>
               <p className="step-subtitle">
                 Agent <strong>{config.name}</strong> configured successfully.
                 {createdAgentId && <> &middot; ID: <code>{createdAgentId}</code></>}
@@ -1101,19 +1102,19 @@ const App: React.FC = () => {
             </div>
 
             <div className="build-section">
-              <h3>Build Your Agent</h3>
-              <p>Build a Docker image for your agent to prepare it for deployment.</p>
+              <h3>{l10n.t('Build Your Agent')}</h3>
+              <p>{l10n.t('Build a Docker image for your agent to prepare it for deployment.')}</p>
 
               <button
                 className="btn-primary"
                 onClick={handleBuild}
                 disabled={buildTriggered}
               >
-                {buildTriggered ? '🔨 Building…' : '🔨 Build Agent'}
+                {buildTriggered ? `🔨 ${l10n.t('Building…')}` : `🔨 ${l10n.t('Build Agent')}`}
               </button>
 
               <div className="build-info">
-                <p><strong>What happens next?</strong></p>
+                <p><strong>{l10n.t('What happens next?')}</strong></p>
                 <ul>
                   <li>The Build Service fetches your agent's code from S3 and builds a Docker image</li>
                   <li>The image is tagged with a unique build ID and pushed to the registry</li>
@@ -1127,8 +1128,8 @@ const App: React.FC = () => {
         {currentStep === 'deploy' && (
           <div className="step-content">
             <div className="step-header">
-              <span className="step-tag">STEP 6 — DEPLOY</span>
-              <h1 className="step-title">Deploy to Kubernetes</h1>
+              <span className="step-tag">{l10n.t('STEP 6 — DEPLOY')}</span>
+              <h1 className="step-title">{l10n.t('Deploy to Kubernetes')}</h1>
               <p className="step-subtitle">
                 {buildComplete
                   ? <>Build complete for <strong>{config.name}</strong>. This is the final step.</>
@@ -1140,8 +1141,8 @@ const App: React.FC = () => {
             </div>
 
             <div className="build-section">
-              <h3>Deploy to Kubernetes</h3>
-              <p>Deploy the built image to your Kubernetes cluster. This is the last step of the agent creation cycle.</p>
+              <h3>{l10n.t('Deploy to Kubernetes')}</h3>
+              <p>{l10n.t('Deploy the built image to your Kubernetes cluster. This is the last step of the agent creation cycle.')}</p>
 
               <button
                 className="btn-primary"
@@ -1149,20 +1150,20 @@ const App: React.FC = () => {
                 disabled={!buildComplete || deployTriggered}
               >
                 {deployTriggered
-                  ? '⏳ Deploying…'
+                  ? `⏳ ${l10n.t('Deploying…')}`
                   : buildComplete
-                    ? '🚀 Deploy Agent'
-                    : '⏳ Waiting for build…'}
+                    ? `🚀 ${l10n.t('Deploy Agent')}`
+                    : `⏳ ${l10n.t('Waiting for build…')}`}
               </button>
 
               {!buildComplete && !errors.build && (
                 <span className="disabled-hint">
-                  Deploy unlocks once the Docker image finishes building.
+                  {l10n.t('Deploy unlocks once the Docker image finishes building.')}
                 </span>
               )}
               {deployTriggered && (
                 <span className="disabled-hint">
-                  Deploying to Kubernetes — this panel will close once the agent is running.
+                  {l10n.t('Deploying to Kubernetes — this panel will close once the agent is running.')}
                 </span>
               )}
               {errors.build && (
@@ -1203,7 +1204,7 @@ const App: React.FC = () => {
                 onClick={handlePrevious}
                 disabled={currentStep === 'identity'}
               >
-                Back
+                {l10n.t('Back')}
               </button>
               <button
                 className="btn-primary"
@@ -1211,8 +1212,8 @@ const App: React.FC = () => {
                 disabled={isSubmitting}
               >
                 {currentStep === 'intelligence'
-                  ? (isSubmitting ? 'Creating...' : 'Create Agent')
-                  : 'Continue'}
+                  ? (isSubmitting ? l10n.t('Creating...') : l10n.t('Create Agent'))
+                  : l10n.t('Continue')}
               </button>
             </div>
           </div>

@@ -99,7 +99,7 @@ function OverviewTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: 
       </div>
       <div className="config-field__actions">
         <button className="config-btn config-btn--primary" onClick={handleSave}>
-          Save Changes
+          {l10n.t('Save Changes')}
         </button>
       </div>
     </div>
@@ -163,7 +163,7 @@ function AgentListView({
           </div>
           <div className="agent-card__actions">
             <button className="config-btn config-btn--danger" onClick={handleRemoveMapping}>
-              Remove Mapping
+              {l10n.t('Remove Mapping')}
             </button>
             <button
               className="config-btn config-btn--ghost"
@@ -182,7 +182,7 @@ function AgentListView({
             className="config-btn config-btn--secondary"
             onClick={() => vscode.postMessage({ type: 'exploreExtensionsRequest', nodeId })}
           >
-            Explore Agents
+            {l10n.t('Explore Agents')}
           </button>
         </div>
       )}
@@ -191,7 +191,7 @@ function AgentListView({
       {alternates && alternates.length > 0 && (
         <>
           <div className="agent-section-label agent-section-label--secondary">
-            Other Matching Agents
+            {l10n.t('Other Matching Agents')}
             <span className="agent-section-label__count">{alternates.length}</span>
           </div>
           {alternates.map((alt) => (
@@ -203,7 +203,7 @@ function AgentListView({
                   {alt.provider && <span className="agent-card__badge">{alt.provider}</span>}
                   {alt.score !== undefined && (
                     <span className="agent-card__score">
-                      CI Score: {Math.round(alt.score * 100)}%
+                      {l10n.t('CI Score: {0}%', Math.round(alt.score * 100))}
                     </span>
                   )}
                 </div>
@@ -235,7 +235,7 @@ function AgentListView({
                   title={l10n.t('Use this agent for this step')}
                 >
                   <span className="codicon codicon-arrow-swap" />
-                  Use This Agent
+                  {l10n.t('Use This Agent')}
                 </button>
               </div>
             </div>
@@ -298,7 +298,7 @@ function AgentDetailView({
       <div className="agent-profile">
         <div className="config-field">
           <label className="config-field__label">{l10n.t('About')}</label>
-          <p className="agent-profile__about">{agent.about ?? 'No description available.'}</p>
+          <p className="agent-profile__about">{agent.about ?? l10n.t('No description available.')}</p>
         </div>
       </div>
 
@@ -344,7 +344,7 @@ function AgentDetailView({
 
       <div className="config-field__actions" style={{ marginTop: 12 }}>
         <button className="config-btn config-btn--danger" onClick={handleRemoveMapping}>
-          Remove Mapping
+          {l10n.t('Remove Mapping')}
         </button>
       </div>
     </div>
@@ -406,7 +406,7 @@ function ToolsTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
           )}
           <div className="agent-card__actions">
             <button className="config-btn config-btn--danger" onClick={handleRemoveMapping}>
-              Remove Mapping
+              {l10n.t('Remove Mapping')}
             </button>
           </div>
         </div>
@@ -418,7 +418,7 @@ function ToolsTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
             className="config-btn config-btn--secondary"
             onClick={() => vscode.postMessage({ type: 'exploreExtensionsRequest', nodeId })}
           >
-            Explore Tools
+            {l10n.t('Explore Tools')}
           </button>
         </div>
       )}
@@ -490,7 +490,7 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
           disabled={!userName.trim()}
           style={{ opacity: userName.trim() ? 1 : 0.4 }}
         >
-          Add
+          {l10n.t('Add')}
         </button>
       </div>
 
@@ -633,7 +633,7 @@ export function ConfigurationPanel({
                 title={disabled ? 'Remove the existing mapping to enable this tab' : undefined}
               >
                 <span className={`codicon ${tab.icon} config-sidebar-tab__icon`} />
-                <span className="config-sidebar-tab__label">{tab.label}</span>
+                <span className="config-sidebar-tab__label">{l10n.t(tab.label)}</span>
                 {activeTab === tab.id && (
                   <span className="codicon codicon-chevron-right config-sidebar-tab__arrow" />
                 )}

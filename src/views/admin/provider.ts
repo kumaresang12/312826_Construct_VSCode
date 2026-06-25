@@ -421,7 +421,7 @@ async function setupAdminWebview(
   nodeData: Record<string, unknown>
 ): Promise<void> {
   console.log('[AdminPanel] Setting up webview HTML');
-  panel.webview.html = await getWebviewHtml(panel.webview, extensionUri, 'admin');
+  panel.webview.html = await getWebviewHtml(panel.webview, extensionUri, 'admin', vscode.l10n.bundle);
   console.log('[AdminPanel] Webview HTML set');
 
   const handlers: Record<
@@ -602,7 +602,8 @@ export class AdminPanelSerializer implements vscode.WebviewPanelSerializer {
     webviewPanel.webview.html = await getWebviewHtml(
       webviewPanel.webview,
       this.extensionUri,
-      'admin'
+      'admin',
+      vscode.l10n.bundle,
     );
 
     webviewPanel.webview.onDidReceiveMessage(async (message) => {
