@@ -1,24 +1,21 @@
-# Canvas
+# Construct
 
-AI orchestration frontend for VS Code. Canvas provides a chat interface, project management, and journey visualization — communicating with an Anthropic-compatible backend via the Anthropic TypeScript SDK.
-Canvas owns UI/session/tool execution while Integration Hub owns workflow reasoning policy.
+AI orchestration frontend for VS Code. Construct provides a chat interface, project management, and journey visualization — communicating Accenture Integration Hub.
+Construct owns UI/session/tool execution while Integration Hub owns workflow reasoning policy.
 
-Each project is a folder with a `.canvas` metadata file. The chat panel streams LLM responses, executes local and MCP tools, and renders markdown. The Journey editor visualizes `.journey` workflow files as interactive directed graphs.
+Each project is a folder with a dedicated git handle. The chat panel streams LLM responses, executes local and MCP tools, and renders markdown. The Journey editor visualizes `.journey` workflow files as interactive directed graphs.
 
 ## Features
 
 - **Chat** — Sidebar view (one per session) with streaming responses, real-time tool execution feedback, and markdown rendering
-- **Projects** — Create and open projects with `.canvas` metadata (backend URL, MCP server configs)
-- **Journey Editor** — Custom editor for `.journey` workflow files rendered as interactive directed graphs via React Flow. Hierarchical phase/step/agent view.
-- **Local Tools** — Built-in tools for file operations (`read_file`, `save_file`, `open_file`, `delete_file`, `rename_file`, `create_directory`, `search_files`, `search_content`, `list_files`), plan/source artifact CRUD (`create/update/delete/list` descriptive plans and `create/edit/delete` source files), media artifacts (`save_image`, `save_video`), journey CRUD operations, workflow stage transitions (`advance_workflow`, `return_workflow` — require user approval), and interaction tools (`clarify` for disambiguation, `select_tool` for tool choice, `open_extension_marketplace` for extension discovery). When the Hub emits the `notifications/project_saved` MCP notification after a proxied save, Canvas runs git init on the workspace (see `host/mcp-callbacks.ts`)
+- **Projects** — Create and open projects (backend URL, MCP server configs form a part of project settings accessible via command palette) 
+- **Journey Editor** — Custom editor for `.journey` workflow files rendered as interactive directed graphs via React Flow. Hierarchical phase/sub-phase/step/agent view.
 - **MCP Integration** — Connect external tool servers via [Model Context Protocol](https://modelcontextprotocol.io) with stdio and HTTP transports
-- **Secure API Key** — Stored in VS Code Secret Storage with automatic migration from deprecated settings
 
 ## Requirements
 
 - VS Code **1.101+**
 - Node.js **20+**
-- An Anthropic-compatible backend (or `https://api.anthropic.com`)
 
 ## Getting Started
 
@@ -33,14 +30,13 @@ Press **F5** in VS Code to launch the Extension Development Host.
 
 ### Quick Start
 
-1. **Create a project** — Command Palette → `Canvas: Create Project` → pick a folder, name, and backend URL
-2. **Set your API key** — Command Palette → `Canvas: Set API Key`
-3. **Chat** — Command Palette → `Canvas: Open Chat` (or Canvas sidebar → Chat) → type a prompt
-4. **Journey** — Create a `.journey` file (or let the LLM create one via tools) → opens automatically in the Journey editor
+1. **Create a project** — Command Palette → `Construct: Create Project` → pick a folder
+2. **Chat** — Command Palette → `Construct: Open Chat` (or Canvas sidebar → Chat) → Sign in -> type a prompt
+3. **Journey** — Create a `.journey` file (or let the LLM create one via tools) → opens automatically in the Journey editor
 
 ### Project Structure
 
-Each Canvas project is a folder containing a `.canvas` JSON file with project metadata. The workspace root is the project folder.
+Each Construct project is a git folder containing the project's metadata. The workspace root is the project folder. 
 
 ## Architecture
 
@@ -196,32 +192,16 @@ Use this sequence before opening a PR:
 6. Add CSS styles in `webview/journey/styles.css`
 7. Add the node type to `NODE_BUCKETS` and handle its positioning in `webview/journey/layout.ts`
 
-## Configuration
-
-| Setting | Description | Default |
-|---------|-------------|---------|
-| `canvas.model` | Model identifier for chat | `claude-sonnet-4-20250514` |
-| `canvas.apiKey` | *Deprecated* — use `Canvas: Set API Key` command | — |
-
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `Canvas: Create Project` | Opens the Home panel to create a new project |
-| `Canvas: Open Home` | Opens the Home panel |
-| `Canvas: Open Chat` | Opens the chat view in the sidebar (or focuses it if already open) |
-| `Canvas: Open Extensions` | Opens the Extensions panel (MCP extensions browser) |
-| `Canvas: Set API Key` | Prompts for and securely stores the API key |
-| `Canvas: Set Feature Flags` | Placeholder for future feature toggles |
-
-## Troubleshooting
-
-| Issue | Solution |
-|------|----------|
-| Chat shows "No workspace folder" | Open a folder (File → Open Folder) that contains a `.canvas` file |
-| API key not working | Run `Canvas: Set API Key` from the Command Palette; ensure the key is valid for your backend |
-| MCP server fails to connect | Check the Canvas MCP output channel for connection errors; verify `command`/`args` or `url` in `.canvas` |
-| Journey editor blank | Ensure the `.journey` file contains valid JSON matching the journey schema |
+| `Construct: Create Project` | Opens the Home panel to create a new project |
+| `Construct: Open Home` | Opens the Home panel |
+| `Construct: Open Chat` | Opens the chat view in the sidebar (or focuses it if already open) |
+| `Construct: Open Extensions` | Opens the Extensions panel (MCP extensions browser) |
+| `Construct: Set API Key` | Prompts for and securely stores the API key |
+| `Construct: Set Feature Flags` | Placeholder for future feature toggles |
 
 ## License
 
