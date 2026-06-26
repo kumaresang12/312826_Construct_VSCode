@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.config import settings
+
 
 class ToolParameter(BaseModel):
     """Tool parameter definition."""
@@ -164,8 +166,8 @@ class DeployAgentRequest(BaseModel):
 
     agent_id: str = Field(description="Agent ID (used for K8s resource names)")
     image_name: str = Field(description="Full Docker image reference with tag (output of /build endpoint)")
-    namespace: str = Field(default="adaptive-agents", description="Kubernetes namespace")
-    deploy_mode: str = Field(default="local", description="Deployment strategy: 'local' (Minikube + port-forward) or 'eks' (ALB Ingress for public access)")
+    namespace: str = Field(default_factory=lambda: settings.deploy_default_namespace, description="Target namespace")
+    deploy_mode: str = Field(default_factory=lambda: settings.deploy_default_mode, description="Deployment strategy: 'local' (Minikube + port-forward) or 'eks' (ALB Ingress for public access)")
     runtime_secrets: dict[str, str] | None = Field(default=None, description="Runtime secrets for K8s Secret (LLM keys, AWS creds, etc)")
     env_config: dict[str, str] | None = Field(default=None, description="Non-secret environment config for K8s ConfigMap")
 

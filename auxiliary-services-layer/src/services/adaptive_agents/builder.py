@@ -749,8 +749,8 @@ async def build_agent_via_service(agent_id: str, user_id: str) -> dict[str, Any]
 async def deploy_agent_via_service(
     agent_id: str,
     image_name: str,
-    namespace: str = "adaptive-agents",
-    deploy_mode: str = "local",
+    namespace: str | None = None,
+    deploy_mode: str | None = None,
     runtime_secrets: dict[str, str] | None = None,
     env_config: dict[str, str] | None = None,
     register_to_litellm: bool = True,
@@ -786,6 +786,8 @@ async def deploy_agent_via_service(
     Raises:
         RuntimeError: If the Deploy Service call fails or is unreachable
     """
+    namespace = namespace or settings.deploy_default_namespace
+    deploy_mode = deploy_mode or settings.deploy_default_mode
     logger.info("[DEPLOY] Calling Deploy Service for agent '%s'", agent_id)
     try:
         async with httpx.AsyncClient(timeout=600.0) as client:

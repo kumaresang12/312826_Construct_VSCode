@@ -11,17 +11,29 @@ them auto-registered with a LiteLLM proxy.
 
 ---
 
-## 0. Why this shape
+## 0. Architecture Overview
 
-The ASL `/build` and `/deploy` endpoints shell out to `docker`, `minikube`, and
-`kubectl` **on your host**, and the build step requires the ASL process to be
-pointed at **Minikube's Docker daemon**. Because of that:
+The ASL is now a **three-service microservice architecture**:
 
-- The ASL must run **natively** (`python3 start_server.py`), **not** in
-  docker-compose. (docker-compose can't easily reach the host's Minikube/kubectl.)
-- You must run `eval $(minikube docker-env)` in the **same shell**, **before**
-  launching the ASL. The build endpoint explicitly verifies this and fails
-  otherwise (`Not using Minikube Docker`).
+```
+Construct Extension
+    ↓ (HTTP REST)
+ASL (Port 8001)
+    ↓ (HTTP)              ↓ (HTTP)
+Build Service         Deploy Service
+(Port 8003)          (Port 8004)
+    ↓                    ↓
+Docker Registry      Kubernetes
+(localhost:5000)     (Minikube)
+```
+
+**Key design**:
+- **ASL** (`app` container): Orchestrates, validates tokens, manages state
+- **Build Service** (`build-service` container): Builds Docker images, pushes to registry
+- **Deploy Service** (`deploy-service` container): Manages Kubernetes deployments, port-forwards
+
+All three services use `docker-compose` and communicate over HTTP. The Build and Deploy services 
+need host access (Docker daemon, kubectl config, Minikube registry).
 
 ---
 
@@ -31,23 +43,21 @@ Reference versions (known-good — newer patch versions are fine):
 
 | Tool     | Version    | Install (macOS / Homebrew)        |
 |----------|------------|-----------------------------------|
-| Docker   | 29.2.1     | Docker Desktop (download & run)   |
-| Minikube | v1.38.1    | `brew install minikube`           |
-| kubectl  | v1.35.x    | `brew install kubectl`            |
+| Docker Desktop | 29.2.1+  | Download & run from docker.com    |
+| Minikube | v1.38.1+   | `brew install minikube`           |
+| kubectl  | v1.35.x+   | `brew install kubectl`            |
 | Python   | 3.10+      | `brew install python@3.12`        |
 | Poetry   | 2.x        | `curl -sSL https://install.python-poetry.org \| python3 -` |
 
 ```bash
 # macOS
 brew install minikube kubectl
-# Docker Desktop: install from https://www.docker.com/products/docker-desktop and START it
+# Docker Desktop: download & run from https://www.docker.com/products/docker-desktop
 ```
 
-Linux: install Docker Engine, then
-`minikube`/`kubectl` from their official .deb/.rpm or `curl` installers.
+Linux: install Docker Engine, then `minikube`/`kubectl` from their official installers.
 
-**Docker Desktop must be running** before any Minikube command — Minikube uses it
-as its driver.
+**Docker Desktop must be running** before any Minikube command — Minikube uses it as its driver.
 
 ---
 
@@ -61,149 +71,329 @@ minikube status
 kubectl cluster-info
 ```
 
-This matches the reference cluster: single node, `docker` driver, Kubernetes
-`v1.35.1`. `--cpus`/`--memory` are recommendations; agent images are ~450 MB and
-run one pod each, so 4 CPU / 6 GB leaves comfortable headroom.
+This matches the reference cluster: single node, `docker` driver, Kubernetes `v1.35.1`. 
+`--cpus`/`--memory` are recommendations; agent images are ~450 MB each, so 4 CPU / 6 GB leaves 
+comfortable headroom for multiple concurrent deployments.
 
 ---
 
-## 3. Get the ASL running (natively)
+## 3. Set up and start the ASL services
+
+### 3a. Get dependencies and create `.env`
 
 ```bash
 cd auxiliary-services-layer
 
-# Install dependencies into a virtualenv
+# Install dependencies
 poetry install
+
+# Create .env from example
+cp .env.example .env
 ```
 
-### 3a. Create your `.env`
+Then **edit `.env`** with values from your Keycloak instance:
+- `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_SECRET`
+- `ASL_SIGNING_KEY_KID`, `ASL_SIGNING_KEY_PEM` (auto-generated on first run if omitted)
+- `IH_URL=http://localhost:8002` (your local Integration Hub)
+- AWS credentials (S3 bucket for agent code storage)
+
+**For local dev**, these settings are already sensible:
+```bash
+BUILDER_LITELLM_BASE_URL=http://host.docker.internal:4000
+BUILDER_LITELLM_API_KEY=sk-local-test
+AGENT_REGISTRY=localhost:5000/adaptive-agents
+```
+
+### 3b. Set up Minikube image registry access
+
+The Build Service needs to push images to a registry. For local dev, use **Minikube's registry addon**:
+
+```bash
+# Enable registry addon (creates a pod inside Minikube)
+minikube addons enable registry
+
+# Verify it's running
+kubectl get all -n kube-system | grep registry
+# Should show: pod/registry-...  pod/registry-proxy-...
+
+# Create a local alias (for your shell)
+kubectl port-forward -n kube-system svc/registry 5000:80 &
+# Registry is now accessible at http://localhost:5000 from host
+```
+
+### 3c. Configure Build Service `.env`
+
+In `src/services/adaptive_agents/build-service/`:
 
 ```bash
 cp .env.example .env
 ```
 
-Then edit `.env`. **No `BUILDER_*` variables are required** for agent build/deploy:
+Edit `.env`:
+```bash
+# For Minikube local dev:
+BUILD_CMD_TEMPLATE="docker build -t {image_ref} {build_context}"
+PUSH_CMD_TEMPLATE="docker push {image_ref}"
 
-- The **LiteLLM proxy URL and API key** are supplied by Integration Hub in the
-  `/deploy` request (`litellm_url` / `litellm_api_key`) — the ASL only falls back
-  to a setting if IH omits them.
-- The **agent model** comes from the user via the admin panel (stored in the
-  generated agent's `.env` as `LLM_MODEL`).
-- The **output directory** is hardcoded to `tmp/agents` in the ASL — not
-  configurable.
+# AWS credentials (same as main ASL — used to fetch code from S3)
+AWS_REGION=us-east-1
+# AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (optional—uses boto3 default chain)
+```
 
-The `.env` values you *do* need are the ones for the ASL to start and authenticate
-the extension: Keycloak client secret, `ASL_SIGNING_KEY_*`, `IH_URL`, and S3.
-**DM @nitin for the dev01 Keycloak secret and signing-key values** (noted in
-`.env.example`). Point `IH_URL` at your own running Integration Hub (default
-`http://localhost:8002`).
+### 3d. Configure Deploy Service `.env`
 
-> Generated agents are written under `auxiliary-services-layer/tmp/agents/<agent_id>/`
-> (gitignored, disposable build artifacts).
+In `src/services/adaptive_agents/deploy-service/`:
 
-### 3b. Launch — order is critical
+```bash
+cp .env.example .env
+```
 
-In a fresh terminal:
+Edit `.env`:
+```bash
+# For Minikube local deployment:
+DEPLOY_VERIFY_CMD_TEMPLATE=kubectl cluster-info
+DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=kubectl apply -f -
+DEPLOY_WAIT_READY_CMD_TEMPLATE=kubectl wait --for=condition=ready pod --selector=app={name} --namespace={namespace} --timeout={timeout}s
+DEPLOY_PORT_FORWARD_CMD_TEMPLATE=kubectl port-forward service/{service_name} {local_port}:{remote_port} --namespace={namespace}
+
+# LiteLLM fallback (used if Integration Hub doesn't provide it in deploy request)
+LITELLM_BASE_URL=http://host.docker.internal:4000
+LITELLM_API_KEY=sk-local-test
+
+# Workload resource sizing (conservative for local dev)
+K8S_CPU_REQUEST=100m
+K8S_MEMORY_REQUEST=256Mi
+K8S_CPU_LIMIT=500m
+K8S_MEMORY_LIMIT=512Mi
+```
+
+### 3e. Inject AWS credentials and start services
+
+The Build Service needs AWS credentials. Use this approach to make them available to docker-compose:
 
 ```bash
 cd auxiliary-services-layer
 
-# 1) Point THIS shell at Minikube's Docker daemon (so `docker build` lands inside
-#    the cluster's image store, and imagePullPolicy: Never works).
-eval $(minikube docker-env)
+# In a terminal, inject AWS credentials into the environment
+eval $(python3 -c "
+import boto3
+try:
+    c = boto3.session.Session().get_credentials().get_frozen_credentials()
+    print(f'export AWS_ACCESS_KEY_ID={c.access_key}')
+    print(f'export AWS_SECRET_ACCESS_KEY={c.secret_key}')
+    print(f'export AWS_SESSION_TOKEN={c.token}')
+except:
+    print('# No AWS credentials available')
+")
 
-# 2) Verify it worked — must contain "minikube"
-docker info --format '{{.Name}}'      # -> minikube
+# Start all three services (from the same shell where you injected credentials)
+docker-compose up --build
 
-# 3) Start the ASL from the SAME shell
-poetry run python3 start_server.py
+# You should see:
+# ✓ Container postgres
+# ✓ Container app                        (ASL on 8001)
+# ✓ Container build-service              (on 8003)
+# ✓ Container deploy-service             (on 8004)
 ```
 
-The ASL comes up on `http://localhost:8001`. Leave this terminal running.
+### 3f. Verify all services are healthy
 
-> ⚠️ If you restart the terminal, you must re-run `eval $(minikube docker-env)`
-> before starting the ASL again. A shell without it will fail builds with
-> `Not using Minikube Docker. Run: eval $(minikube docker-env)`.
+In another terminal:
 
----
+```bash
+# ASL health
+curl http://localhost:8001/v1/health
+# {"status": "ok"}
 
-## 4. Point the extension at your local ASL
+# Build Service health
+curl http://localhost:8003/health
+# {"status":"healthy","service":"build-service"}
 
-In the VS Code extension's project `.construct` file, the backend/auxiliary URLs
-must point at your local ASL:
+# Deploy Service health
+curl http://localhost:8004/health
+# {"status":"healthy","service":"deploy-service"}
+
+# Docker registry health
+curl http://localhost:5000/v2/
+# {} (empty JSON is correct)
+
+# Kubernetes is ready
+kubectl cluster-info
+```
+
+### 3g. Point the extension at your local ASL
+
+In your VS Code extension's `.construct` file:
 
 ```jsonc
 {
   "auxiliaryServiceUrl": "http://localhost:8001"
-  // ...backendUrl also points here; the extension never talks to IH directly.
+  // ...rest of config
 }
 ```
 
-Now create an agent from the admin panel → **Build** → **Deploy**. Build produces
-a `<agent_id>:latest` image inside Minikube; Deploy creates the Deployment +
-ClusterIP Service in the `adaptive-agents` namespace and registers it with LiteLLM.
+---
+
+## 4. Create, build, and deploy an agent
+
+### Via Integration Hub admin panel:
+
+1. **Create Agent**: Integration Hub generates agent code → stored in S3
+2. **Build**: ASL calls Build Service → downloads from S3 → `docker build` → pushes to `localhost:5000/adaptive-agents/<agent_id>:<build_id>`
+3. **Deploy**: ASL calls Deploy Service → creates K8s Deployment+Service in `adaptive-agents` namespace → establishes `kubectl port-forward` → registers with LiteLLM
+
+### Via curl (manual test):
+
+```bash
+# 1. Create agent from config
+curl -X POST http://localhost:8001/v1/adaptive-agents/create \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
+  -d '{
+    "config": {...},
+    "overwrite": true,
+    "store_s3": true,
+    "in_memory_rendering": true
+  }'
+# → {agent_id, docker_image, agent_url, ...}
+
+# 2. Build Docker image
+curl -X POST http://localhost:8001/v1/adaptive-agents/build \
+  -H "Authorization: Bearer <token>" \
+  -d '{"agent_id": "<uuid>"}'
+# → {image_name: "localhost:5000/adaptive-agents/<uuid>:<build_id>", build_output}
+
+# 3. Deploy to Minikube
+curl -X POST http://localhost:8001/v1/adaptive-agents/deploy \
+  -H "Authorization: Bearer <token>" \
+  -d '{
+    "agent_id": "<uuid>",
+    "image_name": "localhost:5000/adaptive-agents/<uuid>:<build_id>",
+    "namespace": "adaptive-agents",
+    "deploy_mode": "local",
+    "runtime_secrets": {"LLM_MODEL": "claude-4-6-sonnet", "LLM_API_KEY": "..."},
+    "register_to_litellm": true,
+    "litellm_url": "http://host.docker.internal:4000",
+    "litellm_api_key": "sk-local-test",
+    "litellm_model_name": "a2a/my-agent"
+  }'
+# → {agent_url: "http://localhost:<port>", deployment_name, service_name, registration}
+```
 
 ---
 
-## 5. LiteLLM proxy (post-deploy registration)
-
-After a successful K8s deploy, the ASL:
-1. Establishes a persistent `kubectl port-forward` so the agent is reachable at
-   `http://localhost:<port>` on your host.
-2. Waits for the agent's `/health` to pass.
-3. Upserts the agent into the LiteLLM proxy via `POST {litellm_url}/v1/agents`.
-
-The **LiteLLM proxy URL and API key are supplied by Integration Hub** in the
-`/deploy` request — they are *not* read from the ASL `.env`. So there's nothing to
-configure here on the ASL side; just make sure the LiteLLM proxy that IH points at
-is actually reachable from your host. Registration is best-effort: if it fails, the
-deploy still succeeds and the response carries `registration.status = "error"`.
-
----
-
-## 6. Verifying / inspecting deployments
+## 5. Inspect deployments and debug
 
 ```bash
 NS=adaptive-agents
 
-# Images built into Minikube
-eval $(minikube docker-env) && docker images
-
-# Deployed agents
+# See what's deployed in Minikube
 kubectl get all -n $NS
 kubectl get pods -n $NS -o wide
+kubectl describe pod <pod-name> -n $NS
 kubectl logs deployment/<agent-id>-deployment -n $NS
 
-# Manually reach an agent
-kubectl port-forward service/<agent-id>-service 8080:<port> -n $NS
+# Watch logs in real-time
+kubectl logs -f deployment/<agent-id>-deployment -n $NS
+
+# Manually port-forward to an agent
+kubectl port-forward service/<agent-id>-service 8080:8000 -n $NS
+
+# Test the agent
+curl http://localhost:8080/health
+
+# See registered agents in Minikube registry
+kubectl port-forward -n kube-system svc/registry 5000:80 &
+curl http://localhost:5000/v2/_catalog
 ```
 
 ---
 
-## 7. Common pitfalls
+## 6. Debugging common issues
 
 | Symptom | Cause / Fix |
 |---|---|
-| `Not using Minikube Docker` on build | `eval $(minikube docker-env)` not run in the ASL's shell. Re-run it, restart ASL. |
-| `ErrImageNeverPull` on the pod | Image wasn't built into Minikube's daemon (same cause as above). Rebuild. |
-| LiteLLM registration fails / connection refused | The LiteLLM proxy URL/key that IH sent in the deploy request is unreachable or wrong from your host. Deploy still succeeds; check `registration.status` in the response. |
-| Minikube won't start | Docker Desktop not running, or insufficient resources — raise Docker Desktop's CPU/memory limits. |
-| Agent pod `CrashLoopBackOff` | Check `kubectl logs` — usually missing/invalid LLM credentials in the agent's runtime secrets. |
-| ASL won't start | Missing `.env` values (Keycloak secret / signing key). Get them from @nitin. |
+| `docker-compose up` fails with "Cannot connect to Docker daemon" | Docker Desktop not running — start it first |
+| Build Service fails: `docker: command not found` | Docker daemon not accessible inside build-service container — check docker.sock mount and permissions |
+| Deploy Service fails: `kubectl: command not found` or cluster unreachable | `~/.kube/config` or `~/.minikube` not properly mounted — check volume mounts in docker-compose |
+| Build succeeds but Deploy says "Deploy target unreachable" | `DEPLOY_VERIFY_CMD_TEMPLATE` command failing (usually `kubectl cluster-info`) — verify K8s cluster is running |
+| Pod won't start (`CrashLoopBackOff`) | Check `kubectl logs` for the pod — usually missing LLM credentials or agent code issues |
+| Agent pod can't reach LiteLLM proxy | When using `local` mode, agent sees `host.docker.internal` not `localhost` — Deploy Service auto-rewrites this |
+| Agent image pulls from registry but fails: `ErrImagePull` or `ImagePullBackOff` | Image not in registry; rebuild agent or check registry connectivity |
+| ASL can't connect to Build/Deploy services | Services on 8003/8004 not exposed — check `docker ps` and port bindings |
+| Build or Deploy service crashes immediately | Check their logs: `docker logs <container-id>` — likely missing `.env` or Keycloak auth failure |
+| Minikube registry addon not working | Run `minikube addons enable registry` and verify pod status in `kube-system` namespace |
 
 ---
 
-## TL;DR
+## 7. TL;DR — Quick setup
 
 ```bash
-# one-time
-brew install minikube kubectl          # + Docker Desktop, Python, Poetry
-cd auxiliary-services-layer && poetry install && cp .env.example .env   # then fill in .env
+# one-time setup
+brew install minikube kubectl
+cd auxiliary-services-layer
+poetry install
+cp .env.example .env                           # Edit with Keycloak/S3 values
+minikube start --driver=docker --kubernetes-version=v1.35.1 --cpus=4 --memory=6g
+minikube addons enable registry
 
 # every session
-minikube start --driver=docker --kubernetes-version=v1.35.1 --cpus=4 --memory=6g
-cd auxiliary-services-layer
-eval $(minikube docker-env)
-docker info --format '{{.Name}}'        # must say: minikube
-poetry run python3 start_server.py      # ASL on :8001
+# Terminal 1: Start services (with AWS credentials injected)
+eval $(python3 -c "
+import boto3; c = boto3.session.Session().get_credentials().get_frozen_credentials()
+print(f'export AWS_ACCESS_KEY_ID={c.access_key}')
+print(f'export AWS_SECRET_ACCESS_KEY={c.secret_key}')
+print(f'export AWS_SESSION_TOKEN={c.token}')
+") && docker-compose up --build
+
+# Terminal 2: Port-forward registry + verify services
+kubectl port-forward -n kube-system svc/registry 5000:80 &
+curl http://localhost:8001/v1/health  # ASL
+curl http://localhost:8003/health     # Build Service
+curl http://localhost:8004/health     # Deploy Service
+curl http://localhost:5000/v2/        # Registry
 ```
+
+---
+
+## 8. Architecture deep-dive
+
+### ASL (Port 8001)
+
+- **Orchestration**: Routes `/adaptive-agents/*` requests to Build (8003) and Deploy (8004) services
+- **Authentication**: Validates Keycloak tokens, performs On-Behalf-Of (OBO) token exchange for IH
+- **State**: PostgreSQL database stores agent metadata and deployment state
+- **No direct filesystem access**: All code managed by Build/Deploy services or S3
+
+### Build Service (Port 8003)
+
+- **Isolation**: Runs in separate container with Docker daemon access
+- **Process**:
+  1. Receives agent_id from ASL
+  2. Downloads agent code tarball from S3 to its own `/tmp`
+  3. Extracts and runs `docker build`
+  4. Pushes to registry (localhost:5000)
+  5. Returns image reference to ASL
+- **No Kubernetes access**: Only talks to Docker/registry
+- **AWS credentials**: Injected via shell `eval` before docker-compose startup
+
+### Deploy Service (Port 8004)
+
+- **Isolation**: Runs in separate container with Kubernetes access (via ~/.kube mounted inside container)
+- **Process**:
+  1. Receives agent image reference from ASL
+  2. Creates namespace if needed
+  3. Renders Jinja2 K8s manifests (deployment, service, configmap, secret)
+  4. Applies manifests with `kubectl apply -f -`
+  5. Waits for pod readiness (configurable timeout)
+  6. For local mode: Creates persistent `kubectl port-forward`
+  7. Returns agent URL to ASL
+- **No Docker access**: Only talks to Kubernetes API
+- **LiteLLM registration**: Best-effort POST to LiteLLM proxy (doesn't fail deploy)
+
+### Minikube Registry
+
+- **Addon**: `kubectl apply` enables registry pod inside kube-system namespace
+- **Port-forward**: `kubectl port-forward` makes it accessible as localhost:5000 from your host
+- **Image storage**: Persists inside Minikube cluster (survives container restarts)
+- **Pull policy**: Deploy Service uses `imagePullPolicy: Never` (images must exist in registry)

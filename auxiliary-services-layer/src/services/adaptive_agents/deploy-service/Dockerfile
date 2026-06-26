@@ -14,7 +14,13 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py .
+COPY manifests.py .
+COPY backends/ ./backends/
+COPY scripts/ ./scripts/
 COPY k8s_templates/ ./k8s_templates/
+
+# Ensure shell scripts are executable inside the image.
+RUN chmod +x scripts/local/*.sh scripts/eks/*.sh
 
 EXPOSE 8004
 
