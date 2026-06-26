@@ -20,10 +20,10 @@ DEPLOY_TEMPLATE_DIR = Path(
 )
 
 # Workload resource sizing — env var names kept for backwards compatibility.
-WORKLOAD_CPU_REQUEST = os.getenv("K8S_CPU_REQUEST", "100m")
-WORKLOAD_MEMORY_REQUEST = os.getenv("K8S_MEMORY_REQUEST", "256Mi")
-WORKLOAD_CPU_LIMIT = os.getenv("K8S_CPU_LIMIT", "500m")
-WORKLOAD_MEMORY_LIMIT = os.getenv("K8S_MEMORY_LIMIT", "512Mi")
+WORKLOAD_CPU_REQUEST = os.getenv("DEPLOY_CPU_REQUEST", "100m")
+WORKLOAD_MEMORY_REQUEST = os.getenv("DEPLOY_MEMORY_REQUEST", "256Mi")
+WORKLOAD_CPU_LIMIT = os.getenv("DEPLOY_CPU_LIMIT", "500m")
+WORKLOAD_MEMORY_LIMIT = os.getenv("DEPLOY_MEMORY_LIMIT", "512Mi")
 
 # Workload deployment behaviour.
 DEPLOY_IMAGE_PULL_POLICY = os.getenv("DEPLOY_IMAGE_PULL_POLICY", "IfNotPresent")

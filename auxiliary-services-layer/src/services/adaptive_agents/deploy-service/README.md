@@ -19,7 +19,7 @@ Deploy Service (/deploy endpoint)
 ASL ← receives result, returns to caller
 ```
 
-**Key Isolation:** ASL has zero knowledge of the deployment platform. The deploy-service is independently replaceable — swap Kubernetes for ECS Fargate or anything else by changing environment variables, with no code changes.
+**Key Isolation:** ASL has zero knowledge of the deployment platform. The deploy-service is independently replaceable — swap Minikube for EKS (or ECS tomorrow) by changing `DEPLOY_DEFAULT_MODE` in `.env` and implementing the corresponding backend class.
 
 ## Quick Start
 
@@ -36,56 +36,44 @@ curl http://localhost:8004/health
 
 ## Swapping the Deployment Backend
 
-The deployment platform is selected entirely via environment variables.  There are **no code changes** needed to switch backends — the same approach used by the build-service for Docker → Buildkit.
+The deployment platform is selected by `DEPLOY_DEFAULT_MODE` in `.env`.  All platform-specific logic is encapsulated in a backend class under `backends/`; `main.py` is platform-agnostic.
 
-### Kubernetes (default)
+### Available backends
 
-```bash
-DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=kubectl apply -f -
-DEPLOY_WAIT_READY_CMD_TEMPLATE=kubectl wait --for=condition=ready pod --selector=app={name} --namespace={namespace} --timeout={timeout}s
-DEPLOY_GET_URL_CMD_TEMPLATE=kubectl get ingress {name}-ingress -n {namespace} -o jsonpath={.status.loadBalancer.ingress[0].hostname}
-DEPLOY_VERIFY_CMD_TEMPLATE=kubectl cluster-info
-DEPLOY_PORT_FORWARD_CMD_TEMPLATE=kubectl port-forward service/{service_name} {local_port}:{remote_port} --namespace={namespace}
-DEPLOY_TEMPLATE_DIR=<bundled k8s_templates/>
-```
+| `DEPLOY_DEFAULT_MODE` | Backend class | Description |
+|---|---|---|
+| `local` | `MinikubeBackend` | Minikube + kubectl port-forward |
+| `eks` | `EKSBackend` | EKS + ALB Ingress (no port-forward) |
+| `ecs` | `ECSBackend` | ECS Fargate + Service Discovery _(not yet built)_ |
 
-### ECS Fargate (example)
+### Adding a new backend
 
-```bash
-DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=aws ecs register-task-definition --cli-input-json {manifest_file}
-DEPLOY_WAIT_READY_CMD_TEMPLATE=aws ecs wait services-stable --cluster {namespace} --services {name}
-DEPLOY_GET_URL_CMD_TEMPLATE=/scripts/get-ecs-task-url.sh {name} {namespace}
-DEPLOY_VERIFY_CMD_TEMPLATE=aws ecs list-clusters
-DEPLOY_PORT_FORWARD_CMD_TEMPLATE=
-DEPLOY_TEMPLATE_DIR=/app/ecs_templates
-```
+1. Write shell scripts in `scripts/<target>/` — one per operation (`verify.sh`, `apply.sh`, `wait-ready.sh`, and any target-specific scripts such as `get-url.sh` or `port-forward.sh`).
+2. Create `backends/<target>.py` implementing all methods of `DeployBackend` (see `backends/base.py` for the contract).
+3. Register the new class in `backends/__init__.py` → `_BACKENDS` dict.
+4. Add the required env vars to `.env.example` under a clearly labelled section.
 
-### Using a file-based manifest tool
-
-If the tool requires a file path instead of stdin, use `{manifest_file}` in the apply template:
-
-```bash
-DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE=nomad job run {manifest_file}
-```
-
-The service writes the manifest to a temp file and substitutes the path automatically.
+No changes to `main.py` are needed.
 
 ## Configuration Reference
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `DEPLOY_APPLY_MANIFEST_CMD_TEMPLATE` | **yes** | — | Command to apply a workload manifest |
-| `DEPLOY_WAIT_READY_CMD_TEMPLATE` | **yes** | — | Command to poll for workload readiness |
-| `DEPLOY_GET_URL_CMD_TEMPLATE` | **yes** | — | Command to get the deployed workload URL |
-| `DEPLOY_VERIFY_CMD_TEMPLATE` | no | `""` (skip) | Command to verify deploy target connectivity |
-| `DEPLOY_PORT_FORWARD_CMD_TEMPLATE` | no | `""` (skip) | Command to start a port-forward (local mode) |
+| `DEPLOY_DEFAULT_MODE` | no | `local` | Backend to use: `local` \| `eks` \| `ecs` |
+| `DEPLOY_DEFAULT_NAMESPACE` | no | `adaptive-agents` | K8s namespace agents land in |
+| `DEPLOY_K8S_CLUSTER_DOMAIN` | no | `cluster.local` | K8s cluster DNS domain |
+| `DEPLOY_REPLICAS` | no | `1` | Pod / task replica count |
+| `DEPLOY_IMAGE_PULL_POLICY` | no | `IfNotPresent` | K8s imagePullPolicy (`Always` for EKS/ECR) |
+| `DEPLOY_INGRESS_CLASS` | no | `alb` | Ingress class used in EKS mode |
+| `LOCAL_K8S_BRIDGE_HOST` | no | `host.minikube.internal` | Hostname Minikube uses to reach the host |
+| `MINIKUBE_HOME` | no | — | Absolute path to `.minikube` directory |
 | `DEPLOY_TEMPLATE_DIR` | no | bundled `k8s_templates/` | Path to Jinja2 manifest template directory |
+| `DEPLOY_CPU_REQUEST` | no | `100m` | Workload CPU request |
+| `DEPLOY_MEMORY_REQUEST` | no | `256Mi` | Workload memory request |
+| `DEPLOY_CPU_LIMIT` | no | `500m` | Workload CPU limit |
+| `DEPLOY_MEMORY_LIMIT` | no | `512Mi` | Workload memory limit |
 | `LITELLM_BASE_URL` | no | `http://host.docker.internal:4000` | LiteLLM proxy URL |
 | `LITELLM_API_KEY` | no | `sk-local-test` | LiteLLM master key |
-| `K8S_CPU_REQUEST` | no | `100m` | Workload CPU request |
-| `K8S_MEMORY_REQUEST` | no | `256Mi` | Workload memory request |
-| `K8S_CPU_LIMIT` | no | `500m` | Workload CPU limit |
-| `K8S_MEMORY_LIMIT` | no | `512Mi` | Workload memory limit |
 
 ## API
 

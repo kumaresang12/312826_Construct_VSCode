@@ -42,8 +42,6 @@ class Settings(BaseSettings):
     ih_audience: str = Field(default="integration-hub-backend-core")
 
     # Adaptive Agent Builder — agent generation and deployment
-    builder_litellm_base_url: str = Field(default="http://host.docker.internal:4000")
-    builder_litellm_api_key: str = Field(default="sk-local-test")
     builder_litellm_default_model: str = Field(default="claude-4-6-sonnet")
 
     # Adaptive Agent Build Service — separate service for Docker builds
