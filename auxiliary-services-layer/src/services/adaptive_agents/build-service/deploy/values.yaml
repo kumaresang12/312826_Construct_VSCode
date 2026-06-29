@@ -18,6 +18,7 @@ values:
   BUILD_NAMESPACE:                    "ssm:///${ENVIRONMENT}/riai/construct-asl/build/namespace"
   BUILD_SERVICE_ACCOUNT:              "ssm:///${ENVIRONMENT}/riai/construct-asl/build/service_account_name"
   BUILD_ECR_REPO:                     "ssm:///${ENVIRONMENT}/riai/construct-asl/build/ecr_repo_name"
+  BUILD_S3_BUCKET:                    "ssm:///${ENVIRONMENT}/riai/construct-asl/build/s3_bucket_name"
 
 # Optional: suggested values for local development
 localDefaults:
@@ -26,3 +27,4 @@ localDefaults:
   BUILD_NAMESPACE: "construct-asl"
   BUILD_SERVICE_ACCOUNT: "construct-asl-builder"
   BUILD_ECR_REPO: "reinvention-ai/construct-adaptive-agent-images"
+  BUILD_S3_BUCKET: "riai-local-vscode-uploads"
