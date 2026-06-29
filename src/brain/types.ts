@@ -120,6 +120,15 @@ export type BrainEvent =
       unmappedSteps: string[];
       message: string;
     }
+  /** Backend blocked execution because adaptive agents are designated as primary for the affected steps. */
+  | {
+      type: 'adaptiveAgentBlocked';
+      adaptiveSteps: string[];
+      adaptiveStepCount: number;
+      workflowId: string;
+      executionPayload: Record<string, unknown>;
+      message: string;
+    }
   /** Adaptive agent notification — informational message about adaptive agent configuration. */
   | {
       type: 'adaptiveAgentNotification';

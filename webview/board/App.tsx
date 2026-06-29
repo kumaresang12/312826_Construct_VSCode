@@ -491,6 +491,13 @@ export function App() {
     unmappedSteps: string[];
     message: string;
   } | null>(null);
+  const [adaptiveAgentBlockedInfo, setAdaptiveAgentBlockedInfo] = useState<{
+    adaptiveSteps: string[];
+    adaptiveStepCount: number;
+    workflowId: string;
+    executionPayload: Record<string, unknown>;
+    message: string;
+  } | null>(null);
   // Set to true when the extension host broadcasts sign-out; shows a lock screen.
   const [authRequired, setAuthRequired] = useState(false);
   // Toggle between kanban board view and embedded journey graph view.
@@ -746,12 +753,17 @@ export function App() {
         content?: string;
         unmappedSteps?: string[];
         message?: string;
+        adaptiveSteps?: string[];
+        adaptiveStepCount?: number;
+        workflowId?: string;
+        executionPayload?: Record<string, unknown>;
       };
       const isBoardTarget = msg.target === 'board' || msg.target === undefined;
       if (msg.type === 'boardLoading' && isBoardTarget) {
         setIsLoading(true);
         setError(null);
         setExecutionBlockedInfo(null);
+        setAdaptiveAgentBlockedInfo(null);
         return;
       }
       if (msg.type === 'update' && isBoardTarget && msg.content) {
@@ -762,6 +774,7 @@ export function App() {
           setError(null);
           // Clear any backend-reported blocked state on board refresh.
           setExecutionBlockedInfo(null);
+          setAdaptiveAgentBlockedInfo(null);
         } catch {
           setIsLoading(false);
           setError(l10n.t('Failed to parse board file.'));
@@ -772,6 +785,16 @@ export function App() {
         setExecutionBlockedInfo({
           unmappedSteps: msg.unmappedSteps ?? [],
           message: msg.message ?? l10n.t('Execution blocked: assign mappings for all steps first.'),
+        });
+      }
+      if (msg.type === 'adaptiveAgentBlocked' && isBoardTarget) {
+        setIsLoading(false);
+        setAdaptiveAgentBlockedInfo({
+          adaptiveSteps: msg.adaptiveSteps ?? [],
+          adaptiveStepCount: msg.adaptiveStepCount ?? 0,
+          workflowId: msg.workflowId ?? '',
+          executionPayload: msg.executionPayload ?? {},
+          message: l10n.t('Execution blocked: the steps below have an adaptive agent as their primary assignment. Assign a concrete agent to each step before executing.'),
         });
       }
       // Sent by the extension whenever execution starts or is paused from any source
@@ -955,6 +978,24 @@ export function App() {
           <button
             className="board-blocked-banner__dismiss"
             onClick={() => setExecutionBlockedInfo(null)}
+            aria-label={l10n.t('Dismiss')}
+          >
+            <span className="codicon codicon-close" />
+          </button>
+        </div>
+      )}
+      {adaptiveAgentBlockedInfo && (
+        <div className="board-blocked-banner">
+          <span className="codicon codicon-error board-blocked-banner__icon" />
+          <span className="board-blocked-banner__text">{adaptiveAgentBlockedInfo.message}</span>
+          {adaptiveAgentBlockedInfo.adaptiveSteps.length > 0 && (
+            <span className="board-blocked-banner__steps">
+              {adaptiveAgentBlockedInfo.adaptiveSteps.join(', ')}
+            </span>
+          )}
+          <button
+            className="board-blocked-banner__dismiss"
+            onClick={() => setAdaptiveAgentBlockedInfo(null)}
             aria-label={l10n.t('Dismiss')}
           >
             <span className="codicon codicon-close" />

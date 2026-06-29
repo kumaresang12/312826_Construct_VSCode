@@ -110,6 +110,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly workspaceState?: vscode.Memento,
     private readonly onCancelTurn?: () => void,
     private readonly onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
+    private readonly onAdaptiveAgentBlocked?: (adaptiveSteps: string[], adaptiveStepCount: number, workflowId: string, executionPayload: Record<string, unknown>, message: string) => void,
   ) {
     this.currentModel = this.getModel();
     if (this.mediator) {
@@ -298,6 +299,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         onJourneyThinking: this.onJourneyThinking,
         onExecutionBlocked: this.onExecutionBlocked,
         onAdaptiveAgentLifecycle: this.onAdaptiveAgentLifecycle,
+        onAdaptiveAgentBlocked: this.onAdaptiveAgentBlocked,
         post: (msg) => this.post(msg),
         showView: () => this.view?.show?.(true),
         conversationStore,

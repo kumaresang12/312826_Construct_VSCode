@@ -44,6 +44,7 @@ type SSEChunk =
   | { kind: 'stepFailed'; stepNumber: number; error: string; stepName?: string }
   | { kind: 'stepSkipped'; stepNumber: number; stepName?: string }
   | { kind: 'executionBlocked'; unmappedSteps: string[]; message: string }
+  | { kind: 'adaptiveAgentBlocked'; adaptiveSteps: string[]; adaptiveStepCount: number; workflowId: string; executionPayload: Record<string, unknown>; message: string }
   | {
       kind: 'adaptiveAgentNotification';
       eventMessage: string;
@@ -699,12 +700,36 @@ function parseSSEData(raw: string): SSEChunk | null {
         }
       }
 
-      // Backend blocked execution because one or more steps have no agent/tool mapped.
+      // Backend blocked execution because one or more steps have no agent/tool mapped,
+      // or because adaptive agents are designated as primary for the affected steps.
       if (event.eventName === 'execution_blocked') {
         const dataObj =
           typeof event.data === 'object' && event.data !== null
             ? (event.data as Record<string, unknown>)
             : {};
+        const reason = typeof dataObj.reason === 'string' ? dataObj.reason : null;
+        if (reason === 'adaptive_agent_primary') {
+          const adaptiveSteps = Array.isArray(dataObj.adaptive_steps)
+            ? (dataObj.adaptive_steps as unknown[])
+                .map((s) => (typeof s === 'string' || typeof s === 'number' ? String(s) : null))
+                .filter((s): s is string => s !== null)
+            : [];
+          const adaptiveStepCount =
+            typeof dataObj.adaptive_step_count === 'number'
+              ? dataObj.adaptive_step_count
+              : adaptiveSteps.length;
+          const workflowId =
+            typeof dataObj.workflow_id === 'string' ? dataObj.workflow_id : '';
+          const executionPayload =
+            typeof dataObj.execution_payload === 'object' && dataObj.execution_payload !== null
+              ? (dataObj.execution_payload as Record<string, unknown>)
+              : {};
+          const message =
+            typeof event.eventMessage === 'string' && event.eventMessage.length > 0
+              ? event.eventMessage
+              : 'Execution blocked: steps have an adaptive agent as their primary assignment. Assign a concrete agent to each step before executing.';
+          return { kind: 'adaptiveAgentBlocked', adaptiveSteps, adaptiveStepCount, workflowId, executionPayload, message };
+        }
         const unmappedSteps = Array.isArray(dataObj.unmapped_steps)
           ? (dataObj.unmapped_steps as unknown[])
               .map((s) => (typeof s === 'string' || typeof s === 'number' ? String(s) : null))
@@ -947,6 +972,8 @@ export function createOpenAICompatModelPort(
           emit({ type: 'stepSkipped', stepNumber: chunk.stepNumber, stepName: chunk.stepName });
         } else if (chunk.kind === 'executionBlocked') {
           emit({ type: 'executionBlocked', unmappedSteps: chunk.unmappedSteps, message: chunk.message });
+        } else if (chunk.kind === 'adaptiveAgentBlocked') {
+          emit({ type: 'adaptiveAgentBlocked', adaptiveSteps: chunk.adaptiveSteps, adaptiveStepCount: chunk.adaptiveStepCount, workflowId: chunk.workflowId, executionPayload: chunk.executionPayload, message: chunk.message });
         } else if (chunk.kind === 'adaptiveAgentNotification') {
           emit({
             type: 'adaptiveAgentNotification',

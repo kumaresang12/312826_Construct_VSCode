@@ -110,6 +110,7 @@ export interface TurnOrchestratorDeps {
    * back to the admin panel and unlock the Deploy step.
    */
   onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void;
+  onAdaptiveAgentBlocked?: (adaptiveSteps: string[], adaptiveStepCount: number, workflowId: string, executionPayload: Record<string, unknown>, message: string) => void;
 }
 
 /** Resolved tools and metadata ready for a brain turn. */
@@ -326,6 +327,7 @@ export async function executeChatTurn(
     deps.onExecutionBlocked,
     deps.onStepSkipped,
     deps.onAdaptiveAgentLifecycle,
+    deps.onAdaptiveAgentBlocked,
   );
 
   const refresher =

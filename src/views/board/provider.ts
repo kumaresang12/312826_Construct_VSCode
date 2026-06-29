@@ -450,6 +450,12 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  public static broadcastAdaptiveAgentBlocked(adaptiveSteps: string[], adaptiveStepCount: number, workflowId: string, executionPayload: Record<string, unknown>, message: string): void {
+    for (const wv of BoardEditorProvider.activeWebviews) {
+      void wv.postMessage({ type: 'adaptiveAgentBlocked', adaptiveSteps, adaptiveStepCount, workflowId, executionPayload, message });
+    }
+  }
+
   /** Returns true when at least one board panel is currently open. */
   public static get hasActiveBoards(): boolean {
     return BoardEditorProvider.activeWebviews.size > 0;

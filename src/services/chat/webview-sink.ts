@@ -132,6 +132,7 @@ export function createWebviewSink(
   onExecutionBlocked?: (unmappedSteps: string[], message: string) => void,
   onStepSkipped?: OnStepSkippedCallback,
   onAdaptiveAgentLifecycle?: (ev: AdaptiveAgentLifecycleEvent) => void,
+  onAdaptiveAgentBlocked?: (adaptiveSteps: string[], adaptiveStepCount: number, workflowId: string, executionPayload: Record<string, unknown>, message: string) => void,
 ): EventSink {
   return {
     emit(event) {
@@ -172,6 +173,13 @@ export function createWebviewSink(
       if (event.type === 'executionBlocked') {
         const ev = event as Extract<BrainEvent, { type: 'executionBlocked' }>;
         post({ type: 'executionBlocked', unmappedSteps: ev.unmappedSteps, message: ev.message });
+        return;
+      }
+
+      if (event.type === 'adaptiveAgentBlocked') {
+        const ev = event as Extract<BrainEvent, { type: 'adaptiveAgentBlocked' }>;
+        post({ type: 'adaptiveAgentBlocked', adaptiveSteps: ev.adaptiveSteps, adaptiveStepCount: ev.adaptiveStepCount, workflowId: ev.workflowId, executionPayload: ev.executionPayload, message: ev.message });
+        onAdaptiveAgentBlocked?.(ev.adaptiveSteps, ev.adaptiveStepCount, ev.workflowId, ev.executionPayload, ev.message);
         return;
       }
 

@@ -123,6 +123,8 @@ export type ChatWebviewMessage =
   | { type: 'stepStarted'; stepNumber: number; stepName?: string }
   /** Backend blocked execution because unmapped steps exist. */
   | { type: 'executionBlocked'; unmappedSteps: string[]; message: string }
+  /** Backend blocked execution because adaptive agents are designated as primary for those steps. */
+  | { type: 'adaptiveAgentBlocked'; adaptiveSteps: string[]; adaptiveStepCount: number; workflowId: string; executionPayload: Record<string, unknown>; message: string }
   /** PPT generation in progress — webview should show a spinner. */
   | { type: 'pptGenerating'; chatId: string }
   /** PPT generation succeeded — presignedUrl is ready to download. */

@@ -1031,6 +1031,10 @@ export function createChatComposition(
     BoardEditorProvider.broadcastExecutionBlocked(unmappedSteps, message);
   };
 
+  const onAdaptiveAgentBlocked = (adaptiveSteps: string[], adaptiveStepCount: number, workflowId: string, executionPayload: Record<string, unknown>, message: string): void => {
+    BoardEditorProvider.broadcastAdaptiveAgentBlocked(adaptiveSteps, adaptiveStepCount, workflowId, executionPayload, message);
+  };
+
   // Tracks the AbortController for the currently active execution stream
   // subscription so we can cancel it before opening a new one.
   let activeStreamController: AbortController | undefined;
@@ -1167,6 +1171,7 @@ export function createChatComposition(
         }
       }
     },
+    onAdaptiveAgentBlocked,
   );
 
   return { chatViewProvider, mcpManager, executionWatcher, subscribeToExecution };
