@@ -1,0 +1,28 @@
+# Placeholder Registry for construct-asl build-service
+# ======================================================
+# This file declares where each placeholder in k8s manifests should be resolved from at deploy time.
+# See: https://github.com/Accenture-NEU/312826_ci-cd/blob/dev/docs/Application-Migration-Guide.md
+
+apiVersion: riai.accenture.com/v1
+kind: PlaceholderValues
+metadata:
+  name: construct-asl-build-service
+
+values:
+  # ── From workflow environment ──────────────────────────────────────────────
+  ENVIRONMENT: "env://ENVIRONMENT"
+
+  # ── From SSM Parameter Store ───────────────────────────────────────────────
+  # Build infrastructure (written by aws/products/modules/construct-asl Terraform)
+  CONSTRUCT_ASL_BUILD_IRSA_ROLE_ARN:  "ssm:///${ENVIRONMENT}/riai/construct-asl/build/irsa_role_arn"
+  CONSTRUCT_ASL_BUILD_NAMESPACE:      "ssm:///${ENVIRONMENT}/riai/construct-asl/build/namespace"
+  CONSTRUCT_ASL_BUILD_SA_NAME:        "ssm:///${ENVIRONMENT}/riai/construct-asl/build/service_account_name"
+  CONSTRUCT_ASL_BUILD_ECR_REPO:       "ssm:///${ENVIRONMENT}/riai/construct-asl/build/ecr_repo_name"
+
+# Optional: suggested values for local development
+localDefaults:
+  ENVIRONMENT: "local"
+  CONSTRUCT_ASL_BUILD_IRSA_ROLE_ARN: "arn:aws:iam::000000000000:role/local-construct-asl-build-irsa"
+  CONSTRUCT_ASL_BUILD_NAMESPACE: "construct-asl"
+  CONSTRUCT_ASL_BUILD_SA_NAME: "construct-asl-builder"
+  CONSTRUCT_ASL_BUILD_ECR_REPO: "reinvention-ai/construct-adaptive-agent-images"

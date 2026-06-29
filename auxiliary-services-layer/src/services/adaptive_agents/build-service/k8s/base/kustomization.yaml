@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: construct-asl
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - rbac.yaml
+  - networkpolicy.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: construct-asl-build-service
+      app.kubernetes.io/part-of: construct-asl
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
