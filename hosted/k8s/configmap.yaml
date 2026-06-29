@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: code-server-config
+  namespace: vscode-hosted-code-server
+  labels:
+    app: code-server
+    app.kubernetes.io/name: code-server
+data:
+  # Authentication mode (none, password)
+  AUTH: "none"
+  # Bind address for code-server
+  BIND_ADDR: "0.0.0.0:8080"
+  # Workspace path inside the container
+  WORKSPACE_PATH: "/home/coder/workspace"
+  # Base path for reverse proxy (used by code-server)
+  CS_BASE_PATH: "/riai/code-server"
+  # Extension version
+  VERSION: "1.0.0"
+  # Code-server settings
+  CS_DISABLE_GETTING_STARTED_OVERRIDE: "true"
+  CS_DISABLE_FILE_DOWNLOADS: "false"
