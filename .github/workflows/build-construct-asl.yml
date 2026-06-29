@@ -5,14 +5,14 @@ on:
   #   branches: [main, dev]
   #   tags: ['v*']
   #   paths:
-  #     - 'auxiliary-services-layer/**'
-  #     - '.github/workflows/build-construct-asl.yml'
+  #     - 'hosted/**'
+  #     - '.github/workflows/build-hosted-code-server.yml'
 
   # pull_request:
   #   branches: [main, dev]
   #   paths:
-  #     - 'auxiliary-services-layer/**'
-  #     - '.github/workflows/build-construct-asl.yml'
+  #     - 'hosted/**'
+  #     - '.github/workflows/build-hosted-code-server.yml'
 
   workflow_dispatch:
     inputs:
@@ -37,35 +37,34 @@ jobs:
   # ============================================
   # This job invokes the centralized py-build-publish reusable workflow
   # from the ci-cd repository. The workflow handles:
-  #   1. Python test & lint
-  #   2. Docker image build & push to ECR
-  #   3. Package k8s manifests to S3
-  #   4. Publish artifact manifest
+  #   1. Docker image build & push to ECR
+  #   2. Package k8s manifests to S3
+  #   3. Publish artifact manifest
   # ============================================
   build:
     name: Build & Publish
     uses: Accenture-NEU/312826_ci-cd/.github/workflows/py-build-publish.yml@dev
     with:
-      # Application name (must match config.yaml in 312826_ci-cd)
-      app-name: construct-asl
+      # Application name (must match k8s deployment name: code-server)
+      app-name: code-server
 
       # ECR repository for the Docker image
-      ecr-repository: reinvention-ai/construct-asl
+      ecr-repository: reinvention-ai/code-server
 
       # Working directory where the application source code is located
-      working-directory: 'auxiliary-services-layer'
+      working-directory: 'hosted'
 
       # ────────────────────────────────────────────────────────────────────────
       # TEST & LINT CONFIGURATION
       # ────────────────────────────────────────────────────────────────────────
       python-version: '3.12'
       skip-tests: true
-      lint-paths: 'src tests'
+      lint-paths: ''
 
       # ────────────────────────────────────────────────────────────────────────
       # DOCKER BUILD CONFIGURATION
       # ────────────────────────────────────────────────────────────────────────
-      dockerfile: 'Dockerfile'
+      dockerfile: 'Dockerfile.codeserver'
       docker-context: '.'
 
       # ────────────────────────────────────────────────────────────────────────
@@ -78,7 +77,7 @@ jobs:
       manifests-path: 'k8s/'
 
       # Path to deploy values file (relative to working-directory)
-      deploy-values-path: 'deploy/'
+      deploy-values-path: ''
 
       # ────────────────────────────────────────────────────────────────────────
       # VERSION CONFIGURATION
