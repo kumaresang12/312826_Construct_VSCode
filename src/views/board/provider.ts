@@ -13,6 +13,7 @@ import * as vscode from 'vscode';
 import { CANCEL_TURN_CMD, OPEN_EXTENSIONS_FOR_STEP_CMD, SEND_JOURNEY_ACTION_CMD, SUBSCRIBE_EXECUTION_STREAM_CMD } from '../../commands/ids';
 import { handleAddNodeRequest, handleRemoveNodeRequest } from '../../journey/actions';
 import type { JourneyActionMeta } from '../../journey/types';
+import { AuditService } from '../../services/audit';
 import { getNonce } from '../webview-html';
 
 /**
@@ -479,7 +480,25 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
   /** All currently open board webview panels — used to broadcast execution state. */
   private readonly _activePanels = new Set<vscode.WebviewPanel>();
 
+  /** Audit service — injected after project loads. Null until then. */
+  private _auditService: AuditService | null = null;
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  /** Called by extension.ts once the project auxiliaryServiceUrl is known. */
+  setAuditService(service: AuditService): void {
+    this._auditService = service;
+  }
+
+  /** Parse workflowId (journey_id) from board JSON text. Returns '' if missing. */
+  private _getWorkflowId(boardText: string): string {
+    try {
+      const doc = JSON.parse(boardText) as { workflowId?: string };
+      return typeof doc.workflowId === 'string' ? doc.workflowId : '';
+    } catch {
+      return '';
+    }
+  }
 
   /**
    * Broadcast an execution state change to every open board panel.
@@ -842,6 +861,15 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
         };
 
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt, attachment);
+        void this._auditService?.record({
+          event_type: 'step.configuration.updated',
+          section: 'overview',
+          resource_type: 'step',
+          resource_id: stepId,
+          step_id: stepId,
+          journey_id: this._getWorkflowId(document.getText()),
+          event_data: { step_name: stepName, modification: modificationDescription },
+        });
         return;
       }
 
@@ -1001,6 +1029,18 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           data,
         };
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        void this._auditService?.record({
+          event_type: 'step.configuration.updated',
+          section: 'overview',
+          resource_type: 'step',
+          resource_id: nodeId,
+          step_id: nodeId,
+          journey_id: this._getWorkflowId(boardText),
+          event_data: {
+            changed_fields: Object.keys(data),
+            ...data,
+          },
+        });
         return;
       }
 
@@ -1049,6 +1089,15 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           model,
         };
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        void this._auditService?.record({
+          event_type: 'agent.assigned',
+          section: 'agent',
+          resource_type: 'step',
+          resource_id: nodeId,
+          step_id: nodeId,
+          journey_id: this._getWorkflowId(boardText),
+          event_data: { agent_id: agentId, agent_name: agentName, provider, model },
+        });
         return;
       }
 
@@ -1096,6 +1145,14 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
             meta,
             JSON.stringify(actionPayload)
           );
+          void this._auditService?.record({
+            event_type: 'agent.removed',
+            section: 'agent',
+            resource_type: 'step',
+            resource_id: nodeId,
+            step_id: nodeId,
+            journey_id: workflowId,
+          });
           return;
         }
 
@@ -1118,6 +1175,14 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           label: found?.name ?? nodeId,
         };
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        void this._auditService?.record({
+          event_type: 'agent.removed',
+          section: 'agent',
+          resource_type: 'step',
+          resource_id: nodeId,
+          step_id: nodeId,
+          journey_id: this._getWorkflowId(boardText),
+        });
         return;
       }
 
@@ -1163,6 +1228,15 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           serverName,
         };
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        void this._auditService?.record({
+          event_type: 'step.tools.updated',
+          section: 'tool',
+          resource_type: 'step',
+          resource_id: nodeId,
+          step_id: nodeId,
+          journey_id: this._getWorkflowId(boardText),
+          event_data: { tool_id: toolId, tool_name: toolName, server_name: serverName, action: 'assigned' },
+        });
         return;
       }
 
@@ -1193,6 +1267,15 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           label: found?.name ?? nodeId,
         };
         void vscode.commands.executeCommand(SEND_JOURNEY_ACTION_CMD, meta, prompt);
+        void this._auditService?.record({
+          event_type: 'step.tools.updated',
+          section: 'tool',
+          resource_type: 'step',
+          resource_id: nodeId,
+          step_id: nodeId,
+          journey_id: this._getWorkflowId(boardText),
+          event_data: { action: 'removed' },
+        });
         return;
       }
 
@@ -1295,6 +1378,17 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           meta,
           JSON.stringify(actionPayload)
         );
+        const altNodeId = typeof msg.nodeId === 'string' ? msg.nodeId.trim() : stepNumber;
+        const altAgentName = typeof msg.selectedAgentName === 'string' ? msg.selectedAgentName : selectedAgentId;
+        void this._auditService?.record({
+          event_type: 'agent.assigned',
+          section: 'agent',
+          resource_type: 'step',
+          resource_id: altNodeId,
+          step_id: altNodeId,
+          journey_id: workflowId,
+          event_data: { agent_id: selectedAgentId, agent_name: altAgentName },
+        });
         return;
       }
 
@@ -1406,6 +1500,31 @@ export class BoardEditorProvider implements vscode.CustomTextEditorProvider {
           found?.name ?? nodeId,
           document.uri
         );
+      }
+
+      if (msg?.type === 'history:fetch') {
+        const stepId = typeof msg.stepId === 'string' ? msg.stepId.trim() : '';
+        if (!stepId || !this._auditService) {
+          void webviewPanel.webview.postMessage({
+            type: 'history:data',
+            stepId,
+            data: { total: 0, limit: 50, offset: 0, sort: 'desc', events: [], available_filters: { sections: [], users: [], activity_types: [] } },
+          });
+          return;
+        }
+        const journeyId = typeof msg.journeyId === 'string' ? msg.journeyId.trim() : undefined;
+        const filters = (msg.filters as import('../../services/audit').HistoryFilters | undefined) ?? {};
+        const mergedFilters = { ...filters, ...(journeyId ? { journey_id: journeyId } : {}) };
+        try {
+          const data = await this._auditService.getStepHistory(stepId, mergedFilters);
+          void webviewPanel.webview.postMessage({ type: 'history:data', stepId, data });
+        } catch (err) {
+          void webviewPanel.webview.postMessage({
+            type: 'history:error',
+            stepId,
+            error: String(err),
+          });
+        }
       }
     });
 

@@ -19,6 +19,7 @@ import { VsCodeProjectRepository } from './project/vscode-repository';
 import { PENDING_PROJECT_CONFIG_KEY, type PendingProjectConfig } from './project/schema';
 import { configureHubFetch, hubFetch } from './transport/hub-fetch';
 import { configureAslFetch } from './transport/asl-fetch';
+import { AuditService, configureAuditService } from './services/audit';
 import { toErrorMessage } from './util/errors';
 import { BoardEditorProvider, PlanEditorProvider } from './views/board/provider';
 import { CHAT_VIEW_TYPE } from './views/chat/view-provider';
@@ -250,6 +251,9 @@ export function activate(context: vscode.ExtensionContext): void {
           if (project.auxiliaryServiceUrl) {
             keycloakAuth.setAslUrl(project.auxiliaryServiceUrl);
             configureAslFetch(keycloakAuth);
+            const auditSvc = new AuditService(project.auxiliaryServiceUrl, () => keycloakAuth.getValidToken());
+            configureAuditService(auditSvc);
+            boardProvider.setAuditService(auditSvc);
           }
 
           trackProject(

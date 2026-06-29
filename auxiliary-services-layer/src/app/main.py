@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.database import Base, engine
+from app.models import audit as _audit_models  # noqa: F401 — registers ORM metadata
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -22,8 +24,11 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001
     logger.info("Starting %s v%s (%s)", settings.app_name, settings.version, settings.environment)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     yield
     logger.info("Shutting down %s", settings.app_name)
+    await engine.dispose()
 
 
 def create_app() -> FastAPI:

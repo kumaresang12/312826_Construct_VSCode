@@ -1882,3 +1882,210 @@ body.vscode-high-contrast {
   color: var(--vscode-foreground);
   opacity: 0.85;
 }
+
+/* ── History pane ──────────────────────────────────────────────────────────── */
+
+.history-pane {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header: pill tabs + search */
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.history-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.history-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.history-tab-pill:hover {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-foreground);
+}
+.history-tab-pill--active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+  border-color: var(--vscode-focusBorder, transparent);
+}
+.history-tab-pill__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.history-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+.history-search-icon {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+.history-search {
+  background: transparent;
+  border: none;
+  color: var(--vscode-input-foreground);
+  font-size: 12px;
+  width: 130px;
+  outline: none;
+}
+.history-search::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+/* Event list */
+.history-event-list {
+  padding: 4px 12px 12px 30px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  position: relative;
+}
+.history-event-list::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  background: var(--vscode-panel-border);
+}
+.history-event-card {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  position: relative;
+}
+.history-event-card:last-child {
+  border-bottom: none;
+}
+.history-timeline-dot {
+  position: absolute;
+  left: -22px;
+  top: 13px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  z-index: 1;
+}
+.history-event-card__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.history-event-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+.history-event-card__actor-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.history-event-card__icon {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.history-event-card__actor {
+  font-weight: 500;
+  color: var(--vscode-foreground);
+}
+.history-event-card__sep {
+  opacity: 0.4;
+}
+.history-event-card__secondary {
+  color: var(--vscode-descriptionForeground);
+}
+.history-event-card__time {
+  color: var(--vscode-descriptionForeground);
+}
+.history-event-card__desc {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.4;
+}
+
+/* Section badges */
+.history-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.history-badge--agent     { background: rgba(59,  130, 246, 0.15); color: #3B82F6; }
+.history-badge--tool      { background: rgba(6,   182, 212, 0.15); color: #06B6D4; }
+.history-badge--prompt    { background: rgba(168,  85, 247, 0.15); color: #A855F7; }
+.history-badge--execution { background: rgba(245, 158,  11, 0.15); color: #F59E0B; }
+.history-badge--artifact  { background: rgba(16,  185, 129, 0.15); color: #10B981; }
+.history-badge--overview  { background: rgba(148, 163, 184, 0.15); color: #94A3B8; }
+
+/* Execution state row */
+.history-event-card__exec-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+.history-exec-state {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  padding: 2px 7px;
+  line-height: 1.4;
+}
+.history-exec-state--in-progress { background: rgba(245, 158,  11, 0.15); color: #F59E0B; }
+.history-exec-state--completed   { background: rgba(16,  185, 129, 0.15); color: #10B981; }
+.history-exec-state--failed      { background: rgba(239,  68,  68, 0.15); color: #EF4444; }
+.history-event-card__artifact {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+/* Total note */
+.history-total-note {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  margin-top: 8px;
+  text-align: center;
+}

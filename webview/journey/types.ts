@@ -56,10 +56,44 @@ export interface AssignedUser {
   role?: string;
 }
 
-/** History log entry for a step. */
+/** History log entry for a step (legacy static format). */
 export interface HistoryEntry {
   timestamp: string;
   event: string;
+}
+
+/** Actor in an audit event. */
+export interface AuditActor {
+  user_id: string;
+  username: string | null;
+}
+
+/** Single audit event item returned from GET /v1/audit/events. */
+export interface AuditEventItem {
+  event_id: string;
+  summary: string;
+  timestamp: string;
+  activity_type: string;
+  section: string;
+  actor: AuditActor;
+  event_data: Record<string, unknown>;
+}
+
+/** Available filter options returned alongside audit events. */
+export interface AvailableFilters {
+  sections: string[];
+  users: AuditActor[];
+  activity_types: string[];
+}
+
+/** Full paginated response from GET /v1/audit/events. */
+export interface StepHistoryResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  sort: string;
+  events: AuditEventItem[];
+  available_filters: AvailableFilters;
 }
 
 /** Agent node data shape (label, icon, status, etc.). */

@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from .token_exchange import router as token_exchange_router
-from .v1 import auth, health, tenancy, upload
+from .v1 import audit, auth, health, tenancy, upload
 
 api_router = APIRouter()
 
@@ -19,3 +19,6 @@ api_router.include_router(health.router, prefix="/v1/health", tags=["Health"])
 
 # File upload — stores text files in S3 for future EM ingestion
 api_router.include_router(upload.router, prefix="/v1/upload", tags=["File Upload"])
+
+# Audit trail — step and journey change history
+api_router.include_router(audit.router, prefix="/v1/audit", tags=["Audit"])

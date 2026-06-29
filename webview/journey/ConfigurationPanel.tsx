@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as l10n from '@vscode/l10n';
 import { vscode } from '../shared/vscode';
 import type {
@@ -6,9 +6,11 @@ import type {
   AgentSubTab,
   AlternateAgent,
   AssignedUser,
+  AuditEventItem,
+  AvailableFilters,
   ConfigTab,
   ConfigurationPanelProps,
-  HistoryEntry,
+  StepHistoryResponse,
   ToolMapping,
 } from './types';
 
@@ -129,16 +131,18 @@ function AgentListView({
   }, [nodeId]);
 
   const handleUseAlternate = useCallback(
-    (selectedAgentId: string) => {
+    (selectedAgentId: string, selectedAgentName?: string) => {
       vscode.postMessage({
         type: 'useAlternateAgentRequest',
+        nodeId,
         workflowId,
         stepNumber,
         selectedAgentId,
+        selectedAgentName,
         planVersion,
       });
     },
-    [workflowId, stepNumber, planVersion]
+    [nodeId, workflowId, stepNumber, planVersion]
   );
 
   return (
@@ -232,7 +236,7 @@ function AgentListView({
               <div className="agent-card__actions">
                 <button
                   className="config-btn config-btn--secondary agent-card__use-btn"
-                  onClick={() => handleUseAlternate(alt.agentId)}
+                  onClick={() => handleUseAlternate(alt.agentId, alt.agentName)}
                   title={l10n.t('Use this agent for this step')}
                 >
                   <span className="codicon codicon-arrow-swap" />
@@ -529,30 +533,263 @@ function UsersTab({ data, nodeId }: { data: Record<string, unknown>; nodeId: str
   );
 }
 
-function HistoryTab({ data }: { data: Record<string, unknown> }) {
-  const history = (data.history as HistoryEntry[]) ?? [];
+// ── History tab constants ──────────────────────────────────────────────────
 
-  if (history.length === 0) {
-    return (
-      <div className="config-tab-content">
+const HISTORY_SECTIONS = [
+  { id: 'all',       label: 'All',       color: undefined        },
+  { id: 'agent',     label: 'Agent',     color: '#3B82F6'        },
+  { id: 'tool',      label: 'Tool',      color: '#06B6D4'        },
+  { id: 'prompt',    label: 'Prompt',    color: '#A855F7'        },
+  { id: 'execution', label: 'Execution', color: '#F59E0B'        },
+  { id: 'artifact',  label: 'Artifact',  color: '#10B981'        },
+] as const;
+
+function getBadgeClass(section: string): string {
+  const map: Record<string, string> = {
+    agent:     'history-badge history-badge--agent',
+    tool:      'history-badge history-badge--tool',
+    prompt:    'history-badge history-badge--prompt',
+    execution: 'history-badge history-badge--execution',
+    artifact:  'history-badge history-badge--artifact',
+    overview:  'history-badge history-badge--overview',
+  };
+  return map[section] ?? 'history-badge history-badge--overview';
+}
+
+function getSectionLabel(section: string): string {
+  return section.charAt(0).toUpperCase() + section.slice(1);
+}
+
+const SECTION_COLORS: Record<string, string> = {
+  agent:     '#3B82F6',
+  tool:      '#06B6D4',
+  prompt:    '#A855F7',
+  execution: '#F59E0B',
+  artifact:  '#10B981',
+  overview:  '#94A3B8',
+};
+
+type ExecState = 'in-progress' | 'completed' | 'failed';
+
+function getExecState(activityType: string): { state: ExecState; label: string } {
+  if (activityType === 'step.execution.failed')   { return { state: 'failed',      label: 'Failed'      }; }
+  if (activityType === 'step.artifact.generated') { return { state: 'completed',   label: 'Completed'   }; }
+  return { state: 'in-progress', label: 'In Progress' };
+}
+
+function buildDescription(event: AuditEventItem): string {
+  const d = event.event_data;
+  switch (event.activity_type) {
+    case 'agent.assigned':
+      return `${String(d.agent_name ?? d.agent_id ?? 'Agent')} assigned${d.provider ? ` via ${String(d.provider)}` : ''}.`;
+    case 'agent.reassigned':
+      return `Agent reassigned to ${String(d.agent_name ?? d.agent_id ?? 'new agent')}.`;
+    case 'agent.removed':
+      return 'Agent mapping removed from this step.';
+    case 'step.tools.updated':
+      return d.action === 'removed'
+        ? 'Tool mapping removed from this step.'
+        : `${String(d.tool_name ?? d.tool_id ?? 'Tool')} added to the agent toolset.`;
+    case 'prompt.updated':
+      return (d.description as string | undefined) ?? 'System prompt updated.';
+    case 'step.configuration.updated': {
+      const fields = (d.changed_fields as string[] | undefined) ?? [];
+      const name  = d.stepName as string | undefined;
+      const desc  = d.stepDescription as string | undefined;
+      const mod   = d.modification as string | undefined;
+      if (name && desc) { return `Step name updated to "${name}" and description updated.`; }
+      if (name)         { return `Step name updated to "${name}".`; }
+      if (desc)         { return 'Step description updated.'; }
+      if (mod)          { return mod; }
+      if (fields.length){ return `Step ${fields.join(', ')} updated.`; }
+      return 'Step configuration updated.';
+    }
+    case 'step.execution.started':
+    case 'step.execution.failed':
+    case 'step.artifact.generated':
+      return '';  // status is shown via the exec state badge, not a text description
+    default:
+      return event.summary;
+  }
+}
+
+function getSecondaryInfo(event: AuditEventItem): string | undefined {
+  const d = event.event_data;
+  if (event.activity_type.startsWith('agent.') && d.agent_name) { return d.agent_name as string; }
+  if (event.activity_type === 'step.tools.updated' && d.tool_name) { return d.tool_name as string; }
+  return undefined;
+}
+
+function formatTimestamp(ts: string): string {
+  const d = new Date(ts);
+  const time  = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const month = d.toLocaleString('default', { month: 'short' });
+  return `${time} · ${month} ${d.getDate()}`;
+}
+
+function HistoryTab({ nodeId, journeyId }: { nodeId: string; journeyId?: string }) {
+  const [events, setEvents]   = useState<AuditEventItem[]>([]);
+  const [total, setTotal]     = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string>('all');
+  const [q, setQ]             = useState('');
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchHistory = useCallback((section: string, query: string) => {
+    if (!nodeId) { return; }
+    setLoading(true);
+    setError(null);
+    vscode.postMessage({
+      type: 'history:fetch',
+      stepId: nodeId,
+      journeyId,
+      filters: {
+        ...(section !== 'all' ? { sections: [section] } : {}),
+        ...(query ? { q: query } : {}),
+        sort: 'desc',
+        limit: 50,
+        offset: 0,
+      },
+    });
+  }, [nodeId, journeyId]);
+
+  useEffect(() => {
+    fetchHistory('all', '');
+    setActiveSection('all');
+    setQ('');
+  }, [nodeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const msg = event.data as { type: string; stepId?: string; data?: StepHistoryResponse; error?: string };
+      if (msg.type === 'history:data' && msg.stepId === nodeId) {
+        setLoading(false);
+        if (msg.data) { setEvents(msg.data.events); setTotal(msg.data.total); }
+      }
+      if (msg.type === 'history:error' && msg.stepId === nodeId) {
+        setLoading(false);
+        setError(msg.error ?? 'Failed to load history');
+      }
+
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [nodeId]);
+
+  const handleSectionChange = useCallback((section: string) => {
+    setActiveSection(section);
+    fetchHistory(section, q);
+  }, [fetchHistory, q]);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setQ(value);
+    if (searchTimer.current) { clearTimeout(searchTimer.current); }
+    searchTimer.current = setTimeout(() => { fetchHistory(activeSection, value); }, 300);
+  }, [fetchHistory, activeSection]);
+
+  return (
+    <div className="config-tab-content history-pane">
+      {/* ── Header: pill tabs + search ── */}
+      <div className="history-header">
+        <div className="history-tabs">
+          {HISTORY_SECTIONS.map(s => (
+            <button
+              key={s.id}
+              className={`history-tab-pill${activeSection === s.id ? ' history-tab-pill--active' : ''}`}
+              onClick={() => handleSectionChange(s.id)}
+            >
+              {s.color && <span className="history-tab-pill__dot" style={{ background: s.color }} />}
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div className="history-search-wrap">
+          <span className="codicon codicon-search history-search-icon" />
+          <input
+            className="history-search"
+            type="text"
+            placeholder={l10n.t('Search history…')}
+            value={q}
+            onChange={e => handleSearchChange(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* ── Event list ── */}
+      {loading && (
+        <div className="history-empty">
+          <span className="codicon codicon-loading history-empty__icon" />
+          <p className="history-empty__text">{l10n.t('Loading…')}</p>
+        </div>
+      )}
+      {error && !loading && (
+        <div className="history-empty">
+          <span className="codicon codicon-warning history-empty__icon" />
+          <p className="history-empty__text">{error}</p>
+        </div>
+      )}
+      {!loading && !error && events.length === 0 && (
         <div className="history-empty">
           <span className="codicon codicon-history history-empty__icon" />
           <p className="history-empty__text">{l10n.t('No activity yet.')}</p>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="config-tab-content">
-      <div className="history-list">
-        {history.map((entry, i) => (
-          <div className="history-row" key={i}>
-            <div className="history-timestamp">{new Date(entry.timestamp).toLocaleString()}</div>
-            <div className="history-event">{entry.event}</div>
-          </div>
-        ))}
-      </div>
+      )}
+      {!loading && !error && events.length > 0 && (
+        <div className="history-event-list">
+          {events.map(e => {
+            const secondary = getSecondaryInfo(e);
+            return (
+              <div className="history-event-card" key={e.event_id}>
+                <span
+                  className="history-timeline-dot"
+                  style={{ background: SECTION_COLORS[e.section] ?? '#94A3B8' }}
+                />
+                <div className="history-event-card__title-row">
+                  <span className="history-event-card__title">{e.summary}</span>
+                  <span className={getBadgeClass(e.section)}>{getSectionLabel(e.section)}</span>
+                </div>
+                <div className="history-event-card__actor-row">
+                  <span className="codicon codicon-account history-event-card__icon" />
+                  <span className="history-event-card__actor">{e.actor.username ?? e.actor.user_id}</span>
+                  {secondary && (
+                    <>
+                      <span className="history-event-card__sep">·</span>
+                      <span className="history-event-card__secondary">{secondary}</span>
+                    </>
+                  )}
+                  <span className="history-event-card__sep">·</span>
+                  <span className="codicon codicon-clock history-event-card__icon" />
+                  <span className="history-event-card__time">{formatTimestamp(e.timestamp)}</span>
+                </div>
+                {(e.section === 'execution' || e.section === 'artifact') && (() => {
+                  const es = getExecState(e.activity_type);
+                  const artifactFile = e.section === 'artifact' ? (e.event_data.artifact_file as string | undefined) : undefined;
+                  return (
+                    <div className="history-event-card__exec-row">
+                      <span className={`history-exec-state history-exec-state--${es.state}`}>{es.label}</span>
+                      {artifactFile && (
+                        <>
+                          <span className="history-event-card__sep">·</span>
+                          <span className="history-event-card__artifact">{artifactFile}</span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
+                {buildDescription(e) && (
+                  <div className="history-event-card__desc">{buildDescription(e)}</div>
+                )}
+              </div>
+            );
+          })}
+          {total > events.length && (
+            <p className="history-total-note">
+              {l10n.t('Showing {0} of {1} events', events.length, total)}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -578,6 +815,7 @@ export function ConfigurationPanel({
   }, [nodeId]);
 
   const label = (nodeData.stepName as string) ?? (nodeData.label as string) ?? nodeType;
+  const workflowId = nodeData.workflowId as string | undefined;
 
   const hasAgentMapping = !!nodeData.agentMapping;
   const hasToolMapping = !!nodeData.toolMapping;
@@ -653,7 +891,7 @@ export function ConfigurationPanel({
           {activeTab === 'agent' && <AgentTab data={nodeData} nodeId={nodeId} />}
           {activeTab === 'tools' && <ToolsTab data={nodeData} nodeId={nodeId} />}
           {activeTab === 'users' && <UsersTab data={nodeData} nodeId={nodeId} />}
-          {activeTab === 'history' && <HistoryTab data={nodeData} />}
+          {activeTab === 'history' && <HistoryTab nodeId={nodeId} journeyId={workflowId} />}
         </div>
       </div>
     </div>

@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     # Leave empty (or unset) in all non-local environments.
     s3_endpoint_url: str = Field(default="")
 
+    # Database — PostgreSQL via asyncpg
+    database_url: str = Field(default="")
+    db_host: str = Field(default="localhost")
+    db_port: int = Field(default=5432)
+    db_name: str = Field(default="")
+    db_user: str = Field(default="")
+    db_password: str = Field(default="")
+    db_adapter_type: str = Field(default="aws_rds_postgres")
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
 

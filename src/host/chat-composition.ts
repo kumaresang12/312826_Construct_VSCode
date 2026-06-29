@@ -22,6 +22,7 @@ import type { ProjectRepository } from '../project/repository';
 import { createProjectStateChecker } from '../project/state-checker';
 import { VsCodeProjectRepository } from '../project/vscode-repository';
 import { ExecutionWatcher, type JourneyDocumentPort } from '../services/execution-watcher';
+import { getAuditService } from '../services/audit';
 import {
   subscribeToExecutionStream,
   type ExecutionStreamCallbacks,
@@ -829,6 +830,15 @@ export function createChatComposition(
     // execution is resumed via chat (the board button path already does this itself).
     BoardEditorProvider.broadcastExecutionRunning();
     await updateBoardActivityStatus(stepNumber, 'in_progress');
+    void getAuditService()?.record({
+      event_type: 'step.execution.started',
+      section: 'execution',
+      resource_type: 'step',
+      resource_id: `step-${stepNumber}`,
+      step_id: `step-${stepNumber}`,
+      journey_id: currentWorkflowId ?? undefined,
+      event_data: { step_number: stepNumber, step_name: stepName },
+    });
   };
 
   /**
@@ -883,6 +893,15 @@ export function createChatComposition(
       // Update board activity to completed
       await updateBoardActivityStatus(stepNumber, 'completed');
       logChannel.appendLine(`[Construct] Successfully created step output file: ${uri.fsPath}`);
+      void getAuditService()?.record({
+        event_type: 'step.artifact.generated',
+        section: 'artifact',
+        resource_type: 'step',
+        resource_id: `step-${stepNumber}`,
+        step_id: `step-${stepNumber}`,
+        journey_id: currentWorkflowId ?? undefined,
+        event_data: { step_number: stepNumber, step_name: stepNameRaw, artifact_file: fileName },
+      });
     } catch (err) {
       logChannel.appendLine(
         `[Construct] Failed to create step output file: ${err instanceof Error ? err.message : String(err)}`
@@ -901,6 +920,15 @@ export function createChatComposition(
       `[Construct] onStepFailed: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}: ${error}`
     );
     await updateBoardActivityStatus(stepNumber, 'failed');
+    void getAuditService()?.record({
+      event_type: 'step.execution.failed',
+      section: 'execution',
+      resource_type: 'step',
+      resource_id: `step-${stepNumber}`,
+      step_id: `step-${stepNumber}`,
+      journey_id: currentWorkflowId ?? undefined,
+      event_data: { step_number: stepNumber, step_name: stepName ?? currentStepNames.get(stepNumber), error },
+    });
   };
 
   /**
