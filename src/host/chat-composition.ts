@@ -463,7 +463,7 @@ export function createChatComposition(
 
   // Serialisation queue for board updates — prevents concurrent read-modify-write races
   // when step_completed and step_started fire within milliseconds of each other.
-  let boardUpdateQueue: Promise<void> = Promise.resolve();
+  let boardUpdateQueue: Promise<string | undefined> = Promise.resolve(undefined);
 
   /**
    * Converts a human-readable journey title into a filesystem-safe slug.
@@ -771,15 +771,18 @@ export function createChatComposition(
   const updateBoardActivityStatus = (
     stepNumber: number,
     newStatus: 'in_progress' | 'completed' | 'failed'
-  ): Promise<void> => {
+  ): Promise<string | undefined> => {
     // Chain onto the queue so concurrent calls never overlap on the same file.
-    boardUpdateQueue = boardUpdateQueue.then(async () => {
+    // Returns the matched board node id (e.g. "step-3") so callers can use it
+    // for audit events — more reliable than the synthetic `step-${stepNumber}`
+    // which can diverge from the board's globalIdx-based id on non-linear plans.
+    boardUpdateQueue = boardUpdateQueue.then(async (): Promise<string | undefined> => {
       // Lazily recover the board URI after an extension restart.
       if (!currentBoardUri) {
         const recovered = await recoverBoardUri();
         if (!recovered) {
           logChannel.appendLine(`[Construct] updateBoardActivityStatus: no board URI found, skipping step ${stepNumber}`);
-          return;
+          return undefined;
         }
         currentBoardUri = recovered;
         void context.workspaceState.update('construct.currentBoardUri', recovered.fsPath);
@@ -789,11 +792,12 @@ export function createChatComposition(
         const board = JSON.parse(Buffer.from(raw).toString('utf8')) as {
           phases: Array<{
             subPhases: Array<{
-              activities: Array<{ stepNumber?: string; status: string }>;
+              activities: Array<{ id?: string; stepNumber?: string; status: string }>;
             }>;
           }>;
         };
         let updated = false;
+        let matchedNodeId: string | undefined;
         for (const phase of board.phases) {
           for (const sub of phase.subPhases) {
             for (const act of sub.activities) {
@@ -801,6 +805,7 @@ export function createChatComposition(
               if (num === stepNumber) {
                 act.status = newStatus;
                 updated = true;
+                matchedNodeId = act.id;
               }
             }
           }
@@ -809,10 +814,12 @@ export function createChatComposition(
           await writeTextDocumentAndSave(currentBoardUri, JSON.stringify(board, null, 2));
           logChannel.appendLine(`[Construct] Board activity step ${stepNumber} → ${newStatus}`);
         }
+        return matchedNodeId;
       } catch (err) {
         logChannel.appendLine(
           `[Construct] Failed to update board status for step ${stepNumber}: ${err instanceof Error ? err.message : String(err)}`
         );
+        return undefined;
       }
     });
     return boardUpdateQueue;
@@ -829,13 +836,13 @@ export function createChatComposition(
     // Broadcast running state to the board so the paused→running visual resets when
     // execution is resumed via chat (the board button path already does this itself).
     BoardEditorProvider.broadcastExecutionRunning();
-    await updateBoardActivityStatus(stepNumber, 'in_progress');
+    const startedNodeId = await updateBoardActivityStatus(stepNumber, 'in_progress');
     void getAuditService()?.record({
       event_type: 'step.execution.started',
       section: 'execution',
       resource_type: 'step',
-      resource_id: `step-${stepNumber}`,
-      step_id: `step-${stepNumber}`,
+      resource_id: startedNodeId ?? `step-${stepNumber}`,
+      step_id: startedNodeId ?? `step-${stepNumber}`,
       journey_id: currentWorkflowId ?? undefined,
       event_data: { step_number: stepNumber, step_name: stepName },
     });
@@ -891,14 +898,14 @@ export function createChatComposition(
       logChannel.appendLine(`[Construct] Writing step output to: ${uri.fsPath}`);
       await writeTextDocumentAndSave(uri, output);
       // Update board activity to completed
-      await updateBoardActivityStatus(stepNumber, 'completed');
+      const completedNodeId = await updateBoardActivityStatus(stepNumber, 'completed');
       logChannel.appendLine(`[Construct] Successfully created step output file: ${uri.fsPath}`);
       void getAuditService()?.record({
         event_type: 'step.artifact.generated',
         section: 'artifact',
         resource_type: 'step',
-        resource_id: `step-${stepNumber}`,
-        step_id: `step-${stepNumber}`,
+        resource_id: completedNodeId ?? `step-${stepNumber}`,
+        step_id: completedNodeId ?? `step-${stepNumber}`,
         journey_id: currentWorkflowId ?? undefined,
         event_data: { step_number: stepNumber, step_name: stepNameRaw, artifact_file: fileName },
       });
@@ -919,13 +926,13 @@ export function createChatComposition(
     logChannel.appendLine(
       `[Construct] onStepFailed: step ${stepNumber}${stepName ? ` "${stepName}"` : ''}: ${error}`
     );
-    await updateBoardActivityStatus(stepNumber, 'failed');
+    const failedNodeId = await updateBoardActivityStatus(stepNumber, 'failed');
     void getAuditService()?.record({
       event_type: 'step.execution.failed',
       section: 'execution',
       resource_type: 'step',
-      resource_id: `step-${stepNumber}`,
-      step_id: `step-${stepNumber}`,
+      resource_id: failedNodeId ?? `step-${stepNumber}`,
+      step_id: failedNodeId ?? `step-${stepNumber}`,
       journey_id: currentWorkflowId ?? undefined,
       event_data: { step_number: stepNumber, step_name: stepName ?? currentStepNames.get(stepNumber), error },
     });

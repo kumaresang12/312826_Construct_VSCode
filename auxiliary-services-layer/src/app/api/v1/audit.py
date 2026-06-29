@@ -204,21 +204,18 @@ async def get_audit_events(
     rows_stmt = base_stmt.order_by(order_col).offset(offset).limit(limit)
     rows = list((await db.execute(rows_stmt)).scalars().all())
 
-    # --- available_filters (computed over the unfiltered step + journey) ---
-    filters_base = select(AuditEvent)
-    if step_id:
-        filters_base = filters_base.where(AuditEvent.step_id == step_id)
-    if journey_id:
-        filters_base = filters_base.where(AuditEvent.journey_id == journey_id)
-    filters_rows = list((await db.execute(filters_base)).scalars().all())
+    # --- available_filters (distinct column queries — no full row fetch) ---
+    def _scope(stmt: Any) -> Any:
+        if step_id:
+            stmt = stmt.where(AuditEvent.step_id == step_id)
+        if journey_id:
+            stmt = stmt.where(AuditEvent.journey_id == journey_id)
+        return stmt
 
-    seen_sections: list[str] = sorted({r.section for r in filters_rows})
-    seen_activity_types: list[str] = sorted({r.event_type for r in filters_rows})
-    seen_users_map: dict[str, str | None] = {}
-    for r in filters_rows:
-        if r.user_id not in seen_users_map:
-            seen_users_map[r.user_id] = r.username
-    seen_users = [Actor(user_id=uid, username=uname) for uid, uname in seen_users_map.items()]
+    seen_sections       = sorted(r[0] for r in (await db.execute(_scope(select(AuditEvent.section).distinct()))).all())
+    seen_activity_types = sorted(r[0] for r in (await db.execute(_scope(select(AuditEvent.event_type).distinct()))).all())
+    users_rows          = (await db.execute(_scope(select(AuditEvent.user_id, AuditEvent.username).distinct()))).all()
+    seen_users = [Actor(user_id=r[0], username=r[1]) for r in users_rows]
 
     events = [
         AuditEventItem(
