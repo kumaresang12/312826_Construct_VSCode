@@ -8,7 +8,7 @@ FROM codercom/code-server:latest
 
 # Install the packaged Construct extension (node/desktop build).
 ARG VERSION
-COPY construct-${VERSION}.vsix /tmp/construct.vsix
+COPY construct-0.3.3.vsix /tmp/construct.vsix
 RUN code-server --install-extension /tmp/construct.vsix
 RUN rm -f /tmp/construct.vsix || true
 
