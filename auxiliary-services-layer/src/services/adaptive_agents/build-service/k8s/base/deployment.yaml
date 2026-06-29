@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: construct-asl-build-service
+  namespace: construct-asl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: construct-asl-build-service
+  template:
+    metadata:
+      labels:
+        app: construct-asl-build-service
+    spec:
+      serviceAccountName: construct-asl-build-service
+      containers:
+        - name: construct-asl-build-service
+          image: construct-asl-build-service:latest
+          ports:
+            - containerPort: 8000
+              protocol: TCP
+          env:
+            - name: BUILD_MODE
+              value: "k8s-job"
+            - name: BUILDKIT_NAMESPACE
+              value: "${BUILD_NAMESPACE}"
+            - name: BUILDKIT_SERVICE_ACCOUNT
+              value: "${BUILD_SERVICE_ACCOUNT}"
+            - name: BUILD_ECR_REPO
+              value: "${BUILD_ECR_REPO}"
+            - name: BUILD_S3_BUCKET
+              value: "${BUILD_S3_BUCKET}"
+            - name: AWS_REGION
+              value: "${AWS_REGION}"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3

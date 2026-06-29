@@ -145,14 +145,17 @@ class BuildKitJobBackend(BuildBackend):
       BUILDKIT_JOB_TIMEOUT      — max seconds to wait for job (default: 1800)
     """
 
-    BUILDKIT_NAMESPACE = os.environ.get("BUILDKIT_NAMESPACE", "agent-builds")
-    BUILDKIT_SERVICE_ACCOUNT = os.environ.get("BUILDKIT_SERVICE_ACCOUNT", "buildkit")
+    BUILDKIT_NAMESPACE = os.environ.get("BUILDKIT_NAMESPACE", "construct-asl")
+    BUILDKIT_SERVICE_ACCOUNT = os.environ.get("BUILDKIT_SERVICE_ACCOUNT", "construct-asl-builder")
     BUILDKIT_IMAGE = os.environ.get("BUILDKIT_IMAGE", "moby/buildkit:latest")
     JOB_TIMEOUT = int(os.environ.get("BUILDKIT_JOB_TIMEOUT", "1800"))
 
     def build(self, agent_id: str, image_ref: str, s3_bucket: str, s3_key: str) -> str:
         from kubernetes import client, config  # lazy import — only needed in k8s-job mode
-        config.load_incluster_config()
+        try:
+            config.load_incluster_config()
+        except config.ConfigException:
+            config.load_kube_config()
         batch_v1 = client.BatchV1Api()
 
         job_name = f"agent-build-{agent_id[:8]}-{int(time.time())}"
