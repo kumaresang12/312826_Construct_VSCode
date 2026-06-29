@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -68,9 +68,24 @@ def _build_summary(event_type: str, event_data: dict[str, Any]) -> str:
 
 # ── Request / Response schemas ────────────────────────────────────────────────
 
+AuditEventType = Literal[
+    "agent.assigned",
+    "agent.reassigned",
+    "agent.removed",
+    "prompt.updated",
+    "step.configuration.updated",
+    "step.tools.updated",
+    "step.execution.started",
+    "step.execution.failed",
+    "step.artifact.generated",
+]
+
+AuditSection = Literal["overview", "agent", "tool", "execution", "artifact"]
+
+
 class AuditEventCreate(BaseModel):
-    event_type: str
-    section: str
+    event_type: AuditEventType
+    section: AuditSection
     resource_type: str
     resource_id: str
     step_id: str | None = None
@@ -184,12 +199,13 @@ async def get_audit_events(
     if end_date:
         base_stmt = base_stmt.where(AuditEvent.occurred_at <= end_date)
     if q:
-        pattern = f"%{q}%"
+        escaped = q.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+        pattern = f"%{escaped}%"
         base_stmt = base_stmt.where(
             or_(
-                AuditEvent.event_type.ilike(pattern),
-                AuditEvent.username.ilike(pattern),
-                cast(AuditEvent.event_data, String).ilike(pattern),
+                AuditEvent.event_type.ilike(pattern, escape="\\"),
+                AuditEvent.username.ilike(pattern, escape="\\"),
+                cast(AuditEvent.event_data, String).ilike(pattern, escape="\\"),
             )
         )
 
