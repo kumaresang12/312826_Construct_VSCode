@@ -15,14 +15,14 @@ values:
   # ── From SSM Parameter Store ───────────────────────────────────────────────
   # Build infrastructure (written by aws/products/modules/construct-asl Terraform)
   CONSTRUCT_ASL_BUILD_IRSA_ROLE_ARN:  "ssm:///${ENVIRONMENT}/riai/construct-asl/build/irsa_role_arn"
-  CONSTRUCT_ASL_BUILD_NAMESPACE:      "ssm:///${ENVIRONMENT}/riai/construct-asl/build/namespace"
-  CONSTRUCT_ASL_BUILD_SA_NAME:        "ssm:///${ENVIRONMENT}/riai/construct-asl/build/service_account_name"
-  CONSTRUCT_ASL_BUILD_ECR_REPO:       "ssm:///${ENVIRONMENT}/riai/construct-asl/build/ecr_repo_name"
+  BUILD_NAMESPACE:                    "ssm:///${ENVIRONMENT}/riai/construct-asl/build/namespace"
+  BUILD_SERVICE_ACCOUNT:              "ssm:///${ENVIRONMENT}/riai/construct-asl/build/service_account_name"
+  BUILD_ECR_REPO:                     "ssm:///${ENVIRONMENT}/riai/construct-asl/build/ecr_repo_name"
 
 # Optional: suggested values for local development
 localDefaults:
   ENVIRONMENT: "local"
   CONSTRUCT_ASL_BUILD_IRSA_ROLE_ARN: "arn:aws:iam::000000000000:role/local-construct-asl-build-irsa"
-  CONSTRUCT_ASL_BUILD_NAMESPACE: "construct-asl"
-  CONSTRUCT_ASL_BUILD_SA_NAME: "construct-asl-builder"
-  CONSTRUCT_ASL_BUILD_ECR_REPO: "reinvention-ai/construct-adaptive-agent-images"
+  BUILD_NAMESPACE: "construct-asl"
+  BUILD_SERVICE_ACCOUNT: "construct-asl-builder"
+  BUILD_ECR_REPO: "reinvention-ai/construct-adaptive-agent-images"
