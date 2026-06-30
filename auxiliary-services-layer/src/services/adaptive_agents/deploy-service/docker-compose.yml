@@ -1,9 +1,9 @@
-version: '3.8'
-
 services:
   deploy-service:
     build: .
     container_name: adaptive-agent-deploy-service
+    ports:
+      - "8004:8004"
     volumes:
       # Mount kubeconfig so the service can reach the local Minikube cluster.
       # In production (EKS) this is replaced by in-cluster ServiceAccount auth.
@@ -32,6 +32,4 @@ services:
       - DEPLOY_MEMORY_REQUEST=${DEPLOY_MEMORY_REQUEST:-256Mi}
       - DEPLOY_CPU_LIMIT=${DEPLOY_CPU_LIMIT:-500m}
       - DEPLOY_MEMORY_LIMIT=${DEPLOY_MEMORY_LIMIT:-512Mi}
-    # host network so port-forwards can bind on the host interface (local mode)
-    network_mode: host
     restart: unless-stopped
