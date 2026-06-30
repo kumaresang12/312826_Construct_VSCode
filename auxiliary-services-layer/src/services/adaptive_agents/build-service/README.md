@@ -32,28 +32,57 @@ cp .env.example .env
 docker run -d -p 5000:5000 --name local-registry registry:2
 ```
 
-### 3. Inject AWS credentials and start the service
+### 3. Start the service
 
-The container needs your AWS session credentials to download agent tarballs from S3.
-Since we use SSO-based credentials, inject them from your host session before starting:
+The container needs access to S3 to download agent tarballs. The `docker-compose.yml`
+mounts your `~/.aws` directory into the container so boto3 uses the live SSO token cache
+and refreshes credentials automatically — no snapshot/`eval` needed.
+
+Make sure your SSO session is active first:
+
+```bash
+aws sso login
+aws sts get-caller-identity  # should succeed before continuing
+```
+
+Then start the service:
 
 ```bash
 # From the build-service directory:
-eval $(python3 -c "
-import boto3
-c = boto3.session.Session().get_credentials().get_frozen_credentials()
-print(f'export AWS_ACCESS_KEY_ID={c.access_key}')
-print(f'export AWS_SECRET_ACCESS_KEY={c.secret_key}')
-print(f'export AWS_SESSION_TOKEN={c.token}')
-") && docker-compose up --build
+docker-compose up --build
 ```
 
-> **Why not just `docker-compose up`?**  
-> The container is isolated from your host's `~/.aws` credential provider. The `eval` step
-> extracts valid STS tokens from your active session and injects them as env vars.
-> Re-run this command when tokens expire (~1 hour).
+If you use a non-default AWS profile, export it before starting:
+
+```bash
+export AWS_PROFILE=my-profile
+docker-compose up --build
+```
+
+### Troubleshooting: expired AWS env credentials
+
+If you previously ran `eval $(aws configure export-credentials --format env)`, your shell may hold stale
+`AWS_ACCESS_KEY_ID` / `AWS_SESSION_TOKEN` values after expiry.
+
+Fix locally:
+
+```bash
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN AWS_CREDENTIAL_EXPIRATION
+aws sso login
+aws sts get-caller-identity
+```
+
+Then restart build-service. The service now retries AWS calls using profile/shared-config credentials when
+expired env credentials are detected.
+
+> **Why `~/.aws` mount instead of `eval`?**  
+> The old `eval $(aws configure export-credentials ...)` approach snapshots STS tokens as
+> static env vars. SSO tokens expire in 1–8 hours, after which the container gets
+> `400 Bad Request` from S3 (expired token) and must be restarted with fresh credentials.
+> Mounting `~/.aws` lets the container read the live SSO cache and refresh on its own —
+> you only need to re-run `aws sso login` when your SSO session itself expires (typically once per day).
 >
-> **Production:** Uses IRSA — credentials are injected automatically by EKS. No `eval` needed.
+> **Production:** Uses IRSA — credentials are injected automatically by EKS. No mount needed.
 
 ### 4. Verify
 
