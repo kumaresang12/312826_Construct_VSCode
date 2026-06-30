@@ -1,7 +1,7 @@
 # Architecture Flow — LangGraph Implementation
 
 **Framework:** LangGraph (via `langgraph.prebuilt.create_react_agent`)
-**Branch:** `feat/RIAI-7483-Audit-Trail`
+**Branch:** `feat/RIAI-0000-exp-langgraph`
 **Entry point:** `auxiliary-services-layer/src/services/adaptive_agents/templates/app/agent.py.tmpl`
 
 ---
