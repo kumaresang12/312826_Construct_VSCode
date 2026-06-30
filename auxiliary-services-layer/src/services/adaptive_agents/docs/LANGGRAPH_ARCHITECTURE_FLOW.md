@@ -400,10 +400,3 @@ flowchart TD
 | Factory — template renderer | `builder.py` |
 | Factory — Docker build | `build-service/main.py` |
 | Factory — K8s deploy | `deploy-service/main.py` |
-| Full pipeline guide | `PIPELINE.md` |
-| Full intern guide | `LANGGRAPH_GUIDE.md` |
-
----
-
-*LangGraph track — Architecture Flow document*
-*Branch: `feat/RIAI-7483-Audit-Trail`*
