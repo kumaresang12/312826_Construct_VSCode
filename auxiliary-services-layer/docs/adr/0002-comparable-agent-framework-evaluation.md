@@ -70,6 +70,73 @@ Shared infra used during validation:
 
 ---
 
+## Technical Implementation Walkthrough
+
+This section describes the concrete implementation path from API input to validated runtime behavior.
+
+### 1. Framework selection enters through request contracts
+
+- `CreateAgentRequest` and `CreateFromAgentCardRequest` include `agent_framework`.
+- Accepted values include `langgraph`, `adk`, `openai_agents`, and `semantic_kernel`.
+
+### 2. API layer forwards framework choice to generator
+
+- Create endpoints pass `agent_framework` to the builder without changing endpoint shape.
+- This keeps existing clients compatible while allowing framework-specific generation.
+
+### 3. Builder resolves template root and dependency set
+
+- Builder maps `agent_framework` to template directories:
+	- `templates/`
+	- `templates-adk/`
+	- `templates-openai-agents/`
+	- `templates-semantic-kernel/`
+- Builder also selects framework-appropriate dependency defaults.
+
+### 4. Builder renders framework-specific runtime code
+
+- Framework-specific `agent.py`, `agent_executor.py`, and entry wiring are rendered.
+- Tool generation logic adapts to framework expectations (decorated tool forms vs plain callables).
+- Shared runtime configuration files remain aligned across frameworks where possible.
+
+### 5. Environment and runtime secrets are generated consistently
+
+- `.env` and `.env.example` generation includes common and framework-relevant fields.
+- Google-specific runtime values are passed through for ADK/Gemini-oriented runs.
+- Runtime model endpoints are environment-driven for local and cluster execution parity.
+
+### 6. Artifact packaging and build
+
+- Generated content is packaged and stored for build-service consumption.
+- Build step creates framework-specific container images from generated sources.
+- Local experiments include image-load handling for Minikube runtime availability.
+
+### 7. Deployment and service exposure
+
+- Deploy service applies Kubernetes deployment/service resources.
+- Generated agent containers listen on expected service port (`8000`) for ASL compatibility.
+- For host-side local testing, `kubectl port-forward` is used where cluster service URLs are not host-routable.
+
+### 8. A2A test execution and interoperability validation
+
+- ASL test endpoint sends standardized A2A JSON-RPC requests to deployed agents.
+- Validation confirms task completion and response payload shape consistency.
+- All four frameworks passed this flow in the final matrix run.
+
+### 9. Experiment automation implementation
+
+- A single script executes create/build/deploy/test for each framework and writes matrix artifacts.
+- The script includes deployment readiness checks and local networking adjustments needed for reproducible runs.
+- A companion script records AgentCore/Azure attempt status and friction points.
+
+### 10. Operational constraints captured in implementation
+
+- Pod-to-host model endpoint routing was normalized for local Minikube environments.
+- AgentCore and Azure execution were partially blocked by unavailable local CLI/auth prerequisites.
+- These constraints were documented and reflected in confidence notes and scoring assumptions.
+
+---
+
 ## Comparable Agents Implemented
 
 All variants implement equivalent behavior and A2A interface; only runtime framework changes.
