@@ -1,92 +1,97 @@
-# ADR-0002: Comparable Agent Framework Evaluation Matrix for Adaptive Agents
+# ADR-0002: Cross-Framework Comparable Adaptive Agents (LangGraph, ADK, OpenAI Agents SDK, Semantic Kernel)
 
 **Status:** Accepted  
 **Date:** 2026-06-30  
-**Branch:** experiment/schavali-google-adk  
-**Authors:** GitHub Copilot + S. Chavali
+**Branch:** `feat/RIAI-7963-comparable-agent-frameworks`  
+**Authors:** S. Chavali, GitHub Copilot
 
 ---
 
 ## Context
 
-A comparable, simple adaptive agent was implemented in four frameworks and run through the same ASL pipeline:
+The adaptive agents service in ASL previously centered on a single generated runtime path. To compare framework fit for enterprise deployment choices, we needed a like-for-like implementation of the same simple adaptive agent across four frameworks:
 
-1. Create
-2. Build (Docker)
-3. Deploy (Kubernetes)
-4. Test (A2A JSON-RPC)
-
-Frameworks evaluated:
-
-- Google ADK
 - LangGraph
+- Google ADK
 - OpenAI Agents SDK
 - Microsoft Semantic Kernel / Agent Framework
 
-Local matrix execution output:
+The requirement was not just code generation parity, but end-to-end operational parity through the same lifecycle:
 
-- `/tmp/asl-framework-experiments-20260630-182130/framework_matrix.md`
+1. Create
+2. Build
+3. Deploy
+4. Test (A2A JSON-RPC)
 
-AgentCore and Azure deployment attempts were also captured, but are partially blocked in this environment due missing local CLIs/credentials at run time.
+This comparison also needed to reuse the existing LiteLLM approach wherever possible so model-routing differences do not invalidate framework-level conclusions.
 
----
-
-## Architecture
-
-The comparison architecture follows a single control plane and a framework-swappable runtime plane.
-
-Control plane (ASL):
-
-1. `POST /adaptive-agents/create` generates an agent package from templates based on `agent_framework`.
-2. `POST /adaptive-agents/build` builds a container image from the generated package.
-3. `POST /adaptive-agents/deploy` deploys the image to Kubernetes in namespace `adaptive-agents`.
-4. `POST /adaptive-agents/test` sends A2A JSON-RPC payloads and validates task completion.
-
-Runtime plane (generated agent container):
-
-1. FastAPI service exposed on container port `8000`.
-2. Unified A2A envelope and task processing contract for all frameworks.
-3. Framework-native execution path first, LiteLLM fallback path second.
-4. Environment-driven model endpoint selection, including pod-safe host routing for local Minikube.
-
-Shared platform components:
-
-- Docker for image build.
-- Minikube/Kubernetes for deployment and service networking.
-- MinIO (S3-compatible) for build artifacts.
-- Local mock OpenAI-compatible endpoint for deterministic response checks.
-
----
-
-## Comparable Agents Implemented
-
-All four variants implement the same user-level behavior and the same A2A contract; only the framework runtime changes.
-
-1. LangGraph agent
-- Baseline implementation used as default portability target.
-- Most direct orchestration path with LiteLLM and lowest adaptation overhead in this repository.
-
-2. Google ADK agent
-- ADK-native agent path with LiteLLM fallback.
-- Required additional adaptation around runtime API shape and execution wrappers.
-
-3. OpenAI Agents SDK agent
-- SDK-native agent path with LiteLLM fallback.
-- Good developer ergonomics, with moderate framework-specific integration tuning.
-
-4. Microsoft Semantic Kernel / Agent Framework agent
-- Semantic Kernel-native invoke path with LiteLLM fallback.
-- Strong enterprise and Azure alignment, but required more template/runtime shaping for parity.
+In addition, there was an explicit request to assess interoperability and platform feasibility (A2A, AgentCore, Azure), and to capture friction points as part of architecture decision documentation.
 
 ---
 
 ## Decision
 
-Adopt a multi-framework strategy in Adaptive Agents with LangGraph as default baseline, while keeping ADK, OpenAI Agents SDK, and Semantic Kernel as selectable generation targets via `agent_framework`.
+Introduce and keep a multi-framework generation model in adaptive agents, with `agent_framework` selecting one of the four framework template sets while preserving a shared A2A contract and shared ASL control-plane workflow.
 
-- Default for broad portability now: **LangGraph**
-- Recommended Azure-first secondary option: **Semantic Kernel**
-- Keep ADK and OpenAI Agents SDK as supported alternatives for team/platform fit
+- Keep **LangGraph** as the default baseline for broad portability.
+- Keep **Google ADK**, **OpenAI Agents SDK**, and **Semantic Kernel** as first-class alternatives.
+- Use framework-native execution first and LiteLLM fallback where needed to keep behavior comparable.
+
+### How It Works
+
+The architecture separates a shared control plane from framework-swappable runtime implementations.
+
+Control plane (unchanged workflow):
+
+```
+POST /adaptive-agents/create
+	-> generate tarball from framework templates
+POST /adaptive-agents/build
+	-> container image build
+POST /adaptive-agents/deploy
+	-> Kubernetes deployment/service
+POST /adaptive-agents/test
+	-> A2A JSON-RPC validation
+```
+
+Runtime plane (framework-specific generated code):
+
+- FastAPI + A2A serving contract remains consistent.
+- Framework runtime differs by selected template directory.
+- Each runtime attempts framework-native execution first.
+- LiteLLM integration is reused as fallback/compatibility path.
+
+Shared infra used during validation:
+
+- Docker
+- Minikube + Kubernetes
+- MinIO (S3-compatible artifacts)
+- Local mock OpenAI-compatible endpoint for deterministic checks
+
+---
+
+## Comparable Agents Implemented
+
+All variants implement equivalent behavior and A2A interface; only runtime framework changes.
+
+1. **LangGraph agent**
+- Baseline path.
+- Lowest adaptation overhead in this repository.
+
+2. **Google ADK agent**
+- ADK-native runtime path.
+- LiteLLM fallback retained for non-native routing parity.
+- Required additional wrapper-level compatibility handling.
+
+3. **OpenAI Agents SDK agent**
+- SDK-native runtime path.
+- LiteLLM fallback integrated for parity.
+- Moderate adaptation effort.
+
+4. **Microsoft Semantic Kernel / Agent Framework agent**
+- SK-native invoke path.
+- LiteLLM fallback retained.
+- Strong Azure-oriented fit but required additional parity tuning.
 
 ---
 
@@ -120,92 +125,145 @@ Scoring scale: `1` (poor/high friction) to `5` (strong/low friction).
 
 ## Evaluation Reasoning
 
-The matrix is based on identical workload conditions across frameworks and observed friction during create/build/deploy/test execution.
+The matrix is based on identical workflow conditions and observed friction while executing create/build/deploy/test across all frameworks.
 
-1. Development Experience (with LiteLLM) - 15%
-- LangGraph scored highest because its template and orchestration fit required the fewest framework-specific shims.
-- OpenAI Agents SDK was close behind with good APIs but still needed integration-specific adaptation.
-- ADK and Semantic Kernel had more wrapper and compatibility handling in this implementation.
+### 1) Development Experience (with LiteLLM) - 15%
 
-2. Docker / Kubernetes Deployment Ease - 20%
-- All frameworks benefited from a shared build/deploy pipeline.
-- LangGraph remained simplest due fewer runtime adjustments.
-- Semantic Kernel scored lower due additional parity tuning to match existing container/runtime expectations.
+- **LangGraph (4.5):** least amount of additional framework shims in this repository.
+- **OpenAI Agents SDK (4.0):** strong API ergonomics with moderate adaptation overhead.
+- **ADK (3.5) and SK (3.5):** more compatibility glue to preserve parity with existing generation/runtime assumptions.
 
-3. AgentCore Compatibility & Deployment - 20%
-- This criterion is provisional because AgentCore CLI was unavailable in the environment.
-- Scores represent expected integration effort from current code shape rather than full platform validation.
-- LangGraph/ADK appear slightly more straightforward from current packaging assumptions, while SDK/SK need further proof.
+### 2) Docker / Kubernetes Deployment Ease - 20%
 
-4. Azure Deployment Feasibility - 15%
-- Semantic Kernel scored highest given natural Azure ecosystem fit and expected operational alignment.
-- OpenAI Agents SDK was moderate-high due cloud-friendly patterns.
-- LangGraph moderate, ADK lower in an Azure-first context.
-- This row is also provisional because Azure CLI/auth were unavailable.
+- Shared pipeline helped all frameworks.
+- LangGraph remained simplest operationally.
+- SK required more parity-specific adjustments for runtime alignment.
 
-5. A2A Interoperability - 10%
-- All four frameworks passed A2A test flow after network endpoint normalization.
-- LangGraph scored slightly higher due cleaner parity path and fewer late-stage adjustments.
+### 3) AgentCore Compatibility & Deployment - 20%
 
-6. Governance / Policy Integration - 10%
-- Semantic Kernel scored highest due stronger enterprise control-plane alignment in Microsoft-centric environments.
-- LangGraph scored well due flexibility and lower lock-in, but with less out-of-box enterprise governance coupling.
+- Provisional scoring: AgentCore CLI was unavailable in the test environment.
+- Scores represent expected effort based on current package/runtime shape, not full platform execution proof.
 
-7. LiteLLM Effectiveness - 5%
-- LangGraph scored highest because LiteLLM integration was most direct and stable in template execution.
-- Other frameworks were effective, but required extra compatibility logic.
+### 4) Azure Deployment Feasibility - 15%
 
-8. Observability Setup - 5%
-- Scores are close because current observability is mostly platform-level logs/probes rather than framework-native tracing.
-- No framework received a top score because a standardized tracing baseline is still pending.
+- SK scores highest due natural Azure alignment.
+- OpenAI Agents SDK is moderate-high for cloud deployment patterns.
+- ADK lower in Azure-first contexts.
+- Provisional row due unavailable Azure CLI/auth at run time.
 
-9. Overall Portability / Lock-in Risk
-- LangGraph is lowest lock-in for this implementation due general-purpose orchestration and provider-agnostic fit.
-- ADK, SDK, and SK each introduce moderate ecosystem gravity tied to their native platforms.
+### 5) A2A Interoperability - 10%
 
-10. Total Friction / Pain Points
-- Shared ASL pipeline reduced infra variance substantially.
-- Remaining friction was mostly framework runtime adaptation, endpoint routing in local cluster tests, and platform prerequisite gaps.
+- All four frameworks passed A2A flow after endpoint normalization.
+- LangGraph slightly higher due smoother parity path.
 
-How to read weighted totals:
+### 6) Governance / Policy Integration - 10%
 
-- Weighted score is computed as: `sum(score x weight)` using the eight weighted criteria above.
-- Unweighted rows (portability, friction) are qualitative decision support and intentionally excluded from the numeric total.
+- SK strongest in Microsoft enterprise governance alignment.
+- LangGraph strong flexibility, but fewer built-in enterprise coupling assumptions.
+
+### 7) LiteLLM Effectiveness - 5%
+
+- LangGraph highest due most direct and stable integration path in current templates.
+- Other frameworks remain effective with additional compatibility handling.
+
+### 8) Observability Setup - 5%
+
+- Close scores because current observability is mostly platform/container level.
+- No top score because standardized framework-level tracing has not yet been introduced.
+
+### 9) Overall Portability / Lock-in Risk
+
+- LangGraph lowest lock-in in this implementation.
+- ADK, OpenAI Agents SDK, and SK each carry moderate ecosystem gravity.
+
+### 10) Total Friction / Pain Points
+
+- Biggest friction was framework-specific runtime adaptation and environment prerequisites for external platforms.
+- Shared ASL flow significantly reduced infrastructure variance across frameworks.
+
+Weighted total calculation:
+
+- Weighted score = `sum(score * weight)` across the eight weighted criteria.
+- Unweighted rows (portability and friction) are qualitative and intentionally excluded from numeric totals.
+
+---
+
+## Alternatives Considered
+
+### 1. Keep only one framework (LangGraph-only)
+
+Rejected because it prevents comparative architecture decisions and blocks teams preferring ADK/SK/SDK-native workflows.
+
+### 2. Build separate APIs per framework
+
+Rejected because it increases surface area and duplicates control-plane logic. The `agent_framework` selector is simpler and preserves compatibility.
+
+### 3. Compare frameworks outside ASL pipeline
+
+Rejected because conclusions would not represent real operational behavior in this system (build/deploy/test and A2A integration are core evaluation factors).
+
+---
+
+## Consequences
+
+### Positive
+
+- Enables practical framework choice without changing build/deploy/test control-plane behavior.
+- Preserves a common A2A contract while allowing runtime diversity.
+- Makes framework trade-offs explicit through repeatable matrix-based evaluation.
+
+### Negative / Trade-offs
+
+- More template directories and runtime variants to maintain.
+- Higher regression risk when shared assumptions evolve.
+- AgentCore/Azure conclusions remain partial until prerequisites are available and reruns complete.
 
 ---
 
 ## Notes on Confidence
 
-Confidence is **high** for local create/build/deploy/A2A interoperability findings, and **medium** for AgentCore/Azure rows due environment constraints:
+Confidence is **high** for local create/build/deploy/A2A findings, and **medium** for AgentCore/Azure criteria due environment constraints.
 
 - AgentCore CLI unavailable during attempts
 - Azure CLI/auth unavailable during attempts
 
-Related attempt logs:
+Related attempt artifacts:
 
 - `/tmp/asl-framework-experiments-manual-20260630-174330/agentcore_attempt.md`
 - `/tmp/asl-framework-experiments-manual-20260630-174330/azure_attempt.md`
 
 ---
 
-## Consequences
+## Files Changed (Primary)
 
-Positive:
+| File | Change |
+|---|---|
+| `src/services/adaptive_agents/models.py` | Added `agent_framework` support for create requests |
+| `src/app/api/v1/adaptive_agents.py` | Forwarded `agent_framework` in create paths |
+| `src/services/adaptive_agents/builder.py` | Framework-based template/dependency/tool rendering logic |
+| `src/services/adaptive_agents/templates-adk/` | Added ADK template set |
+| `src/services/adaptive_agents/templates-openai-agents/` | Added OpenAI Agents SDK template set |
+| `src/services/adaptive_agents/templates-semantic-kernel/` | Added Semantic Kernel template set |
+| `src/services/adaptive_agents/templates/docker-compose.yml.tmpl` | Added Google env passthrough values |
+| `scripts/run_adaptive_framework_experiments.sh` | Added matrix execution automation |
+| `scripts/attempt_agentcore_azure.sh` | Added AgentCore/Azure attempt script |
+| `docs/adaptive-agent-framework-experiments.md` | Added experiment runbook and execution notes |
 
-- Teams can select framework by use case without changing infrastructure pipeline.
-- Comparable experimentation is repeatable via a single script.
-- A2A contract parity is preserved across frameworks.
+---
 
-Trade-offs:
+## Validation Summary
 
-- Template maintenance burden increases with each supported framework.
-- Cross-cloud conclusions (AgentCore/Azure) remain partially provisional until environment prerequisites are met.
+Latest local matrix run completed successful create/build/deploy/test and A2A response across all four frameworks.
+
+Artifact:
+
+- `/tmp/asl-framework-experiments-20260630-182130/framework_matrix.md`
 
 ---
 
 ## Follow-up Actions
 
-1. Re-run AgentCore compatibility row once AgentCore CLI and target account access are available.
-2. Re-run Azure feasibility row once `az` auth and target subscription are configured.
-3. Add standard tracing/metrics adapter so observability scores are based on a common instrumentation baseline.
-4. Revisit weighted scores after cloud runs to confirm or adjust framework ranking.
+1. Re-run AgentCore compatibility once AgentCore CLI and access are available.
+2. Re-run Azure feasibility once `az` auth and target subscription are configured.
+3. Introduce a standard tracing/metrics adapter so observability comparison uses a common baseline.
+4. Recompute weighted ranking after cloud reruns and update this ADR if scores materially change.
