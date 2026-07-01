@@ -4,6 +4,7 @@ Lifted from POC builder implementation with enhanced type safety.
 """
 
 import re
+from typing import Literal
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
@@ -116,6 +117,10 @@ class CreateAgentRequest(BaseModel):
     """Request to create a new agent from configuration."""
 
     config: dict[str, Any] = Field(description="Agent configuration (validated against Config schema)")
+    agent_framework: Literal["langgraph", "adk", "openai_agents", "semantic_kernel"] = Field(
+        default="langgraph",
+        description="Agent runtime framework to generate",
+    )
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
@@ -125,6 +130,10 @@ class CreateFromAgentCardRequest(BaseModel):
     """Request to create an agent from an A2A AgentCard."""
 
     agent_card: dict[str, Any] = Field(description="A2A AgentCard as produced by IH's a2a_adapter")
+    agent_framework: Literal["langgraph", "adk", "openai_agents", "semantic_kernel"] = Field(
+        default="langgraph",
+        description="Agent runtime framework to generate",
+    )
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")

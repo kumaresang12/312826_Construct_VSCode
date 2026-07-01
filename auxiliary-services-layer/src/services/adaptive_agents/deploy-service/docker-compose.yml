@@ -4,10 +4,13 @@ services:
     container_name: adaptive-agent-deploy-service
     ports:
       - "8004:8004"
+    extra_hosts:
+      - "control-plane.minikube.internal:host-gateway"
     volumes:
+      - ./.kubeconfig.docker:/root/.kube/config:ro
       # Mount kubeconfig so the service can reach the local Minikube cluster.
       # In production (EKS) this is replaced by in-cluster ServiceAccount auth.
-      - ~/.kube:/root/.kube:ro
+      - ~/.kube:/root/.kube-host:ro
       # Minikube certs are referenced by absolute path in kubeconfig, so mount
       # them at the same absolute path they appear on the host.
       # MINIKUBE_HOME must be set to the absolute path (e.g. /Users/alice/.minikube).

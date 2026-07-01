@@ -25,6 +25,23 @@ spec:
         - containerPort: {{ port }}
           name: http
           protocol: TCP
+        {% if config_env_keys or secret_env_keys %}
+        env:
+        {% for key in config_env_keys %}
+        - name: {{ key }}
+          valueFrom:
+            configMapKeyRef:
+              name: {{ configmap_name }}
+              key: {{ key }}
+        {% endfor %}
+        {% for key in secret_env_keys %}
+        - name: {{ key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ secret_name }}
+              key: {{ key }}
+        {% endfor %}
+        {% endif %}
         {% if configmap_name or secret_name %}
         envFrom:
         {% if configmap_name %}

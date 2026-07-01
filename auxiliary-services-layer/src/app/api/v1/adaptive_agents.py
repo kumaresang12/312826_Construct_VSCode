@@ -50,6 +50,7 @@ async def create_agent(
     try:
         result = builder.create_agent(
             config=request.config,
+            framework=request.agent_framework,
             overwrite=request.overwrite,
             store_s3=request.store_s3,
             user_id=token_claims.user_id,
@@ -100,6 +101,7 @@ async def create_agent_from_agentcard(
         # Call builder to generate agent (use overwrite/store_s3/user_id from HTTP request, not AgentCard)
         result = builder.create_agent(
             config=create_request["config"],
+            framework=request.agent_framework,
             overwrite=request.overwrite,
             store_s3=request.store_s3,
             user_id=token_claims.user_id,

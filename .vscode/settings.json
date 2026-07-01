@@ -1,4 +1,10 @@
 {
+  "python.defaultInterpreterPath": "/Users/s.chavali/.pyenv/versions/3.12.0/bin/python",
+  "python.envFile": "${workspaceFolder}/auxiliary-services-layer/.env",
+  "python.terminal.activateEnvironment": true,
+  "terminal.integrated.env.osx": {
+    "PATH": "/opt/homebrew/bin:${env:HOME}/.local/bin:${env:PATH}"
+  },
   "construct.askMode.useMock": false,
   "files.exclude": {
     "**/.git": true,

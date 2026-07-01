@@ -59,6 +59,8 @@ def generate_deployment_yaml(
     memory_limit: str = WORKLOAD_MEMORY_LIMIT,
     image_pull_policy: str = DEPLOY_IMAGE_PULL_POLICY,
     replicas: int = DEPLOY_REPLICAS,
+    config_env_keys: list[str] | None = None,
+    secret_env_keys: list[str] | None = None,
 ) -> str:
     return _get_jinja_env().get_template("deployment.yaml.j2").render(
         name=name,
@@ -74,6 +76,8 @@ def generate_deployment_yaml(
         memory_limit=memory_limit,
         image_pull_policy=image_pull_policy,
         replicas=replicas,
+        config_env_keys=config_env_keys or [],
+        secret_env_keys=secret_env_keys or [],
     )
 
 

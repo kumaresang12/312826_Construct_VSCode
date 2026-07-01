@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 # Directory paths
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"  # services/adaptive_agents/templates
+ADK_TEMPLATE_DIR = BASE_DIR / "templates-adk"
+OPENAI_AGENTS_TEMPLATE_DIR = BASE_DIR / "templates-openai-agents"
+SEMANTIC_KERNEL_TEMPLATE_DIR = BASE_DIR / "templates-semantic-kernel"
 ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 
 # Fixed output directory for generated agents, relative to ROOT_DIR.
@@ -54,6 +57,68 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "pydantic",
     "boto3",
 ]
+DEFAULT_ADK_AGENT_DEPENDENCIES = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "google-adk>=2.0.0",
+    "litellm",
+    "pydantic",
+    "boto3",
+]
+DEFAULT_OPENAI_AGENTS_DEPENDENCIES = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "openai-agents",
+    "litellm",
+    "pydantic",
+    "boto3",
+]
+DEFAULT_SEMANTIC_KERNEL_DEPENDENCIES = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "semantic-kernel",
+    "litellm",
+    "pydantic",
+    "boto3",
+]
+
+SUPPORTED_FRAMEWORKS = {"langgraph", "adk", "openai_agents", "semantic_kernel"}
+
+
+def resolve_template_dir(framework: str) -> Path:
+    if framework == "langgraph":
+        return TEMPLATE_DIR
+    if framework == "adk":
+        return ADK_TEMPLATE_DIR
+    if framework == "openai_agents":
+        return OPENAI_AGENTS_TEMPLATE_DIR
+    if framework == "semantic_kernel":
+        return SEMANTIC_KERNEL_TEMPLATE_DIR
+    raise ValueError(f"Unsupported framework: {framework}")
+
+
+def framework_dependencies(framework: str) -> list[str]:
+    if framework == "langgraph":
+        return DEFAULT_AGENT_DEPENDENCIES
+    if framework == "adk":
+        return DEFAULT_ADK_AGENT_DEPENDENCIES
+    if framework == "openai_agents":
+        return DEFAULT_OPENAI_AGENTS_DEPENDENCIES
+    if framework == "semantic_kernel":
+        return DEFAULT_SEMANTIC_KERNEL_DEPENDENCIES
+    raise ValueError(f"Unsupported framework: {framework}")
 
 PYTHON_TYPE_MAP = {
     "str": "str",
@@ -175,7 +240,11 @@ def ensure_safe_output_dir(output_dir: Path) -> None:
 # ── Agent Rendering ──────────────────────────────────────────────────────────
 
 
-def render_agent(config: dict[str, Any], output_dir: Path) -> None:
+def render_agent(
+    config: dict[str, Any],
+    output_dir: Path,
+    framework: str = "langgraph",
+) -> None:
     """Generate a complete agent from config by copying template and rendering placeholders.
     
     Args:
@@ -189,17 +258,24 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     4. Writes .env and .env.example files
     5. Writes config.json for metadata
     """
-    shutil.copytree(TEMPLATE_DIR, output_dir)
+    shutil.copytree(resolve_template_dir(framework), output_dir)
 
-    replacements = build_replacements(config)
+    replacements = build_replacements(config, framework=framework)
     render_templates(output_dir, replacements)
-    write_tools_file(output_dir / "app" / "tools.py", config.get("tools", []))
+    write_tools_file(
+        output_dir / "app" / "tools.py",
+        config.get("tools", []),
+        framework=framework,
+    )
     write_env_file(output_dir, config)
     write_env_example_file(output_dir)
     write_config_file(output_dir, config)
 
 
-def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
+def render_agent_to_memory(
+    config: dict[str, Any],
+    framework: str = "langgraph",
+) -> dict[str, str]:
     """Generate all agent files in memory without touching the filesystem.
 
     Walks the template directory, renders .tmpl files with config substitutions,
@@ -211,12 +287,13 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
         streaming to S3 via stream_agent_files().
     """
     files: dict[str, str] = {}
-    replacements = build_replacements(config)
+    template_dir = resolve_template_dir(framework)
+    replacements = build_replacements(config, framework=framework)
 
-    for template_path in sorted(TEMPLATE_DIR.rglob("*")):
+    for template_path in sorted(template_dir.rglob("*")):
         if not template_path.is_file():
             continue
-        relative = template_path.relative_to(TEMPLATE_DIR)
+        relative = template_path.relative_to(template_dir)
         try:
             content = template_path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -228,7 +305,10 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
         files[relative.as_posix()] = content
 
     # Dynamic files override any template-generated versions
-    files["app/tools.py"] = build_tools_content(config.get("tools", []))
+    files["app/tools.py"] = build_tools_content(
+        config.get("tools", []),
+        framework=framework,
+    )
     files[".env"] = build_env_content(config)
     files[".env.example"] = build_env_example_content()
     files["config.json"] = build_config_json_content(config)
@@ -236,7 +316,10 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
     return files
 
 
-def build_replacements(config: dict[str, Any]) -> dict[str, str]:
+def build_replacements(
+    config: dict[str, Any],
+    framework: str = "langgraph",
+) -> dict[str, str]:
     """Build template variable replacements from config.
     
     Args:
@@ -286,7 +369,7 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
         "A2A_OUTPUT_MODES": repr(DEFAULT_A2A_OUTPUT_MODES),
         "A2A_STREAMING": repr(DEFAULT_A2A_STREAMING),
         "A2A_PUSH_NOTIFICATIONS": repr(DEFAULT_A2A_PUSH_NOTIFICATIONS),
-        "DEPENDENCIES": format_dependencies(DEFAULT_AGENT_DEPENDENCIES),
+        "DEPENDENCIES": format_dependencies(framework_dependencies(framework)),
         "ENV_VARS_REQUIRED": repr(DEFAULT_ENV_VARS_REQUIRED),
     }
 
@@ -313,22 +396,55 @@ def render_templates(folder: Path, replacements: dict[str, str]) -> None:
 # ── Tool Generation ──────────────────────────────────────────────────────────
 
 
-def build_tools_content(tools: list[dict[str, Any]]) -> str:
+def build_tools_content(
+    tools: list[dict[str, Any]],
+    framework: str = "langgraph",
+) -> str:
     """Return tools.py file content as a string."""
-    imports = [
-        "from typing import Any",
-        "",
-        "import httpx",
-        "from langchain_core.tools import tool",
-        "",
-        "",
-    ]
-    functions = [render_tool(tool_config) for tool_config in tools]
+    if framework == "langgraph":
+        imports = [
+            "from typing import Any",
+            "",
+            "import httpx",
+            "from langchain_core.tools import tool",
+            "",
+            "",
+        ]
+        functions = [render_tool(tool_config, decorator="@tool") for tool_config in tools]
+    elif framework == "openai_agents":
+        imports = [
+            "from typing import Any",
+            "",
+            "import httpx",
+            "from agents import function_tool",
+            "",
+            "",
+        ]
+        functions = [
+            render_tool(tool_config, decorator="@function_tool")
+            for tool_config in tools
+        ]
+    elif framework in {"adk", "semantic_kernel"}:
+        imports = [
+            "from typing import Any",
+            "",
+            "import httpx",
+            "",
+            "",
+        ]
+        functions = [render_tool(tool_config, decorator="") for tool_config in tools]
+    else:
+        raise ValueError(f"Unsupported framework: {framework}")
+
     tool_names = ", ".join(tool["name"] for tool in tools)
     return "\n".join(imports + functions + [f"TOOLS = [{tool_names}]\n"])
 
 
-def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
+def write_tools_file(
+    path: Path,
+    tools: list[dict[str, Any]],
+    framework: str = "langgraph",
+) -> None:
     """Generate tools.py file with LangChain tool definitions.
 
     Args:
@@ -340,10 +456,13 @@ def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
         - description: Tool docstring
         - parameters: List of {name, type} parameter definitions
     """
-    path.write_text(build_tools_content(tools), encoding="utf-8")
+    path.write_text(
+        build_tools_content(tools, framework=framework),
+        encoding="utf-8",
+    )
 
 
-def render_tool(tool_config: dict[str, Any]) -> str:
+def render_tool(tool_config: dict[str, Any], decorator: str = "@tool") -> str:
     """Generate Python function code for a single tool definition.
     
     Args:
@@ -361,9 +480,11 @@ def render_tool(tool_config: dict[str, Any]) -> str:
         for parameter in parameters
     )
 
-    return "\n".join(
+    lines = []
+    if decorator:
+        lines.append(decorator)
+    lines.extend(
         [
-            "@tool",
             f"def {name}({signature}) -> Any:",
             f"    {description!r}",
             '    raise NotImplementedError("Tool implementation required.")',
@@ -371,6 +492,7 @@ def render_tool(tool_config: dict[str, Any]) -> str:
             "",
         ]
     )
+    return "\n".join(lines)
 
 
 def python_type(config_type: str) -> str:
@@ -408,6 +530,9 @@ def build_env_content(config: dict[str, Any]) -> str:
     azure_api_key = runtime_secrets.get("AZURE_API_KEY", "")
     azure_api_base = runtime_secrets.get("AZURE_API_BASE", "")
     azure_api_version = runtime_secrets.get("AZURE_API_VERSION", "")
+    google_api_key = runtime_secrets.get("GOOGLE_API_KEY", "")
+    google_cloud_project = runtime_secrets.get("GOOGLE_CLOUD_PROJECT", "")
+    google_cloud_location = runtime_secrets.get("GOOGLE_CLOUD_LOCATION", "")
     openai_api_key = runtime_secrets.get("OPENAI_API_KEY", "")
     anthropic_api_key = runtime_secrets.get("ANTHROPIC_API_KEY", "")
 
@@ -431,6 +556,11 @@ def build_env_content(config: dict[str, Any]) -> str:
         f"AZURE_API_KEY={azure_api_key}\n"
         f"AZURE_API_BASE={azure_api_base}\n"
         f"AZURE_API_VERSION={azure_api_version}\n"
+        "\n"
+        "# Google AI / Vertex credentials\n"
+        f"GOOGLE_API_KEY={google_api_key}\n"
+        f"GOOGLE_CLOUD_PROJECT={google_cloud_project}\n"
+        f"GOOGLE_CLOUD_LOCATION={google_cloud_location}\n"
         "\n"
         "# Other provider credentials\n"
         f"OPENAI_API_KEY={openai_api_key}\n"
@@ -477,6 +607,11 @@ def build_env_example_content() -> str:
         "AZURE_API_KEY=your-azure-key\n"
         "AZURE_API_BASE=https://your-resource.openai.azure.com\n"
         "AZURE_API_VERSION=2024-02-15-preview\n"
+        "\n"
+        "# Google AI / Vertex credentials\n"
+        "GOOGLE_API_KEY=your-google-api-key\n"
+        "GOOGLE_CLOUD_PROJECT=your-gcp-project\n"
+        "GOOGLE_CLOUD_LOCATION=us-central1\n"
         "\n"
         "# Other provider credentials\n"
         "OPENAI_API_KEY=your-openai-key\n"
@@ -564,6 +699,7 @@ def format_dependencies(dependencies: list[str]) -> str:
 
 def create_agent(
     config: dict[str, Any],
+    framework: str = "langgraph",
     overwrite: bool = False,
     store_s3: bool = True,
     user_id: str = "",
@@ -588,6 +724,11 @@ def create_agent(
         RuntimeError: If output directory issues arise or S3 upload fails
     """
     validate_config(config)
+    if framework not in SUPPORTED_FRAMEWORKS:
+        raise ValueError(
+            f"Unsupported agent_framework '{framework}'. "
+            f"Supported values: {sorted(SUPPORTED_FRAMEWORKS)}"
+        )
 
     output_folder = output_folder_from_config(config)
     agent_id = config["agent"]["id"]
@@ -599,7 +740,7 @@ def create_agent(
     if store_s3 and in_memory_rendering:
         # Generate entirely in memory — no tmp folder created
         from services.file_uploads.s3_service import stream_agent_tarball
-        files = render_agent_to_memory(config)
+        files = render_agent_to_memory(config, framework=framework)
         s3_prefix = stream_agent_tarball(files, agent_id, user_id)
         logger.info(f"✅ Agent streamed to S3: {s3_prefix}")
         return {
@@ -624,7 +765,7 @@ def create_agent(
         logger.info(f"Overwriting existing agent folder: {output_folder}")
         shutil.rmtree(output_dir)
 
-    render_agent(config, output_dir)
+    render_agent(config, output_dir, framework=framework)
 
     if store_s3:
         from services.file_uploads.s3_service import upload_agent_tarball

@@ -68,6 +68,32 @@
         "group": "watch",
         "reveal": "never"
       }
+    },
+    {
+      "type": "shell",
+      "label": "ASL: Start Local Adaptive Stack",
+      "command": "${workspaceFolder}/auxiliary-services-layer/scripts/start_local_adaptive_stack.sh",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "type": "shell",
+      "label": "ASL: Stop Local Adaptive Stack",
+      "command": "${workspaceFolder}/auxiliary-services-layer/scripts/stop_local_adaptive_stack.sh",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
     }
   ]
 }

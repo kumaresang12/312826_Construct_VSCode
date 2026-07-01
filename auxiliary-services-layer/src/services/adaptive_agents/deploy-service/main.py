@@ -239,6 +239,8 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
             agent_id=workload_name,
             configmap_name=configmap_name if env_data else None,
             secret_name=secret_name if secret_data else None,
+            config_env_keys=sorted(env_data.keys()),
+            secret_env_keys=sorted(secret_data.keys()),
         )
     )
     backend.apply_manifest(
