@@ -46,9 +46,13 @@ class MinikubeBackend(DeployBackend):
             return False
 
     async def verify_image(self, image_name: str) -> None:
-        # Normalise: the build service may have already rewritten the hostname;
-        # we always probe the host-side registry at localhost.
-        check_name = image_name.replace(LOCAL_K8S_BRIDGE_HOST, "localhost")
+        # Normalize local image references to a hostname reachable from this pod.
+        check_name = image_name
+        if check_name.startswith("localhost:"):
+            check_name = check_name.replace("localhost:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
+        elif check_name.startswith("127.0.0.1:"):
+            check_name = check_name.replace("127.0.0.1:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
+
         slash_idx = check_name.find("/")
         if slash_idx == -1:
             logger.warning("Cannot verify image '%s': no registry host found", image_name)
@@ -116,6 +120,12 @@ class MinikubeBackend(DeployBackend):
     def rewrite_image(self, image_name: str) -> str:
         if image_name.startswith("localhost:"):
             rewritten = image_name.replace("localhost:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
+            logger.info(
+                "[DEPLOY] Rewrote image ref for Minikube: %s → %s", image_name, rewritten
+            )
+            return rewritten
+        if image_name.startswith("127.0.0.1:"):
+            rewritten = image_name.replace("127.0.0.1:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
             logger.info(
                 "[DEPLOY] Rewrote image ref for Minikube: %s → %s", image_name, rewritten
             )
