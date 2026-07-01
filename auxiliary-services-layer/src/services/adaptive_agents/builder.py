@@ -49,8 +49,7 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "httpx",
     "python-dotenv",
     "sse-starlette",
-    "langchain-litellm",
-    "langgraph",
+    "semantic-kernel",
     "pydantic",
     "boto3",
 ]
@@ -228,7 +227,7 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
         files[relative.as_posix()] = content
 
     # Dynamic files override any template-generated versions
-    files["app/tools.py"] = build_tools_content(config.get("tools", []))
+    files["app/tools.py"] = build_tools_content_sk(config.get("tools", []))
     files[".env"] = build_env_content(config)
     files[".env.example"] = build_env_example_content()
     files["config.json"] = build_config_json_content(config)
@@ -313,23 +312,25 @@ def render_templates(folder: Path, replacements: dict[str, str]) -> None:
 # ── Tool Generation ──────────────────────────────────────────────────────────
 
 
-def build_tools_content(tools: list[dict[str, Any]]) -> str:
-    """Return tools.py file content as a string."""
+def build_tools_content_sk(tools: list[dict[str, Any]]) -> str:
+    """Return tools.py file content for Semantic Kernel (ToolsPlugin class with @kernel_function methods)."""
     imports = [
         "from typing import Any",
         "",
         "import httpx",
-        "from langchain_core.tools import tool",
+        "from semantic_kernel.functions import kernel_function",
         "",
         "",
+        "class ToolsPlugin:",
     ]
-    functions = [render_tool(tool_config) for tool_config in tools]
-    tool_names = ", ".join(tool["name"] for tool in tools)
-    return "\n".join(imports + functions + [f"TOOLS = [{tool_names}]\n"])
+    methods = [render_tool_sk(tool_config) for tool_config in tools]
+    if not methods:
+        methods = ["    pass", ""]
+    return "\n".join(imports + methods + ["", "TOOLS_PLUGIN = ToolsPlugin()\n"])
 
 
 def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
-    """Generate tools.py file with LangChain tool definitions.
+    """Generate tools.py file with Semantic Kernel tool definitions.
 
     Args:
         path: Output path for tools.py
@@ -340,34 +341,34 @@ def write_tools_file(path: Path, tools: list[dict[str, Any]]) -> None:
         - description: Tool docstring
         - parameters: List of {name, type} parameter definitions
     """
-    path.write_text(build_tools_content(tools), encoding="utf-8")
+    path.write_text(build_tools_content_sk(tools), encoding="utf-8")
 
 
-def render_tool(tool_config: dict[str, Any]) -> str:
-    """Generate Python function code for a single tool definition.
-    
+def render_tool_sk(tool_config: dict[str, Any]) -> str:
+    """Generate a @kernel_function method for a single tool definition.
+
     Args:
         tool_config: Tool configuration with name, description, parameters
-        
+
     Returns:
-        Python function source code with @tool decorator
+        Python method source code (4-space indented) with @kernel_function decorator
     """
     name = tool_config["name"]
     description = tool_config["description"]
     parameters = tool_config.get("parameters", [])
 
     signature = ", ".join(
-        f"{parameter['name']}: {python_type(parameter.get('type', 'str'))}"
-        for parameter in parameters
+        f"{p['name']}: {python_type(p.get('type', 'str'))}"
+        for p in parameters
     )
+    sig_with_self = f"self, {signature}" if signature else "self"
 
     return "\n".join(
         [
-            "@tool",
-            f"def {name}({signature}) -> Any:",
-            f"    {description!r}",
-            '    raise NotImplementedError("Tool implementation required.")',
-            "",
+            f"    @kernel_function(name={name!r}, description={description!r})",
+            f"    def {name}({sig_with_self}) -> Any:",
+            f"        {description!r}",
+            '        raise NotImplementedError("Tool implementation required.")',
             "",
         ]
     )
@@ -398,7 +399,11 @@ def build_env_content(config: dict[str, Any]) -> str:
         or os.getenv("BUILDER_LITELLM_DEFAULT_MODEL")
         or DEFAULT_MODEL_NAME
     )
-    llm_api_base = runtime_secrets.get("LLM_API_BASE", "") or os.getenv("BUILDER_LLM_API_BASE", "")
+    llm_api_base = (
+        runtime_secrets.get("LLM_API_BASE", "")
+        or os.getenv("BUILDER_LLM_API_BASE", "")
+        or "http://litellm.litellm.svc.cluster.local:4000"
+    )
     llm_api_key = runtime_secrets.get("LLM_API_KEY", "")
     aws_region = runtime_secrets.get("AWS_REGION") or runtime_secrets.get("AWS_REGION_NAME") or "us-east-1"
 

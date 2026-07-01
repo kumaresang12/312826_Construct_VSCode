@@ -18,8 +18,8 @@ from a2a.types import (
 )
 
 from app import agent_config
-from app.agent import LangGraphA2AAgent
-from app.agent_executor import LangGraphA2AAgentExecutor
+from app.agent import SemanticKernelA2AAgent
+from app.agent_executor import SKA2AAgentExecutor
 
 
 load_dotenv()
@@ -108,7 +108,7 @@ def build_agent_card(host: str, port: int) -> AgentCard:
 def build_app(host: str, port: int) -> FastAPI:
     agent_card = build_agent_card(host, port)
     request_handler = DefaultRequestHandler(
-        agent_executor=LangGraphA2AAgentExecutor(),
+        agent_executor=SKA2AAgentExecutor(),
         task_store=InMemoryTaskStore(),
         agent_card=agent_card,
     )

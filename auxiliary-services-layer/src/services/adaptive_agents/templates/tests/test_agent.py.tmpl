@@ -13,6 +13,7 @@ import pytest
 # Ensure import works without real environment variables present.
 os.environ.setdefault("LLM_MODEL", "bedrock/test-model")
 os.environ.setdefault("LLM_API_KEY", "sk-test")
+os.environ.setdefault("LLM_API_BASE", "http://localhost:4000")
 os.environ.setdefault("AWS_ACCESS_KEY_ID", "AKIATEST")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test-secret-key-12345678901234567890")
 
@@ -35,10 +36,10 @@ def test_agent_config_imports():
 
 
 def test_tools_imports():
-    """tools.py must be importable and expose a TOOLS list."""
-    from app.tools import TOOLS  # noqa: PLC0415
+    """tools.py must be importable and expose a TOOLS_PLUGIN instance."""
+    from app.tools import TOOLS_PLUGIN  # noqa: PLC0415
 
-    assert isinstance(TOOLS, list)
+    assert TOOLS_PLUGIN is not None
 
 
 # ---------------------------------------------------------------------------
@@ -47,17 +48,19 @@ def test_tools_imports():
 
 
 def test_agent_instantiates():
-    """LangGraphA2AAgent must instantiate without errors given mocked LLM and graph."""
+    """SemanticKernelA2AAgent must instantiate without errors given mocked SK components."""
     with (
-        patch("app.agent.ChatLiteLLM") as mock_llm_cls,
-        patch("app.agent.create_react_agent") as mock_create_agent,
+        patch("app.agent.Kernel") as mock_kernel_cls,
+        patch("app.agent.ChatCompletionAgent") as mock_agent_cls,
     ):
-        mock_llm_cls.return_value = MagicMock()
-        mock_create_agent.return_value = MagicMock()
+        mock_kernel = MagicMock()
+        mock_kernel.get_prompt_execution_settings_from_service_id.return_value = MagicMock()
+        mock_kernel_cls.return_value = mock_kernel
+        mock_agent_cls.return_value = MagicMock()
 
-        from app.agent import LangGraphA2AAgent  # noqa: PLC0415
+        from app.agent import SemanticKernelA2AAgent  # noqa: PLC0415
 
-        agent = LangGraphA2AAgent()
+        agent = SemanticKernelA2AAgent()
         assert agent is not None
 
 
@@ -69,27 +72,27 @@ def test_agent_instantiates():
 @pytest.mark.asyncio
 async def test_stream_returns_result():
     """stream() must yield at least one dict with required keys."""
-    from pydantic import BaseModel  # noqa: PLC0415
-
     with (
-        patch("app.agent.ChatLiteLLM") as mock_llm_cls,
-        patch("app.agent.create_react_agent") as mock_create_agent,
+        patch("app.agent.Kernel") as mock_kernel_cls,
+        patch("app.agent.ChatCompletionAgent") as mock_agent_cls,
     ):
-        mock_llm_cls.return_value = MagicMock()
+        mock_kernel = MagicMock()
+        mock_kernel.get_prompt_execution_settings_from_service_id.return_value = MagicMock()
+        mock_kernel_cls.return_value = mock_kernel
 
-        mock_ai_msg = MagicMock()
-        mock_ai_msg.content = "The weather is clear and 22°C — great conditions for jogging!"
-        mock_graph = MagicMock()
-        mock_graph.ainvoke = AsyncMock(
-            return_value={
-                "messages": [mock_ai_msg],
-            }
-        )
-        mock_create_agent.return_value = mock_graph
+        mock_response = MagicMock()
+        mock_response.content = "The weather is clear and 22°C — great conditions for jogging!"
 
-        from app.agent import LangGraphA2AAgent  # noqa: PLC0415
+        async def _fake_invoke(history):
+            yield mock_response
 
-        agent = LangGraphA2AAgent()
+        mock_sk_agent = MagicMock()
+        mock_sk_agent.invoke = _fake_invoke
+        mock_agent_cls.return_value = mock_sk_agent
+
+        from app.agent import SemanticKernelA2AAgent  # noqa: PLC0415
+
+        agent = SemanticKernelA2AAgent()
         results = []
         async for chunk in agent.stream("Hello", "ctx-test"):
             results.append(chunk)
