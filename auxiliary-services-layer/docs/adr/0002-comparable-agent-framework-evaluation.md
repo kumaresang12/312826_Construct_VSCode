@@ -68,6 +68,40 @@ Shared infra used during validation:
 - MinIO (S3-compatible artifacts)
 - Local mock OpenAI-compatible endpoint for deterministic checks
 
+### Architecture Diagram
+
+```mermaid
+flowchart TD
+	U[User or Automation Script] --> C[ASL API Create]
+	C --> B{agent_framework}
+
+	B --> LG[LangGraph Templates]
+	B --> ADK[ADK Templates]
+	B --> OAI[OpenAI Agents Templates]
+	B --> SK[Semantic Kernel Templates]
+
+	LG --> PKG[Generated Agent Package]
+	ADK --> PKG
+	OAI --> PKG
+	SK --> PKG
+
+	PKG --> S3[Artifact Storage MinIO or S3]
+	S3 --> BUILD[ASL Build Service]
+	BUILD --> IMG[Docker Image]
+	IMG --> DEPLOY[ASL Deploy Service]
+	DEPLOY --> K8S[Kubernetes Deployment and Service]
+
+	K8S --> AGENT[Generated Agent Runtime FastAPI plus A2A]
+	AGENT --> NATIVE[Framework Native Execution]
+	AGENT --> LLMFB[LiteLLM Fallback Path]
+
+	NATIVE --> RESP[A2A Response]
+	LLMFB --> RESP
+
+	TEST[ASL Test Service A2A JSON-RPC] --> AGENT
+	RESP --> TEST
+```
+
 ---
 
 ## Technical Implementation Walkthrough
