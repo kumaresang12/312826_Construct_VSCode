@@ -1,0 +1,145 @@
+import asyncio
+import os
+from collections.abc import AsyncIterable
+from typing import Any, Literal
+
+from google.adk.agents import Agent
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types as genai_types
+from pydantic import BaseModel, Field
+
+from app import agent_config
+from app.tools import TOOLS
+
+
+class ResponseFormat(BaseModel):
+    """Structured response envelope returned by every agent invocation."""
+
+    status: Literal["input_required", "completed", "error"] = Field(
+        description=(
+            "Whether the agent needs user input, completed the task, or "
+            "hit an error."
+        )
+    )
+    message: str = Field(description="The message to send back to the user.")
+
+
+class ADKAgent:
+    """A2A-compatible agent backed by Google ADK.
+
+    Uses ``google.adk.agents.Agent`` with ``Runner`` for execution.
+    Natively supports Gemini models; wraps other providers via LiteLlm.
+    """
+
+    AGENT_ID = agent_config.AGENT_ID
+    AGENT_DOMAIN = agent_config.AGENT_DOMAIN
+    CONFIG_VERSION = agent_config.CONFIG_VERSION
+    TEMPLATE_VERSION = agent_config.TEMPLATE_VERSION
+    SUPPORTED_CONTENT_TYPES = agent_config.A2A_INPUT_MODES
+    SYSTEM_INSTRUCTION = agent_config.SYSTEM_INSTRUCTION
+    RUNTIME_INSTRUCTION = agent_config.RUNTIME_INSTRUCTION
+
+    def __init__(self):
+        model_name = os.environ.get("LLM_MODEL", agent_config.MODEL_NAME)
+        llm_api_base = os.environ.get("LLM_API_BASE") or None
+        llm_api_key = os.environ.get("LLM_API_KEY") or None
+
+        # ADK supports Gemini models natively (e.g. "gemini-2.0-flash",
+        # "gemini-2.5-pro"). For all other providers use the LiteLlm wrapper
+        # which accepts the same LiteLLM provider-prefix syntax:
+        #   anthropic/claude-3-5-sonnet-20241022
+        #   bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0
+        #   azure/my-deployment-name
+        if model_name.startswith("gemini"):
+            model = model_name
+        else:
+            from google.adk.models.lite_llm import LiteLlm
+            model = LiteLlm(
+                model=model_name,
+                api_key=llm_api_key,
+                api_base=llm_api_base,
+            )
+
+        self._session_service = InMemorySessionService()
+        self._agent = Agent(
+            name=self.AGENT_ID,
+            model=model,
+            description=agent_config.AGENT_DESCRIPTION,
+            instruction=self.RUNTIME_INSTRUCTION,
+            tools=TOOLS,
+        )
+        self._runner = Runner(
+            agent=self._agent,
+            app_name=self.AGENT_ID,
+            session_service=self._session_service,
+        )
+        # Maps A2A context_id -> ADK session_id for multi-turn conversations.
+        self._sessions: dict[str, str] = {}
+
+    async def _get_or_create_session(self, context_id: str) -> str:
+        if context_id not in self._sessions:
+            session = await self._session_service.create_session(
+                app_name=self.AGENT_ID,
+                user_id=context_id,
+            )
+            self._sessions[context_id] = session.id
+        return self._sessions[context_id]
+
+    def _classify(self, text: str) -> ResponseFormat:
+        """Heuristically classify the last assistant message into ResponseFormat."""
+        lower = text.lower()
+        if not text.strip():
+            return ResponseFormat(status="error", message="Agent returned an empty response.")
+        if any(phrase in lower for phrase in (
+            "could you please",
+            "please provide",
+            "please share",
+            "could you share",
+            "i need",
+            "what is your",
+            "could you clarify",
+            "could you tell me",
+        )):
+            return ResponseFormat(status="input_required", message=text)
+        return ResponseFormat(status="completed", message=text)
+
+    def _to_a2a(self, rf: ResponseFormat) -> dict[str, Any]:
+        """Convert a ResponseFormat into the dict shape expected by A2A."""
+        if rf.status == "input_required":
+            return {"is_task_complete": False, "require_user_input": True, "content": rf.message}
+        if rf.status == "completed":
+            return {"is_task_complete": True, "require_user_input": False, "content": rf.message}
+        return {"is_task_complete": False, "require_user_input": True, "content": rf.message}
+
+    async def stream(
+        self,
+        query: str,
+        context_id: str,
+    ) -> AsyncIterable[dict[str, Any]]:
+        session_id = await self._get_or_create_session(context_id)
+
+        yield {
+            "is_task_complete": False,
+            "require_user_input": False,
+            "content": "Processing...",
+        }
+
+        content = genai_types.Content(
+            role="user",
+            parts=[genai_types.Part.from_text(text=query)],
+        )
+
+        final_text = ""
+        async for event in self._runner.run_async(
+            user_id=context_id,
+            session_id=session_id,
+            new_message=content,
+        ):
+            if event.is_final_response() and event.content and event.content.parts:
+                for part in event.content.parts:
+                    if hasattr(part, "text") and part.text:
+                        final_text = part.text
+                        break
+
+        yield self._to_a2a(self._classify(final_text))

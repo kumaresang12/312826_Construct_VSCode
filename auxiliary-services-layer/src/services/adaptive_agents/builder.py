@@ -21,7 +21,8 @@ logger = logging.getLogger(__name__)
 
 # Directory paths
 BASE_DIR = Path(__file__).resolve().parent
-TEMPLATE_DIR = BASE_DIR / "templates"  # services/adaptive_agents/templates
+TEMPLATE_DIR = BASE_DIR / "templates"      # LangGraph templates
+ADK_TEMPLATE_DIR = BASE_DIR / "templates-adk"  # Google ADK templates
 ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 
 # Fixed output directory for generated agents, relative to ROOT_DIR.
@@ -51,6 +52,17 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "sse-starlette",
     "langchain-litellm",
     "langgraph",
+    "pydantic",
+    "boto3",
+]
+DEFAULT_ADK_AGENT_DEPENDENCIES = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "google-adk[extensions]>=1.0.0",
     "pydantic",
     "boto3",
 ]
@@ -175,13 +187,14 @@ def ensure_safe_output_dir(output_dir: Path) -> None:
 # ── Agent Rendering ──────────────────────────────────────────────────────────
 
 
-def render_agent(config: dict[str, Any], output_dir: Path) -> None:
+def render_agent(config: dict[str, Any], output_dir: Path, framework: str = "langgraph") -> None:
     """Generate a complete agent from config by copying template and rendering placeholders.
-    
+
     Args:
         config: Agent configuration dictionary
         output_dir: Destination folder for generated agent
-        
+        framework: "langgraph" (default) or "adk"
+
     This function:
     1. Copies template directory to output_dir
     2. Renders all .tmpl files with config values
@@ -189,34 +202,41 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     4. Writes .env and .env.example files
     5. Writes config.json for metadata
     """
-    shutil.copytree(TEMPLATE_DIR, output_dir)
+    template_dir = ADK_TEMPLATE_DIR if framework == "adk" else TEMPLATE_DIR
+    shutil.copytree(template_dir, output_dir)
 
-    replacements = build_replacements(config)
+    replacements = build_replacements(config, framework)
     render_templates(output_dir, replacements)
-    write_tools_file(output_dir / "app" / "tools.py", config.get("tools", []))
+    tools_content = build_tools_content_adk(config.get("tools", [])) if framework == "adk" else build_tools_content(config.get("tools", []))
+    (output_dir / "app" / "tools.py").write_text(tools_content, encoding="utf-8")
     write_env_file(output_dir, config)
-    write_env_example_file(output_dir)
+    write_env_example_file(output_dir, framework)
     write_config_file(output_dir, config)
 
 
-def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
+def render_agent_to_memory(config: dict[str, Any], framework: str = "langgraph") -> dict[str, str]:
     """Generate all agent files in memory without touching the filesystem.
 
     Walks the template directory, renders .tmpl files with config substitutions,
     then adds the dynamically generated files (tools.py, .env, .env.example,
     config.json) — mirroring exactly what render_agent() writes to disk.
 
+    Args:
+        config: Agent configuration dictionary
+        framework: "langgraph" (default) or "adk"
+
     Returns:
         Mapping of relative path (POSIX string) → file content, ready for
         streaming to S3 via stream_agent_files().
     """
+    template_dir = ADK_TEMPLATE_DIR if framework == "adk" else TEMPLATE_DIR
     files: dict[str, str] = {}
-    replacements = build_replacements(config)
+    replacements = build_replacements(config, framework)
 
-    for template_path in sorted(TEMPLATE_DIR.rglob("*")):
+    for template_path in sorted(template_dir.rglob("*")):
         if not template_path.is_file():
             continue
-        relative = template_path.relative_to(TEMPLATE_DIR)
+        relative = template_path.relative_to(template_dir)
         try:
             content = template_path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -228,20 +248,22 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
         files[relative.as_posix()] = content
 
     # Dynamic files override any template-generated versions
-    files["app/tools.py"] = build_tools_content(config.get("tools", []))
+    tools_builder = build_tools_content_adk if framework == "adk" else build_tools_content
+    files["app/tools.py"] = tools_builder(config.get("tools", []))
     files[".env"] = build_env_content(config)
-    files[".env.example"] = build_env_example_content()
+    files[".env.example"] = build_env_example_content(framework)
     files["config.json"] = build_config_json_content(config)
 
     return files
 
 
-def build_replacements(config: dict[str, Any]) -> dict[str, str]:
+def build_replacements(config: dict[str, Any], framework: str = "langgraph") -> dict[str, str]:
     """Build template variable replacements from config.
-    
+
     Args:
         config: Agent configuration dictionary
-        
+        framework: "langgraph" (default) or "adk"
+
     Returns:
         Dictionary mapping template variable names to string values
     """
@@ -263,6 +285,8 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
         }
         for skill in skills
     ]
+
+    deps = DEFAULT_ADK_AGENT_DEPENDENCIES if framework == "adk" else DEFAULT_AGENT_DEPENDENCIES
 
     return {
         "CONFIG_VERSION": repr(DEFAULT_CONFIG_VERSION),
@@ -286,7 +310,7 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
         "A2A_OUTPUT_MODES": repr(DEFAULT_A2A_OUTPUT_MODES),
         "A2A_STREAMING": repr(DEFAULT_A2A_STREAMING),
         "A2A_PUSH_NOTIFICATIONS": repr(DEFAULT_A2A_PUSH_NOTIFICATIONS),
-        "DEPENDENCIES": format_dependencies(DEFAULT_AGENT_DEPENDENCIES),
+        "DEPENDENCIES": format_dependencies(deps),
         "ENV_VARS_REQUIRED": repr(DEFAULT_ENV_VARS_REQUIRED),
     }
 
@@ -375,14 +399,61 @@ def render_tool(tool_config: dict[str, Any]) -> str:
 
 def python_type(config_type: str) -> str:
     """Map config type strings to Python type annotations.
-    
+
     Args:
         config_type: Type name from config (str, string, int, integer, etc.)
-        
+
     Returns:
         Python type annotation string (defaults to Any if not found)
     """
     return PYTHON_TYPE_MAP.get(config_type.lower(), "Any")
+
+
+# ── ADK Tool Generation ──────────────────────────────────────────────────────
+
+
+def build_tools_content_adk(tools: list[dict[str, Any]]) -> str:
+    """Return tools.py file content as a string for Google ADK agents.
+
+    ADK tools are plain Python functions — no @tool decorator is needed.
+    The function signature + docstring provide the schema to the ADK runner.
+    """
+    imports = [
+        "from typing import Any",
+        "",
+        "import httpx",
+        "",
+        "",
+    ]
+    functions = [render_tool_adk(tool_config) for tool_config in tools]
+    tool_names = ", ".join(tool["name"] for tool in tools)
+    return "\n".join(imports + functions + [f"TOOLS = [{tool_names}]\n"])
+
+
+def render_tool_adk(tool_config: dict[str, Any]) -> str:
+    """Generate a plain Python function for a single ADK tool definition.
+
+    ADK discovers tools from function signatures and docstrings — no decorator
+    is required, unlike LangChain's @tool approach.
+    """
+    name = tool_config["name"]
+    description = tool_config["description"]
+    parameters = tool_config.get("parameters", [])
+
+    signature = ", ".join(
+        f"{parameter['name']}: {python_type(parameter.get('type', 'str'))}"
+        for parameter in parameters
+    )
+
+    return "\n".join(
+        [
+            f"def {name}({signature}) -> Any:",
+            f'    """{description}"""',
+            '    raise NotImplementedError("Tool implementation required.")',
+            "",
+            "",
+        ]
+    )
 
 
 # ── Environment Files ────────────────────────────────────────────────────────
@@ -410,6 +481,9 @@ def build_env_content(config: dict[str, Any]) -> str:
     azure_api_version = runtime_secrets.get("AZURE_API_VERSION", "")
     openai_api_key = runtime_secrets.get("OPENAI_API_KEY", "")
     anthropic_api_key = runtime_secrets.get("ANTHROPIC_API_KEY", "")
+    google_api_key = runtime_secrets.get("GOOGLE_API_KEY", "")
+    google_cloud_project = runtime_secrets.get("GOOGLE_CLOUD_PROJECT", "")
+    google_cloud_location = runtime_secrets.get("GOOGLE_CLOUD_LOCATION", "")
 
     return (
         "# Runtime settings for this generated agent\n"
@@ -420,6 +494,11 @@ def build_env_content(config: dict[str, Any]) -> str:
         f"LLM_MODEL={llm_model}\n"
         f"LLM_API_KEY={llm_api_key}\n"
         f"LLM_API_BASE={llm_api_base}\n"
+        "\n"
+        "# Google AI / Vertex AI credentials (ADK agents)\n"
+        f"GOOGLE_API_KEY={google_api_key}\n"
+        f"GOOGLE_CLOUD_PROJECT={google_cloud_project}\n"
+        f"GOOGLE_CLOUD_LOCATION={google_cloud_location}\n"
         "\n"
         "# AWS Bedrock credentials\n"
         f"AWS_ACCESS_KEY_ID={aws_access_key_id}\n"
@@ -456,16 +535,26 @@ def write_env_file(output_dir: Path, config: dict[str, Any]) -> None:
         logger.warning("⚠️  No credentials provided in runtime_secrets - agent may not be runnable")
 
 
-def build_env_example_content() -> str:
+def build_env_example_content(framework: str = "langgraph") -> str:
     """Return .env.example file content as a string."""
+    google_section = (
+        "\n"
+        "# Google AI / Vertex AI credentials (for ADK agents with Gemini models)\n"
+        "GOOGLE_API_KEY=your-google-api-key\n"
+        "# For Vertex AI (instead of Google AI Studio)\n"
+        "GOOGLE_CLOUD_PROJECT=your-gcp-project-id\n"
+        "GOOGLE_CLOUD_LOCATION=us-central1\n"
+    ) if framework == "adk" else ""
+
     return (
         "# Copy this file to .env and fill in your values before running the agent.\n"
         "\n"
-        "# LLM Configuration (Direct Provider Access)\n"
+        "# LLM Configuration\n"
         f"LLM_MODEL={DEFAULT_MODEL_NAME}\n"
         "LLM_API_KEY=your-api-key-here\n"
         "# Optional for custom OpenAI-compatible endpoints\n"
         "LLM_API_BASE=\n"
+        f"{google_section}"
         "\n"
         "# AWS Bedrock credentials\n"
         "AWS_ACCESS_KEY_ID=your-aws-access-key\n"
@@ -484,9 +573,9 @@ def build_env_example_content() -> str:
     )
 
 
-def write_env_example_file(output_dir: Path) -> None:
+def write_env_example_file(output_dir: Path, framework: str = "langgraph") -> None:
     """Write a .env.example with placeholder comments for operators."""
-    (output_dir / ".env.example").write_text(build_env_example_content(), encoding="utf-8")
+    (output_dir / ".env.example").write_text(build_env_example_content(framework), encoding="utf-8")
 
 
 def build_config_json_content(config: dict[str, Any]) -> str:
@@ -568,6 +657,7 @@ def create_agent(
     store_s3: bool = True,
     user_id: str = "",
     in_memory_rendering: bool = True,
+    agent_framework: str = "langgraph",
 ) -> dict[str, Any]:
     """Create a new agent from configuration.
 
@@ -579,6 +669,8 @@ def create_agent(
         in_memory_rendering: If True, generate files in memory and stream directly to S3
                              (no tmp folder written). If False, write to tmp first then
                              upload (backward-compatible path).
+        agent_framework:     "langgraph" (default) or "adk" — selects the template set
+                             and dependency list for the generated agent.
 
     Returns:
         Dictionary with output_folder, output_path, agent_url, docker_image, s3_prefix
@@ -599,9 +691,9 @@ def create_agent(
     if store_s3 and in_memory_rendering:
         # Generate entirely in memory — no tmp folder created
         from services.file_uploads.s3_service import stream_agent_tarball
-        files = render_agent_to_memory(config)
+        files = render_agent_to_memory(config, framework=agent_framework)
         s3_prefix = stream_agent_tarball(files, agent_id, user_id)
-        logger.info(f"✅ Agent streamed to S3: {s3_prefix}")
+        logger.info(f"✅ Agent streamed to S3: {s3_prefix} (framework={agent_framework})")
         return {
             "agent_id": agent_id,
             "output_folder": output_folder,
@@ -624,7 +716,7 @@ def create_agent(
         logger.info(f"Overwriting existing agent folder: {output_folder}")
         shutil.rmtree(output_dir)
 
-    render_agent(config, output_dir)
+    render_agent(config, output_dir, framework=agent_framework)
 
     if store_s3:
         from services.file_uploads.s3_service import upload_agent_tarball
@@ -632,7 +724,7 @@ def create_agent(
         shutil.rmtree(output_dir)
         logger.info(f"🗑️  Removed tmp folder after S3 upload: {output_folder}")
 
-    logger.info(f"✅ Agent created: {output_folder}")
+    logger.info(f"✅ Agent created: {output_folder} (framework={agent_framework})")
 
     return {
         "agent_id": agent_id,
@@ -704,10 +796,12 @@ async def build_agent_via_service(agent_id: str, user_id: str) -> dict[str, Any]
     # Construct S3 key (matches CREATE's upload path)
     # Path: {s3_agent_prefix}/{user_id}/{agent_id}.tar.gz
     s3_key = f"{settings.s3_agent_prefix}/{user_id}/{agent_id}.tar.gz"
+    storage_endpoint = settings.s3_endpoint_url or "aws-default"
     
     logger.info(f"[BUILD] Calling Build Service for agent '{agent_id}', build_id '{build_id}'")
     logger.info(f"[BUILD] Image ref: {image_ref}")
-    logger.info(f"[BUILD] S3 key: s3://{settings.s3_bucket_name}/{s3_key}")
+    logger.info(f"[BUILD] Object URI: s3://{settings.s3_bucket_name}/{s3_key}")
+    logger.info(f"[BUILD] Storage endpoint: {storage_endpoint}")
     
     # Call Build Service - ASL never touches code
     try:

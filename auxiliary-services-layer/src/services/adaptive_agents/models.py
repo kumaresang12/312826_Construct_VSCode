@@ -4,7 +4,7 @@ Lifted from POC builder implementation with enhanced type safety.
 """
 
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -119,6 +119,7 @@ class CreateAgentRequest(BaseModel):
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
+    agent_framework: Literal["langgraph", "adk"] = Field(default="langgraph", description="Agent framework for the generated agent: 'langgraph' (LangGraph + LiteLLM, default) or 'adk' (Google ADK)")
 
 
 class CreateFromAgentCardRequest(BaseModel):
@@ -128,6 +129,7 @@ class CreateFromAgentCardRequest(BaseModel):
     overwrite: bool = Field(default=True, description="Overwrite existing agent folder if present")
     store_s3: bool = Field(default=True, description="Upload generated agent code to S3 under S3_AGENT_PREFIX")
     in_memory_rendering: bool = Field(default=True, description="When True, generate files in memory and stream directly to S3 (no tmp folder). When False, write to tmp first then upload.")
+    agent_framework: Literal["langgraph", "adk"] = Field(default="langgraph", description="Agent framework for the generated agent: 'langgraph' (LangGraph + LiteLLM, default) or 'adk' (Google ADK)")
 
 
 class CreateAgentResponse(BaseModel):

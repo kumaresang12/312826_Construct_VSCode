@@ -48,12 +48,14 @@ async def create_agent(
     Generates agent folder structure, renders templates, and prepares for deployment.
     """
     try:
+        logger.info("[CREATE] Incoming request body: %s", request.model_dump_json(indent=2))
         result = builder.create_agent(
             config=request.config,
             overwrite=request.overwrite,
             store_s3=request.store_s3,
             user_id=token_claims.user_id,
             in_memory_rendering=request.in_memory_rendering,
+            agent_framework=request.agent_framework,
         )
         return models.CreateAgentResponse(**result)
     except ValueError as e:
@@ -84,6 +86,7 @@ async def create_agent_from_agentcard(
     Transforms AgentCard to builder config format and creates the agent.
     """
     try:
+        logger.info("[CREATE-FROM-AGENTCARD] Incoming request body: %s", request.model_dump_json(indent=2))
         # Log received runtime_secrets (without revealing actual values)
         runtime_secrets = request.agent_card.get("runtime_secrets", {})
         if runtime_secrets:
@@ -104,6 +107,7 @@ async def create_agent_from_agentcard(
             store_s3=request.store_s3,
             user_id=token_claims.user_id,
             in_memory_rendering=request.in_memory_rendering,
+            agent_framework=request.agent_framework,
         )
         
         logger.info(f"✅ Agent created from AgentCard: {result.get('output_folder', 'unknown')}")
