@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: adaptive-agent-deploy-service
+  namespace: adaptive-agents-system
+spec:
+  selector:
+    app: adaptive-agent-deploy-service
+  ports:
+    - port: 8004
+      targetPort: 8004
+  # ClusterIP: matches the production pattern where ASL and deploy-service
+  # share the same cluster. For local access from outside the cluster,
+  # use `make forward` to port-forward localhost:8004 → this service.
+  type: ClusterIP

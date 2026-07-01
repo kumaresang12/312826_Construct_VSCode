@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adaptive-agent-deploy-service
+  namespace: adaptive-agents-system
+  labels:
+    app: adaptive-agent-deploy-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: adaptive-agent-deploy-service
+  template:
+    metadata:
+      labels:
+        app: adaptive-agent-deploy-service
+    spec:
+      serviceAccountName: deploy-service
+      containers:
+        - name: deploy-service
+          image: adaptive-agent-deploy-service:latest
+          # Never: image must be pre-loaded into Minikube's daemon.
+          # Change to IfNotPresent/Always when pulling from a registry (EKS).
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8004
+          envFrom:
+            - configMapRef:
+                name: deploy-service-config
+            - secretRef:
+                name: deploy-service-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
