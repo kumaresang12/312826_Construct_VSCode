@@ -224,6 +224,32 @@ Scoring scale: `1` (poor/high friction) to `5` (strong/low friction).
 
 ---
 
+## Experiment Evidence by Metric
+
+This section enumerates the exact experiments used per matrix row and whether the score was directly tested or inferred.
+
+| Metric Row | Experiments Executed | Artifacts | Evidence Type |
+|---|---|---|---|
+| Development Experience (with LiteLLM) | Implemented all 4 framework templates, resolved runtime parity issues, and completed final matrix run for each framework. | `scripts/run_adaptive_framework_experiments.sh`; per-framework create/build/deploy/test artifacts under `/tmp/asl-framework-experiments-20260630-182130/` | Empirical + engineering judgment |
+| Docker / Kubernetes Deployment Ease | For each framework: create -> build -> minikube image load -> deploy -> health probe via port-forward. | `/tmp/asl-framework-experiments-20260630-182130/<framework>/{build.json,deploy.json,summary.json}` | Directly tested |
+| AgentCore Compatibility & Deployment | Ran AgentCore prerequisite check script; verified CLI availability. | `scripts/attempt_agentcore_azure.sh`; `/tmp/asl-framework-experiments-manual-20260630-174330/agentcore_attempt.md` | Blocked prerequisite; provisional score |
+| Azure Deployment Feasibility | Ran Azure prerequisite check script; verified `az` availability/auth context. | `scripts/attempt_agentcore_azure.sh`; `/tmp/asl-framework-experiments-manual-20260630-174330/azure_attempt.md` | Blocked prerequisite; provisional score |
+| A2A Interoperability | For each framework: ASL test endpoint call and direct A2A JSON-RPC `SendMessage` probe. | `/tmp/asl-framework-experiments-20260630-182130/<framework>/{test_via_asl.json,test_direct_a2a.json}` | Directly tested |
+| Governance / Policy Integration | No dedicated governance runtime benchmark executed; scored from framework ecosystem fit and enterprise control alignment assessment. | ADR reasoning and implementation review | Inferred |
+| LiteLLM Effectiveness | Executed framework runs using LiteLLM-compatible runtime settings and validated successful response completion. | `/tmp/asl-framework-experiments-20260630-182130/framework_matrix.md` and per-framework test artifacts | Directly tested for compatibility; rank partly inferred |
+| Observability Setup | No dedicated tracing/metrics benchmark executed; assessed from available container logs/probes and debugging workflow. | Matrix run logs and operational notes | Inferred |
+| Overall Portability / Lock-in Risk | No standalone benchmark; assessed from dependency/runtime coupling across frameworks. | Template/dependency implementation review | Inferred |
+| Total Friction / Pain Points | Aggregated from repeated matrix runs and resolved failures (networking, image handling, readiness, endpoint routing). | Multiple `/tmp/asl-framework-experiments-*` runs and final stable run | Empirical + engineering judgment |
+
+### Final Evidence Classification
+
+- Directly tested rows: Docker/Kubernetes Ease, A2A Interoperability, LiteLLM compatibility behavior.
+- Prerequisite-blocked rows: AgentCore Compatibility, Azure Deployment Feasibility.
+- Inferred rows: Governance, Observability, Portability/Lock-in.
+- Hybrid rows (empirical + judgment): Development Experience, Total Friction.
+
+---
+
 ## Evaluation Reasoning
 
 The matrix is based on identical workflow conditions and observed friction while executing create/build/deploy/test across all frameworks.
