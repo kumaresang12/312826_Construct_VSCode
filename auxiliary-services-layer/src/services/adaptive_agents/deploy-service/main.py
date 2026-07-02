@@ -21,6 +21,7 @@ import os
 import subprocess
 import time
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -43,6 +44,7 @@ AGENT_DEFAULT_PORT = 8000
 DEFAULT_DEPLOY_MODE = os.getenv("DEPLOY_DEFAULT_MODE", "local")
 DEFAULT_NAMESPACE = os.getenv("DEPLOY_DEFAULT_NAMESPACE", "adaptive-agents")
 DEPLOY_K8S_CLUSTER_DOMAIN = os.getenv("DEPLOY_K8S_CLUSTER_DOMAIN", "cluster.local")
+LOCAL_K8S_BRIDGE_HOST = os.getenv("LOCAL_K8S_BRIDGE_HOST", "host.minikube.internal")
 
 
 # ── HTTP Models ───────────────────────────────────────────────────────────────
@@ -77,6 +79,19 @@ class DeployResponse(BaseModel):
 
 
 # ── LiteLLM registration ──────────────────────────────────────────────────────
+
+
+def _rewrite_localhost_url_for_local_mode(url: str) -> str:
+    """Rewrite localhost/127.0.0.1 URLs to a Minikube-reachable host."""
+    parsed = urlsplit(url)
+    if parsed.hostname not in {"localhost", "127.0.0.1"}:
+        return url
+
+    netloc = LOCAL_K8S_BRIDGE_HOST
+    if parsed.port is not None:
+        netloc = f"{LOCAL_K8S_BRIDGE_HOST}:{parsed.port}"
+
+    return urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
 
 
 async def _poll_litellm_agent_url(
@@ -269,6 +284,15 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
 
     if request.register_to_litellm:
         litellm_url = (request.litellm_url or os.getenv("LITELLM_BASE_URL", "")).rstrip("/")
+        if request.deploy_mode == "local" and litellm_url:
+            rewritten_litellm_url = _rewrite_localhost_url_for_local_mode(litellm_url)
+            if rewritten_litellm_url != litellm_url:
+                logger.info(
+                    "[DEPLOY] Rewrote LiteLLM URL for Minikube: %s → %s",
+                    litellm_url,
+                    rewritten_litellm_url,
+                )
+            litellm_url = rewritten_litellm_url
         if not litellm_url:
             registration = {"status": "skipped", "message": "No LiteLLM URL configured."}
         else:
