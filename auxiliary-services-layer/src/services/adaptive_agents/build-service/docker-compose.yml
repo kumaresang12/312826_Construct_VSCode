@@ -5,14 +5,15 @@ services:
     volumes:
       # Mount Docker socket to allow docker build/push commands
       - /var/run/docker.sock:/var/run/docker.sock
+
     env_file:
       - .env
     environment:
-      - AWS_REGION=${AWS_REGION:-us-east-1}
-      # STS temp credentials from host session (set via: eval $(aws configure export-credentials --format env))
-      - AWS_ACCESS_KEY_ID
-      - AWS_SECRET_ACCESS_KEY
-      - AWS_SESSION_TOKEN
+      - AWS_REGION=${AWS_REGION}
+
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
     # host network mode gives access to localhost:5000 registry.
     # Ports mapping is ignored in host mode — uvicorn binds directly on the host.
     network_mode: host

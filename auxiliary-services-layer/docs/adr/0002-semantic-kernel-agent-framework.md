@@ -17,7 +17,7 @@ The question is: **how should the Semantic Kernel agent be structured so that it
 * The generated agent must expose an identical A2A JSON-RPC interface (`AgentCard`, `AgentSkill`, `/health`, streaming support) so the build and deploy services require zero changes.
 * LiteLLM must remain in the model integration path to satisfy the "LiteLLM Effectiveness" evaluation criterion — SK has no embedded library equivalent, so the dev01 LiteLLM proxy is used instead.
 * Tool auto-invocation (the ReAct-style think → call tool → observe loop) must be handled by the framework, not hand-coded.
-* The implementation must use SK natively — no workarounds, no compatibility shims beyond what SK provides out of the box.
+* The implementation must use SK natively. SK 1.43.1 does not accept `base_url` directly on `OpenAIChatCompletion`; the correct API is `async_client=AsyncOpenAI(api_key=..., base_url=...)` which SK documents as the standard path for custom endpoints.
 * Only the `templates/` directory changes; build and deploy services are untouched.
 
 ## Decision Outcome
@@ -34,6 +34,7 @@ The question is: **how should the Semantic Kernel agent be structured so that it
 * Good, because `agent_executor.py`, `__main__.py`, `agent_config.py`, `Dockerfile`, and `docker-compose.yml` templates are unchanged or require only a class-name substitution.
 * Bad, because in-memory `ChatHistory` is lost on process restart — same limitation as the LangGraph template; acceptable for Story 1.
 * Bad, because `LLM_API_BASE` must be explicitly set — `build_env_content()` in `builder.py` must default this value for SK agents, unlike the LangGraph template where it defaults to `None`.
+* Bad, because `OpenAIChatCompletion` in SK 1.43.1 does not accept `base_url` as a constructor argument. The custom endpoint must be injected via `async_client=AsyncOpenAI(api_key=..., base_url=...)`. This is the correct SK API but is not prominently documented — discovered at runtime.
 
 ### Confirmation
 

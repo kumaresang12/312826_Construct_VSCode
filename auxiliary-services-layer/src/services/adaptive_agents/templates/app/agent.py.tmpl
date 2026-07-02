@@ -5,6 +5,7 @@ import os
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+from openai import AsyncOpenAI
 from semantic_kernel import Kernel
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
@@ -79,8 +80,7 @@ class SemanticKernelA2AAgent:
             OpenAIChatCompletion(
                 service_id="default",
                 ai_model_id=model,
-                api_key=api_key,
-                base_url=api_base,
+                async_client=AsyncOpenAI(api_key=api_key, base_url=api_base),
             )
         )
         kernel.add_plugin(TOOLS_PLUGIN, plugin_name="tools")

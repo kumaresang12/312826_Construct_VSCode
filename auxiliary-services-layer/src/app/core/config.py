@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     ih_audience: str = Field(default="integration-hub-backend-core")
 
     # Adaptive Agent Builder — agent generation and deployment
-    builder_litellm_default_model: str = Field(default="claude-4-6-sonnet")
+    builder_litellm_default_model: str = Field(default="bedrock-claude-sonnet-4-6")
 
     # Adaptive Agent Build Service — separate service for Docker builds
     build_service_url: str = Field(default="http://localhost:8003")

@@ -50,9 +50,13 @@ def test_tools_imports():
 def test_agent_instantiates():
     """SemanticKernelA2AAgent must instantiate without errors given mocked SK components."""
     with (
+        patch("app.agent.AsyncOpenAI") as mock_openai_cls,
+        patch("app.agent.OpenAIChatCompletion") as mock_connector_cls,
         patch("app.agent.Kernel") as mock_kernel_cls,
         patch("app.agent.ChatCompletionAgent") as mock_agent_cls,
     ):
+        mock_openai_cls.return_value = MagicMock()
+        mock_connector_cls.return_value = MagicMock()
         mock_kernel = MagicMock()
         mock_kernel.get_prompt_execution_settings_from_service_id.return_value = MagicMock()
         mock_kernel_cls.return_value = mock_kernel
@@ -73,9 +77,13 @@ def test_agent_instantiates():
 async def test_stream_returns_result():
     """stream() must yield at least one dict with required keys."""
     with (
+        patch("app.agent.AsyncOpenAI") as mock_openai_cls,
+        patch("app.agent.OpenAIChatCompletion") as mock_connector_cls,
         patch("app.agent.Kernel") as mock_kernel_cls,
         patch("app.agent.ChatCompletionAgent") as mock_agent_cls,
     ):
+        mock_openai_cls.return_value = MagicMock()
+        mock_connector_cls.return_value = MagicMock()
         mock_kernel = MagicMock()
         mock_kernel.get_prompt_execution_settings_from_service_id.return_value = MagicMock()
         mock_kernel_cls.return_value = mock_kernel
