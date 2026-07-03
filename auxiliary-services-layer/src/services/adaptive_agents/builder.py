@@ -21,7 +21,8 @@ logger = logging.getLogger(__name__)
 
 # Directory paths
 BASE_DIR = Path(__file__).resolve().parent
-TEMPLATE_DIR = BASE_DIR / "templates"  # services/adaptive_agents/templates
+TEMPLATE_DIR = BASE_DIR / "templates"             # LangGraph agent templates
+CLAUDE_SDK_TEMPLATE_DIR = BASE_DIR / "templates_claude_sdk"  # Claude SDK overrides
 ROOT_DIR = BASE_DIR.parent.parent.parent  # auxiliary-services-layer root
 
 # Fixed output directory for generated agents, relative to ROOT_DIR.
@@ -54,6 +55,22 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "pydantic",
     "boto3",
 ]
+
+# Dependencies for agents using the Anthropic Claude SDK instead of LangGraph.
+CLAUDE_SDK_AGENT_DEPENDENCIES = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "anthropic>=0.47.0",
+    "pydantic",
+    "boto3",
+]
+
+FRAMEWORK_LANGRAPH = "langraph"
+FRAMEWORK_CLAUDE_SDK = "claude_sdk"
 
 PYTHON_TYPE_MAP = {
     "str": "str",
@@ -191,9 +208,23 @@ def render_agent(config: dict[str, Any], output_dir: Path) -> None:
     """
     shutil.copytree(TEMPLATE_DIR, output_dir)
 
+    # Overlay Claude SDK templates on top of the base templates when requested.
+    if config.get("framework") == FRAMEWORK_CLAUDE_SDK:
+        for src in CLAUDE_SDK_TEMPLATE_DIR.rglob("*"):
+            if src.is_file():
+                dest = output_dir / src.relative_to(CLAUDE_SDK_TEMPLATE_DIR)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
+
     replacements = build_replacements(config)
     render_templates(output_dir, replacements)
-    write_tools_file(output_dir / "app" / "tools.py", config.get("tools", []))
+    tools = config.get("tools", [])
+    tool_content = (
+        build_tools_content_claude_sdk(tools)
+        if config.get("framework") == FRAMEWORK_CLAUDE_SDK
+        else build_tools_content(tools)
+    )
+    (output_dir / "app" / "tools.py").write_text(tool_content, encoding="utf-8")
     write_env_file(output_dir, config)
     write_env_example_file(output_dir)
     write_config_file(output_dir, config)
@@ -212,7 +243,9 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
     """
     files: dict[str, str] = {}
     replacements = build_replacements(config)
+    is_claude_sdk = config.get("framework") == FRAMEWORK_CLAUDE_SDK
 
+    # Start with base LangGraph templates.
     for template_path in sorted(TEMPLATE_DIR.rglob("*")):
         if not template_path.is_file():
             continue
@@ -227,8 +260,29 @@ def render_agent_to_memory(config: dict[str, Any]) -> dict[str, str]:
             relative = relative.with_suffix("")
         files[relative.as_posix()] = content
 
-    # Dynamic files override any template-generated versions
-    files["app/tools.py"] = build_tools_content(config.get("tools", []))
+    # Overlay Claude SDK templates — only the files that differ are present in
+    # templates_claude_sdk/, so this only overrides what actually changes.
+    if is_claude_sdk:
+        for template_path in sorted(CLAUDE_SDK_TEMPLATE_DIR.rglob("*")):
+            if not template_path.is_file():
+                continue
+            relative = template_path.relative_to(CLAUDE_SDK_TEMPLATE_DIR)
+            try:
+                content = template_path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                logger.warning("[BUILDER] Skipping binary Claude SDK template: %s", relative)
+                continue
+            if template_path.suffix == ".tmpl":
+                content = Template(content).safe_substitute(replacements)
+                relative = relative.with_suffix("")
+            files[relative.as_posix()] = content
+
+    # Dynamic files override any template-generated versions.
+    tools = config.get("tools", [])
+    files["app/tools.py"] = (
+        build_tools_content_claude_sdk(tools) if is_claude_sdk
+        else build_tools_content(tools)
+    )
     files[".env"] = build_env_content(config)
     files[".env.example"] = build_env_example_content()
     files["config.json"] = build_config_json_content(config)
@@ -286,7 +340,11 @@ def build_replacements(config: dict[str, Any]) -> dict[str, str]:
         "A2A_OUTPUT_MODES": repr(DEFAULT_A2A_OUTPUT_MODES),
         "A2A_STREAMING": repr(DEFAULT_A2A_STREAMING),
         "A2A_PUSH_NOTIFICATIONS": repr(DEFAULT_A2A_PUSH_NOTIFICATIONS),
-        "DEPENDENCIES": format_dependencies(DEFAULT_AGENT_DEPENDENCIES),
+        "DEPENDENCIES": format_dependencies(
+            CLAUDE_SDK_AGENT_DEPENDENCIES
+            if config.get("framework") == FRAMEWORK_CLAUDE_SDK
+            else DEFAULT_AGENT_DEPENDENCIES
+        ),
         "ENV_VARS_REQUIRED": repr(DEFAULT_ENV_VARS_REQUIRED),
     }
 
@@ -375,14 +433,98 @@ def render_tool(tool_config: dict[str, Any]) -> str:
 
 def python_type(config_type: str) -> str:
     """Map config type strings to Python type annotations.
-    
+
     Args:
         config_type: Type name from config (str, string, int, integer, etc.)
-        
+
     Returns:
         Python type annotation string (defaults to Any if not found)
     """
     return PYTHON_TYPE_MAP.get(config_type.lower(), "Any")
+
+
+# ── Claude SDK Tool Generation ────────────────────────────────────────────────
+
+
+def build_tools_content_claude_sdk(tools: list[dict[str, Any]]) -> str:
+    """Return tools.py content for Claude SDK agents.
+
+    Generates plain Python functions (no LangChain decorators) plus
+    TOOL_SCHEMAS (Anthropic JSON schema list) and TOOL_MAP (name → function).
+    The agent.py reads TOOL_SCHEMAS to pass to messages.create(tools=...)
+    and TOOL_MAP to dispatch tool calls by name.
+    """
+    imports = [
+        "from typing import Any",
+        "",
+        "",
+    ]
+    functions = [render_tool_claude_sdk(t) for t in tools]
+
+    if tools:
+        schema_entries = [_render_tool_schema(t) for t in tools]
+        schema_block = "TOOL_SCHEMAS = [\n" + ",\n".join(schema_entries) + "\n]\n"
+        map_entries = ", ".join(f'"{t["name"]}": {t["name"]}' for t in tools)
+        map_block = f"TOOL_MAP = {{{map_entries}}}\n"
+    else:
+        schema_block = "TOOL_SCHEMAS: list[dict] = []\n"
+        map_block = "TOOL_MAP: dict = {}\n"
+
+    return "\n".join(imports + functions) + schema_block + "\n" + map_block
+
+
+def render_tool_claude_sdk(tool_config: dict[str, Any]) -> str:
+    """Generate a plain Python function stub for a Claude SDK tool."""
+    name = tool_config["name"]
+    description = tool_config["description"]
+    parameters = tool_config.get("parameters", [])
+
+    signature = ", ".join(
+        f"{p['name']}: {python_type(p.get('type', 'str'))}"
+        for p in parameters
+    )
+
+    return "\n".join([
+        f"def {name}({signature}) -> Any:",
+        f"    {description!r}",
+        '    raise NotImplementedError("Tool implementation required.")',
+        "",
+        "",
+    ])
+
+
+def _render_tool_schema(tool_config: dict[str, Any]) -> str:
+    """Render one Anthropic tool schema dict as a Python source string."""
+    name = tool_config["name"]
+    description = tool_config["description"]
+    parameters = tool_config.get("parameters", [])
+
+    type_map = {
+        "str": "string", "string": "string",
+        "int": "integer", "integer": "integer",
+        "float": "number", "number": "number",
+        "bool": "boolean", "boolean": "boolean",
+        "dict": "object", "object": "object",
+        "list": "array", "array": "array",
+    }
+
+    props = {}
+    required = []
+    for p in parameters:
+        json_type = type_map.get(p.get("type", "str").lower(), "string")
+        props[p["name"]] = {"type": json_type, "description": p.get("description", "")}
+        required.append(p["name"])
+
+    schema = {
+        "name": name,
+        "description": description,
+        "input_schema": {
+            "type": "object",
+            "properties": props,
+            "required": required,
+        },
+    }
+    return f"    {json.dumps(schema, indent=4)}"
 
 
 # ── Environment Files ────────────────────────────────────────────────────────

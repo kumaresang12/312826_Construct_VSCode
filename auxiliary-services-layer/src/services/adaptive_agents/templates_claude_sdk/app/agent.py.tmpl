@@ -1,0 +1,160 @@
+import asyncio
+from collections.abc import AsyncIterable
+import os
+from typing import Any, Literal
+
+import anthropic
+
+from app import agent_config
+from app.tools import TOOL_SCHEMAS, TOOL_MAP
+
+
+class ResponseFormat:
+    __slots__ = ("status", "message")
+
+    def __init__(
+        self,
+        status: Literal["input_required", "completed", "error"],
+        message: str,
+    ) -> None:
+        self.status = status
+        self.message = message
+
+
+class ClaudeSDKA2AAgent:
+    """A2A-compatible agent using the Anthropic Claude SDK directly.
+
+    Replaces LangGraph's create_react_agent with a manual tool-call loop
+    driven by anthropic.Anthropic. The public stream() interface is identical
+    to LangGraphA2AAgent so the executor, deploy pipeline, and A2A layer are
+    completely unchanged.
+
+    LiteLLM routing:
+        Set LLM_API_BASE=http://host.docker.internal:4000 and
+        LLM_API_KEY=<litellm-key> to route through the local LiteLLM proxy.
+        Leave LLM_API_BASE unset to hit api.anthropic.com directly.
+    """
+
+    AGENT_ID = agent_config.AGENT_ID
+    AGENT_DOMAIN = agent_config.AGENT_DOMAIN
+    CONFIG_VERSION = agent_config.CONFIG_VERSION
+    TEMPLATE_VERSION = agent_config.TEMPLATE_VERSION
+    SUPPORTED_CONTENT_TYPES = agent_config.A2A_INPUT_MODES
+    SYSTEM_INSTRUCTION = agent_config.SYSTEM_INSTRUCTION
+    RUNTIME_INSTRUCTION = agent_config.RUNTIME_INSTRUCTION
+
+    def __init__(self) -> None:
+        model = os.environ.get("LLM_MODEL", agent_config.MODEL_NAME)
+        api_base = os.environ.get("LLM_API_BASE") or None
+        api_key = os.environ.get("LLM_API_KEY", "no-key")
+
+        self._client = anthropic.Anthropic(base_url=api_base, api_key=api_key)
+        self._model = model
+        # Per-context message history keyed by A2A context_id.
+        # Plain role/content dicts — no LangChain message objects needed.
+        self._history: dict[str, list] = {}
+
+    def _get_history(self, context_id: str) -> list:
+        if context_id not in self._history:
+            self._history[context_id] = []
+        return self._history[context_id]
+
+    def _classify(self, text: str) -> ResponseFormat:
+        lower = text.lower()
+        if not text.strip():
+            return ResponseFormat(status="error", message="Agent returned an empty response.")
+        if any(phrase in lower for phrase in (
+            "could you please",
+            "please provide",
+            "please share",
+            "could you share",
+            "i need",
+            "what is your",
+            "could you clarify",
+            "could you tell me",
+        )):
+            return ResponseFormat(status="input_required", message=text)
+        return ResponseFormat(status="completed", message=text)
+
+    def _to_a2a(self, rf: ResponseFormat) -> dict[str, Any]:
+        if rf.status == "input_required":
+            return {"is_task_complete": False, "require_user_input": True, "content": rf.message}
+        if rf.status == "completed":
+            return {"is_task_complete": True, "require_user_input": False, "content": rf.message}
+        return {"is_task_complete": False, "require_user_input": True, "content": rf.message}
+
+    def _execute_tool(self, name: str, tool_input: dict) -> str:
+        fn = TOOL_MAP.get(name)
+        if fn is None:
+            return f"Error: unknown tool '{name}'"
+        try:
+            result = fn(**tool_input)
+            return str(result) if result is not None else "Tool completed."
+        except NotImplementedError:
+            return f"Tool '{name}' not yet implemented."
+        except Exception as exc:
+            return f"Tool '{name}' error: {exc}"
+
+    async def stream(
+        self,
+        query: str,
+        context_id: str,
+    ) -> AsyncIterable[dict[str, Any]]:
+        history = self._get_history(context_id)
+        history.append({"role": "user", "content": query})
+
+        yield {"is_task_complete": False, "require_user_input": False, "content": "Processing..."}
+
+        # Pass tools only when the agent has at least one defined.
+        tools_param = TOOL_SCHEMAS if TOOL_SCHEMAS else anthropic.NOT_GIVEN
+
+        for _ in range(agent_config.MAX_TOOL_CALL_ROUNDS):
+            # Run the synchronous Anthropic SDK call in a thread so it doesn't
+            # block the async event loop.
+            response = await asyncio.to_thread(
+                self._client.messages.create,
+                model=self._model,
+                max_tokens=12000,
+                system=self.RUNTIME_INSTRUCTION,
+                messages=history,
+                tools=tools_param,
+            )
+
+            # Persist the full assistant turn (text + any tool_use blocks).
+            # The SDK accepts its own ContentBlock objects back in subsequent calls.
+            history.append({"role": "assistant", "content": response.content})
+
+            if response.stop_reason == "end_turn":
+                last_text = next(
+                    (block.text for block in response.content if block.type == "text"),
+                    "",
+                )
+                yield self._to_a2a(self._classify(last_text))
+                return
+
+            if response.stop_reason == "tool_use":
+                tool_results = []
+                for block in response.content:
+                    if block.type == "tool_use":
+                        result = self._execute_tool(block.name, block.input)
+                        tool_results.append({
+                            "type": "tool_result",
+                            "tool_use_id": block.id,
+                            "content": result,
+                        })
+                # Feed all tool results back as a single user turn.
+                history.append({"role": "user", "content": tool_results})
+                continue
+
+            # max_tokens, stop_sequence, or any other stop reason — return what we have.
+            last_text = next(
+                (block.text for block in response.content if block.type == "text"), ""
+            )
+            yield self._to_a2a(self._classify(last_text))
+            return
+
+        yield {
+            "is_task_complete": True,
+            "require_user_input": False,
+            "content": "Reached maximum tool call rounds without a final response.",
+        }
