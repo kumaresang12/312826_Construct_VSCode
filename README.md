@@ -38,6 +38,18 @@ Press **F5** in VS Code to launch the Extension Development Host.
 3. **Chat** — Command Palette → `Canvas: Open Chat` (or Canvas sidebar → Chat) → type a prompt
 4. **Journey** — Create a `.journey` file (or let the LLM create one via tools) → opens automatically in the Journey editor
 
+### Adaptive Agent Local Testing (ASL)
+
+For local Minikube deployment, ADK agent health checks, and one-command A2A test script usage, see:
+
+- `auxiliary-services-layer/LOCAL_MINIKUBE_SETUP.md` (section: `5a. Test a deployed agent with the helper script`)
+
+Quick command (from repo root):
+
+```bash
+./auxiliary-services-layer/scripts/test_agent_run.sh
+```
+
 ### Project Structure
 
 Each Canvas project is a folder containing a `.canvas` JSON file with project metadata. The workspace root is the project folder.

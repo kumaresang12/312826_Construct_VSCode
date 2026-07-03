@@ -307,6 +307,44 @@ kubectl port-forward -n kube-system svc/registry 5000:80 &
 curl http://localhost:5000/v2/_catalog
 ```
 
+### 5a. Test a deployed agent with the helper script
+
+Use the helper script to send a valid A2A JSON-RPC `SendMessage` request to a deployed agent:
+
+```bash
+# From repo root
+./auxiliary-services-layer/scripts/test_agent_run.sh
+```
+
+The script defaults to:
+- `AGENT_URL=http://localhost:28080/`
+- a supply-chain sample prompt
+- `TIMEOUT=60`
+
+Examples:
+
+```bash
+# Custom test prompt
+./auxiliary-services-layer/scripts/test_agent_run.sh "What is the best mitigation for delayed inbound shipments?"
+
+# Custom agent URL
+AGENT_URL=http://localhost:38080/ ./auxiliary-services-layer/scripts/test_agent_run.sh "test"
+
+# Longer timeout
+TIMEOUT=90 ./auxiliary-services-layer/scripts/test_agent_run.sh
+```
+
+If your service is not already exposed on `localhost`, first port-forward it:
+
+```bash
+kubectl port-forward service/<agent-id>-service 28080:8000 -n adaptive-agents
+```
+
+URL sharing note:
+- `http://localhost:<port>` works only on your own laptop.
+- To let teammates access your running port-forward, run with `--address 0.0.0.0` and share `http://<your-laptop-ip>:<port>`.
+- For stable team access, expose through Ingress/LoadBalancer with DNS.
+
 ---
 
 ## 6. Debugging common issues
