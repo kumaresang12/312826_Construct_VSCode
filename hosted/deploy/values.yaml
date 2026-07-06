@@ -1,0 +1,51 @@
+# Placeholder Registry for code-server
+# ====================================
+# This file declares where each placeholder in k8s manifests should be resolved from at deploy time.
+# See: https://github.com/Accenture-NEU/312826_ci-cd/blob/dev/docs/Application-Migration-Guide.md
+
+apiVersion: riai.accenture.com/v1
+kind: PlaceholderValues
+metadata:
+  name: code-server
+
+values:
+  # ── From workflow environment (set by environment config files) ────────────
+  ENVIRONMENT: "env://ENVIRONMENT"
+  LOG_LEVEL: "env://LOG_LEVEL"
+  APP_DEBUG: "env://APP_DEBUG"
+  IMAGE_TAG: "env://IMAGE_TAG"
+
+  # ── From SSM Parameter Store ───────────────────────────────────────────────
+  # Environment configuration
+  ENVIRONMENT_URL: "ssm:///${ENVIRONMENT}/riai/environment/base_url"
+  AWS_REGION: "ssm:///${ENVIRONMENT}/riai/environment/aws_region"
+
+  # Keycloak configuration
+  KEYCLOAK_URL: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/url"
+  KEYCLOAK_REALM: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/realm"
+  KEYCLOAK_CLIENT_ID: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_id"
+  KEYCLOAK_PKCE_CLIENT_ID: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/pkce_client_id"
+  KEYCLOAK_CLIENT_SECRET: "ssm:///${ENVIRONMENT}/riai/construct/keycloak/backend_client_secret"
+
+  # Storage configuration
+  STORAGE_CLASS: "ssm:///${ENVIRONMENT}/riai/canvas-ide/storage_class"
+
+  # Code-server specific configuration
+  CODE_SERVER_PASSWORD: "ssm:///${ENVIRONMENT}/riai/canvas-ide/code_server_password"
+
+  # IAM/IRSA configuration
+  CODE_SERVER_IRSA_ROLE_ARN: "ssm:///${ENVIRONMENT}/riai/canvas-ide/irsa/role_arn"
+
+# Optional: suggested values for local development
+localDefaults:
+  ENVIRONMENT: "local"
+  LOG_LEVEL: "DEBUG"
+  APP_DEBUG: "true"
+  IMAGE_TAG: "latest"
+  KEYCLOAK_URL: "http://localhost:8080"
+  KEYCLOAK_REALM: "riai-sec"
+  KEYCLOAK_CLIENT_ID: "canvas-backend-core"
+  KEYCLOAK_PKCE_CLIENT_ID: "canvas-web-core"
+  AWS_REGION: "us-east-1"
+  STORAGE_CLASS: "standard"
+  CODE_SERVER_PASSWORD: "changeme"

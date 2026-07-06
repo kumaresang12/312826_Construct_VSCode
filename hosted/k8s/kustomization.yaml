@@ -1,36 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: vscode-hosted-code-server
-
 resources:
-  - namespace.yaml
-  - configmap.yaml
-  - secret.yaml
-  - pvc.yaml
-  - deployment.yaml
-  - service.yaml
-  - ingress.yaml
+  - base
 
-commonLabels:
-  app.kubernetes.io/part-of: code-server
-  app.kubernetes.io/managed-by: kustomize
-
-# Image customization (uncomment to override)
-# images:
-#   - name: code-server-construct
-#     newName: your-registry/code-server-construct
-#     newTag: v1.0.0
-
-# ConfigMap generator (alternative to configmap.yaml)
-# configMapGenerator:
-#   - name: code-server-config
-#     literals:
-#       - AUTH=none
-#       - BIND_ADDR=0.0.0.0:8080
-
-# Secret generator (alternative to secret.yaml)
-# secretGenerator:
-#   - name: code-server-secret
-#     literals:
-#       - PASSWORD=changeme
+images:
+  - name: code-server
+    newName: code-server
+    newTag: latest

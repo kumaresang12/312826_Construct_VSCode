@@ -1,0 +1,7 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: code-server
+  namespace: construct
+spec:
+  minAvailable: 1
