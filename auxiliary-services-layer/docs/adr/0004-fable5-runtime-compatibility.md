@@ -30,7 +30,7 @@ This isolated the issue to provider/model parameter compatibility during inferen
 
 ## Decision
 
-We use the same parallel framework abstraction used in Raksha's ADR and apply it clearly to this supply chain agent decision.
+We use the same parallel framework abstraction pattern and apply it clearly to this supply chain agent decision.
 
 - "langgraph" (default) generates agents using LangGraph + LangChain-LiteLLM, unchanged.
 - "adk" generates agents using Google ADK, with native Gemini handling and LiteLlm routing for non-Gemini providers.
