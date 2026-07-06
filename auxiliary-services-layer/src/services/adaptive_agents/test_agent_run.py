@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Simple CLI to test a deployed A2A agent endpoint.
+"""CLI to test a deployed A2A agent endpoint.
 
-Usage:
-  python src/services/adaptive_agents/test_agent_run.py \
-    --agent-url http://localhost:28080/ \
-    --message "Give me a short supply chain optimization recommendation"
+Supports two modes:
+- Direct URL mode: pass --agent-url
+- Service mode: pass --service and the script will create a temporary
+    kubectl port-forward automatically.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import socket
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -32,6 +35,12 @@ def build_payload(message: str, request_id: str, message_id: str) -> dict:
 
 
 def extract_response_text(response_data: dict) -> str:
+    error = response_data.get("error")
+    if isinstance(error, dict):
+        error_message = error.get("message")
+        if isinstance(error_message, str) and error_message.strip():
+            return error_message
+
     result = response_data.get("result", {})
     message = result.get("message") or (
         result.get("task", {}).get("status", {}).get("message")
@@ -52,17 +61,83 @@ def extract_response_text(response_data: dict) -> str:
     return "No response text"
 
 
+def _pick_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _wait_for_port(local_port: int, timeout_seconds: int, proc: subprocess.Popen[str]) -> bool:
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return False
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.25)
+            if sock.connect_ex(("127.0.0.1", local_port)) == 0:
+                return True
+        time.sleep(0.1)
+    return False
+
+
+def _run_request(base_url: str, message: str, timeout: int, request_id: str, message_id: str) -> tuple[int, dict]:
+    payload = build_payload(
+        message=message,
+        request_id=request_id,
+        message_id=message_id,
+    )
+
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        base_url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "A2A-Version": "1.0",
+        },
+    )
+
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        status = response.status
+        text = response.read().decode("utf-8")
+
+    return status, json.loads(text)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Test a deployed A2A agent URL")
-    parser.add_argument(
+    parser = argparse.ArgumentParser(description="Test a deployed A2A agent URL or Kubernetes service")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument(
         "--agent-url",
-        required=True,
         help="Agent base URL, e.g. http://localhost:28080/",
     )
+    target.add_argument(
+        "--service",
+        help="Kubernetes service name, e.g. adk-supply-chain-agent-01-service",
+    )
     parser.add_argument(
+        "--namespace",
+        default="adaptive-agents",
+        help="Kubernetes namespace for --service mode (default: adaptive-agents)",
+    )
+    parser.add_argument(
+        "--local-port",
+        type=int,
+        help="Local port for port-forward in --service mode (default: random free port)",
+    )
+    parser.add_argument(
+        "--port-forward-timeout",
+        type=int,
+        default=15,
+        help="Seconds to wait for port-forward readiness (default: 15)",
+    )
+    parser.add_argument(
+        "--prompt",
         "--message",
+        dest="prompt",
         required=True,
-        help="Message to send to the agent",
+        help="Prompt to send to the agent",
     )
     parser.add_argument(
         "--timeout",
@@ -88,28 +163,45 @@ def main() -> int:
 
     args = parser.parse_args()
 
-    base_url = args.agent_url.rstrip("/") + "/"
-    payload = build_payload(
-        message=args.message,
-        request_id=args.request_id,
-        message_id=args.message_id,
-    )
-
-    body = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(
-        base_url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "A2A-Version": "1.0",
-        },
-    )
-
+    pf_proc: subprocess.Popen[str] | None = None
+    base_url = args.agent_url.rstrip("/") + "/" if args.agent_url else ""
     try:
-        with urllib.request.urlopen(request, timeout=args.timeout) as response:
-            status = response.status
-            text = response.read().decode("utf-8")
+        if args.service:
+            local_port = args.local_port or _pick_free_port()
+            command = [
+                "kubectl",
+                "port-forward",
+                f"service/{args.service}",
+                f"{local_port}:8000",
+                "-n",
+                args.namespace,
+            ]
+            print(f"[port-forward] {' '.join(command)}")
+            pf_proc = subprocess.Popen(
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
+            ready = _wait_for_port(local_port, args.port_forward_timeout, pf_proc)
+            if not ready:
+                raise RuntimeError("port-forward did not become ready in time")
+
+            base_url = f"http://127.0.0.1:{local_port}/"
+            print(f"[port-forward] ready -> {base_url.rstrip('/')}")
+
+        print(f"\nSending to: {base_url.rstrip('/')}\nPrompt:     {args.prompt}\n")
+
+        status, response_data = _run_request(
+            base_url=base_url,
+            message=args.prompt,
+            timeout=args.timeout,
+            request_id=args.request_id,
+            message_id=args.message_id,
+        )
+    except json.JSONDecodeError as exc:
+        print(f"Response is not valid JSON: {exc}", file=sys.stderr)
+        return 1
     except urllib.error.HTTPError as exc:
         error_body = exc.read().decode("utf-8", errors="replace")
         print(f"HTTP error: {exc.code}", file=sys.stderr)
@@ -121,28 +213,28 @@ def main() -> int:
     except Exception as exc:
         print(f"Unexpected error: {exc}", file=sys.stderr)
         return 1
-
     try:
-        response_data = json.loads(text)
-    except json.JSONDecodeError:
-        print("Response is not valid JSON", file=sys.stderr)
-        print(text)
-        return 1
+        if args.raw_only:
+            print(json.dumps(response_data, indent=2))
+            return 0 if 200 <= status < 300 else 1
 
-    if args.raw_only:
-        print(json.dumps(response_data, indent=2))
+        response_text = extract_response_text(response_data)
+
+        print("-" * 60)
+        print(response_text)
+        print("-" * 60)
+        print(f"\nHTTP status: {status}")
+
         return 0 if 200 <= status < 300 else 1
-
-    response_text = extract_response_text(response_data)
-
-    print(f"Agent URL: {base_url}")
-    print(f"HTTP status: {status}")
-    print(f"Request message: {args.message}")
-    print(f"Response text: {response_text}")
-    print("\nRaw response:")
-    print(json.dumps(response_data, indent=2))
-
-    return 0 if 200 <= status < 300 else 1
+    finally:
+        if pf_proc is not None:
+            pf_proc.terminate()
+            try:
+                pf_proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                pf_proc.kill()
+                pf_proc.wait(timeout=3)
+            print("\n[port-forward] closed")
 
 
 if __name__ == "__main__":
