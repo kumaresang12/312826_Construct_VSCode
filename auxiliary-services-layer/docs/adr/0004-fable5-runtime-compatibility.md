@@ -3,7 +3,7 @@
 **Status:** Accepted  
 **Date:** 2026-07-05  
 **Branch:** feat/RIAI-7963-comparable-agent-frameworks  
-**Authors:** ASL / Adaptive Agents
+**Authors:** SriKavya Chavali
 
 ---
 
