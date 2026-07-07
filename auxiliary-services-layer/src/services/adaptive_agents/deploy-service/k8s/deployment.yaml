@@ -19,6 +19,7 @@ spec:
       containers:
         - name: deploy-service
           image: adaptive-agent-deploy-service:latest
+          # Dummy comment to establish PR
           # Never: image must be pre-loaded into Minikube's daemon.
           # Change to IfNotPresent/Always when pulling from a registry (EKS).
           imagePullPolicy: Never
