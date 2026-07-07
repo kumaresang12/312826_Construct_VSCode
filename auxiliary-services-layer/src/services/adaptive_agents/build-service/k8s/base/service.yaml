@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: construct-asl-build-service
+  namespace: construct-asl
+spec:
+  selector:
+    app: construct-asl-build-service
+  ports:
+    - protocol: TCP
+      port: 8003
+      targetPort: 8003
+  type: ClusterIP

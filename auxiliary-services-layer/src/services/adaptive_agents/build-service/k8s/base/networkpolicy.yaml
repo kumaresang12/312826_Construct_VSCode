@@ -1,0 +1,24 @@
+# Build job pods are fire-and-forget — they pull from S3, build, and push to ECR.
+# No ingress is needed; egress is restricted to DNS and HTTPS only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: construct-asl-build
+  namespace: construct-asl
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  # Deny all ingress
+  egress:
+    # DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # HTTPS — covers S3, ECR, and base image registries (Docker Hub, GHCR)
+    - ports:
+        - protocol: TCP
+          port: 443
