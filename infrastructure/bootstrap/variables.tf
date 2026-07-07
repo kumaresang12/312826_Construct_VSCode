@@ -7,5 +7,5 @@ variable "aws_region" {
 variable "environment" {
   description = "Environment name, used as a suffix so bucket/table names are unique (e.g. dev)"
   type        = string
-  default     = "dev"
+  default     = "sandbox"
 }

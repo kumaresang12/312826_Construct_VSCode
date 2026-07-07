@@ -39,3 +39,30 @@ output "deploy_service_iam_role_arn" {
 output "configure_kubectl_command" {
   value = "aws eks update-kubeconfig --region ${var.aws_region} --name ${module.eks.cluster_name}"
 }
+
+# ── EC2 Services Instance ────────────────────────────────────────────────────
+
+output "services_instance_id" {
+  description = "EC2 instance ID for ASL, Build Service, LiteLLM"
+  value       = module.ec2_services.instance_id
+}
+
+output "services_instance_private_ip" {
+  description = "Private IP of services instance"
+  value       = module.ec2_services.instance_private_ip
+}
+
+output "services_instance_private_dns" {
+  description = "Private DNS of services instance"
+  value       = module.ec2_services.instance_private_dns
+}
+
+output "service_urls" {
+  description = "Internal service URLs (accessible from within VPC)"
+  value       = module.ec2_services.service_urls
+}
+
+output "services_ssh_command" {
+  description = "SSH command to connect to services instance (requires VPN/bastion)"
+  value       = module.ec2_services.ssh_command
+}

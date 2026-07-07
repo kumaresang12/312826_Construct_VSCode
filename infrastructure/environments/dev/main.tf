@@ -29,3 +29,18 @@ module "deploy_service_rbac" {
   oidc_provider_arn        = module.eks.oidc_provider_arn
   oidc_provider_issuer_url = module.eks.oidc_provider_issuer_url
 }
+
+# EC2 instance for ASL, Build Service, and LiteLLM
+module "ec2_services" {
+  source = "../../modules/ec2-services"
+
+  project_name                   = "construct"
+  environment                    = var.environment
+  vpc_id                         = module.networking.vpc_id
+  private_subnet_ids             = module.networking.private_subnet_ids
+  instance_type                  = var.services_instance_type
+  key_name                       = var.ssh_key_name
+  enable_ssh_access              = var.enable_ssh_access
+  ssh_allowed_cidr_blocks        = var.ssh_allowed_cidr_blocks
+  eks_cluster_security_group_id  = module.eks.cluster_security_group_id
+}
