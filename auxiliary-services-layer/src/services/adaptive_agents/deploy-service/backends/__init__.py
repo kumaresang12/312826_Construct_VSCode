@@ -2,11 +2,13 @@
 
 from .base import DeployBackend
 from .eks import EKSBackend
+from .eks_python import EKSPythonBackend
 from .local import MinikubeBackend
 
 _BACKENDS: dict[str, type[DeployBackend]] = {
     "local": MinikubeBackend,
     "eks": EKSBackend,
+    "eks_python": EKSPythonBackend,
 }
 
 
