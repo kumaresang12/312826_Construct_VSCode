@@ -1,0 +1,84 @@
+# Observability stack: OTel Collector + ClickHouse + Grafana
+#
+# Automatically merged by `docker compose up` — no extra flags needed.
+# Start everything:  docker compose up --build
+# Tear down + wipe:  docker compose down -v
+#
+# UIs once running:
+#   Grafana:              http://localhost:3000  (admin / admin)
+#   ClickHouse SQL UI:    http://localhost:8123/play
+#   ClickHouse ping:      http://localhost:8123/ping
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: canvas-clickhouse
+    ports:
+      - "8123:8123"   # HTTP interface — browser query UI at /play
+      - "9000:9000"   # Native TCP — OTel exporter and Grafana plugin connect here
+    environment:
+      CLICKHOUSE_DB: otel
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    networks:
+      - asl-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Postgres: ASL does not use postgres (no DB deps in pyproject.toml) but
+  # docker-compose.yml declares it as a dependency. Credentials are not in .env
+  # so we set them here for local dev only.
+  postgres:
+    environment:
+      POSTGRES_USER: construct
+      POSTGRES_PASSWORD: construct
+      POSTGRES_DB: construct_asl
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U construct -d construct_asl']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.110.0
+    container_name: canvas-otel-collector
+    user: "0"   # root — required to read /var/run/docker.sock
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro                        # docker_stats receiver
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro            # filelog receiver
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    networks:
+      - asl-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: canvas-grafana
+    ports:
+      - "3000:3000"   # change to 3001:3000 if port 3000 is already in use locally
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - clickhouse
+    networks:
+      - asl-network
+    restart: unless-stopped
+
+volumes:
+  clickhouse_data:
+  grafana_data:
