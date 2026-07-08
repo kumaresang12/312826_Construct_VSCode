@@ -1,0 +1,32 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: construct-asl-deploy-service
+  namespace: construct-asl-agents
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets", "services"]
+    verbs: ["get", "list", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "create", "update", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: construct-asl-deploy-service
+  namespace: construct-asl-agents
+subjects:
+  - kind: ServiceAccount
+    name: construct-asl-deploy-service
+    namespace: construct-asl
+roleRef:
+  kind: Role
+  name: construct-asl-deploy-service
+  apiGroup: rbac.authorization.k8s.io

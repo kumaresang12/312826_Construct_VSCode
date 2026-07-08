@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: construct-asl-deploy-service
+  namespace: construct-asl
+spec:
+  selector:
+    app: construct-asl-deploy-service
+  ports:
+    - port: 8004
+      targetPort: 8004
+      protocol: TCP
+  type: ClusterIP

@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: construct-asl-deploy-service
+  namespace: construct-asl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: construct-asl-deploy-service
+  template:
+    metadata:
+      labels:
+        app: construct-asl-deploy-service
+    spec:
+      serviceAccountName: construct-asl-deploy-service
+      containers:
+        - name: construct-asl-deploy-service
+          image: construct-asl-deploy-service:latest
+          ports:
+            - containerPort: 8004
+              protocol: TCP
+          env:
+            - name: DEPLOY_DEFAULT_MODE
+              value: "eks"
+            - name: DEPLOY_DEFAULT_NAMESPACE
+              value: "${DEPLOY_DEFAULT_NAMESPACE}"
+            - name: AWS_REGION
+              value: "${AWS_REGION}"
+            - name: DEPLOY_INGRESS_CLASS
+              value: "alb"
+            - name: DEPLOY_REPLICAS
+              value: "1"
+            - name: DEPLOY_K8S_CLUSTER_DOMAIN
+              value: "cluster.local"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
