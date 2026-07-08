@@ -16,5 +16,5 @@ EXPOSE 8001
 
 # Ensure /app/src is on PYTHONPATH at container start so imports work
 # even if an admission mutating webhook (OTEL) injects a different PYTHONPATH.
-CMD ["sh", "-c", "export PYTHONPATH=/app/src:${PYTHONPATH} && uvicorn app.main:app --host 0.0.0.0 --port 8001 --log-level info"]
+CMD ["sh", "-c", "export PYTHONPATH=/app/src:${PYTHONPATH} && opentelemetry-instrument uvicorn app.main:app --host 0.0.0.0 --port 8001 --log-level info"]
 

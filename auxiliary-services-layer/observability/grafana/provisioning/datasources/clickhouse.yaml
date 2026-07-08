@@ -5,7 +5,7 @@ datasources:
     type: grafana-clickhouse-datasource
     isDefault: true
     jsonData:
-      server: clickhouse
+      server: host.docker.internal
       port: 9000
       username: default
       defaultDatabase: otel

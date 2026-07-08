@@ -1,35 +1,29 @@
-# Observability stack: OTel Collector + ClickHouse + Grafana
+# ASL observability overlay — OTel Collector + app instrumentation config.
 #
-# Automatically merged by `docker compose up` — no extra flags needed.
-# Start everything:  docker compose up --build
-# Tear down + wipe:  docker compose down -v
+# Requires the observability stack to be running first:
+#   docker compose -f observability/docker-compose.yml up -d
 #
-# UIs once running:
-#   Grafana:              http://localhost:3000  (admin / admin)
-#   ClickHouse SQL UI:    http://localhost:8123/play
-#   ClickHouse ping:      http://localhost:8123/ping
+# Then start the ASL:
+#   docker compose up --build
+#
+# The OTel Collector ships signals to ClickHouse via host.docker.internal,
+# which Docker Desktop resolves to the host machine on Mac and Windows.
 
 services:
-  clickhouse:
-    image: clickhouse/clickhouse-server:24.8
-    container_name: canvas-clickhouse
-    ports:
-      - "8123:8123"   # HTTP interface — browser query UI at /play
-      - "9000:9000"   # Native TCP — OTel exporter and Grafana plugin connect here
+  app:
     environment:
-      CLICKHOUSE_DB: otel
-      CLICKHOUSE_USER: default
-      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
-    volumes:
-      - clickhouse_data:/var/lib/clickhouse
-    networks:
-      - asl-network
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      # Consumed by `opentelemetry-instrument` wrapper in the Dockerfile CMD
+      OTEL_SERVICE_NAME: canvas-asl
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none          # logs come in via filelog receiver — avoids duplicates
+      OTEL_PYTHON_LOG_CORRELATION: "true"
+      OTEL_RESOURCE_ATTRIBUTES: service.version=0.2.0,deployment.environment=local
+    depends_on:
+      otel-collector:
+        condition: service_started
 
   # Postgres: ASL does not use postgres (no DB deps in pyproject.toml) but
   # docker-compose.yml declares it as a dependency. Credentials are not in .env
@@ -51,13 +45,13 @@ services:
     container_name: canvas-otel-collector
     user: "0"   # root — required to read /var/run/docker.sock
     command: ["--config=/etc/otel/config.yaml"]
+    ports:
+      - "4317:4317"   # OTLP gRPC  (optional — useful for debugging from host)
+      - "4318:4318"   # OTLP HTTP  (ASL sends here via internal Docker network)
     volumes:
       - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro                        # docker_stats receiver
       - /var/lib/docker/containers:/var/lib/docker/containers:ro            # filelog receiver
-    depends_on:
-      clickhouse:
-        condition: service_healthy
     networks:
       - asl-network
     restart: unless-stopped
@@ -66,19 +60,16 @@ services:
     image: grafana/grafana:11.4.0
     container_name: canvas-grafana
     ports:
-      - "3000:3000"   # change to 3001:3000 if port 3000 is already in use locally
+      - "3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-    depends_on:
-      - clickhouse
     networks:
       - asl-network
     restart: unless-stopped
 
 volumes:
-  clickhouse_data:
   grafana_data:
