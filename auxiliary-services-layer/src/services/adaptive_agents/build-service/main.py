@@ -106,7 +106,9 @@ class DockerBackend(BuildBackend):
                 logger.info("[BUILD] Local registry, skipping ECR auth")
 
             # Step 4: Build
-            build_cmd = f"docker build -t {image_ref} {build_context}"
+            # ARM64 is required for AgentCore Runtime compatibility.
+            # Also produces images that run natively on Apple Silicon dev machines.
+            build_cmd = f"docker build --platform linux/arm64 -t {image_ref} {build_context}"
             logger.info(f"[BUILD] Running: {build_cmd}")
             result = subprocess.run(shlex.split(build_cmd), capture_output=True, text=True, timeout=600)
             if result.returncode != 0:

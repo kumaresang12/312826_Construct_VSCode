@@ -126,6 +126,16 @@ def build_app(host: str, port: int) -> FastAPI:
     async def health() -> dict:
         return build_health_response()
 
+    @app.get("/ping")
+    async def ping() -> dict:
+        """AgentCore session health endpoint.
+
+        Required by Amazon Bedrock AgentCore Runtime (all protocol modes).
+        Returns 'Healthy' when the agent is ready to accept requests.
+        'HealthyBusy' would keep the session alive during background work.
+        """
+        return {"status": "Healthy"}
+
     return app
 
 
