@@ -1,0 +1,90 @@
+name: Build Construct ASL Deploy Service
+
+on:
+  # push:
+  #   branches: [main, dev]
+  #   tags: ['v*']
+  #   paths:
+  #     - 'auxiliary-services-layer/src/services/adaptive_agents/deploy-service/**'
+  #     - '.github/workflows/build-construct-asl-deploy-service.yml'
+
+  # pull_request:
+  #   branches: [main, dev]
+  #   paths:
+  #     - 'auxiliary-services-layer/src/services/adaptive_agents/deploy-service/**'
+  #     - '.github/workflows/build-construct-asl-deploy-service.yml'
+
+  workflow_dispatch:
+    inputs:
+      version-override:
+        description: 'Override version (leave empty for auto)'
+        required: false
+        type: string
+
+  repository_dispatch:
+    types: [build]
+
+# =============================================================================
+# Required Permissions for GITHUB_TOKEN
+# =============================================================================
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  # ============================================
+  # JOB: BUILD AND PUBLISH (Reusable Workflow)
+  # ============================================
+  # This job invokes the centralized py-build-publish reusable workflow
+  # from the ci-cd repository. The workflow handles:
+  #   1. Python test & lint
+  #   2. Docker image build & push to ECR
+  #   3. Package k8s manifests to S3
+  #   4. Publish artifact manifest
+  # ============================================
+  build:
+    name: Build & Publish
+    uses: Accenture-NEU/312826_ci-cd/.github/workflows/py-build-publish.yml@dev
+    with:
+      # Application name (must match config.yaml in 312826_ci-cd)
+      app-name: construct-asl-deploy-service
+
+      # ECR repository for the Docker image
+      ecr-repository: reinvention-ai/construct-asl-deploy-service
+
+      # Working directory where the application source code is located
+      working-directory: 'auxiliary-services-layer/src/services/adaptive_agents/deploy-service'
+
+      # ────────────────────────────────────────────────────────────────────────
+      # TEST & LINT CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      python-version: '3.11'
+      skip-tests: true
+      lint-paths: '.'
+
+      # ────────────────────────────────────────────────────────────────────────
+      # DOCKER BUILD CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      dockerfile: 'Dockerfile'
+      docker-context: '.'
+
+      # ────────────────────────────────────────────────────────────────────────
+      # DEPLOYMENT ARTIFACT CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      # Type: kustomize | helm
+      deployment-type: kustomize
+
+      # Path to k8s manifests (relative to working-directory)
+      manifests-path: 'k8s/'
+
+      # Path to deploy values file (relative to working-directory)
+      deploy-values-path: 'deploy/'
+
+      # ────────────────────────────────────────────────────────────────────────
+      # VERSION CONFIGURATION
+      # ────────────────────────────────────────────────────────────────────────
+      version-override: ${{ inputs.version-override || github.event.client_payload.version || '' }}
+      caller-ref: ${{ github.event.client_payload.ref || github.ref }}
+      caller-ref-name: ${{ github.event.client_payload.ref_name || github.ref_name }}
+      caller-sha: ${{ github.event.client_payload.sha || github.sha }}
+    secrets: inherit
