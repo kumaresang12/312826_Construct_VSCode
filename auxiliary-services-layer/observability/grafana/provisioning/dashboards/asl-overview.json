@@ -1,0 +1,188 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Phase 0+1 — Docker container metrics and logs via OTel Collector → ClickHouse",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "legend": {
+          "calcs": ["mean", "max"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  Attributes['container.name'] AS container,\n  avg(Value) AS cpu_percent\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'container.cpu.percent'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time, container\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "CPU % — per Container",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "options": {
+        "legend": {
+          "calcs": ["mean", "max"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  Attributes['container.name'] AS container,\n  avg(Value) AS memory_bytes\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'container.memory.usage.total'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time, container\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "Memory — per Container",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "options": {
+        "legend": {
+          "calcs": ["sum"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(Timestamp) AS time,\n  LogAttributes['log.iostream'] AS stream,\n  count() AS log_lines\nFROM otel.otel_logs\nWHERE $__timeFilter(Timestamp)\nGROUP BY time, stream\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "Log Volume — Lines per Minute",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Timestamp" },
+            "properties": [
+              { "id": "custom.width", "value": 210 },
+              { "id": "unit", "value": "time: YYYY-MM-DD HH:mm:ss" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "stream" },
+            "properties": [{ "id": "custom.width", "value": 70 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Body" },
+            "properties": [{ "id": "custom.width", "value": 600 }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "show": false },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  Timestamp,\n  LogAttributes['log.iostream'] AS stream,\n  Body\nFROM otel.otel_logs\nWHERE $__timeFilter(Timestamp)\nORDER BY Timestamp DESC\nLIMIT 200",
+          "format": 0
+        }
+      ],
+      "title": "Recent Log Lines",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["asl", "observability", "phase01"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "ASL — Container Observability (Phase 0+1)",
+  "uid": "asl-phase01",
+  "version": 1,
+  "weekStart": ""
+}
