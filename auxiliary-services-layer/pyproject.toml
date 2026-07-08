@@ -22,13 +22,6 @@ python-multipart = ">=0.0.7"
 boto3 = ">=1.34.0"
 botocore = {extras = ["crt"], version = "^1.43.32"}
 jinja2 = ">=3.1.0"
-opentelemetry-distro = ">=0.46b0"
-opentelemetry-exporter-otlp-proto-http = ">=1.25.0"
-opentelemetry-instrumentation-fastapi = ">=0.46b0"
-opentelemetry-instrumentation-system-metrics = ">=0.46b0"
-opentelemetry-instrumentation-requests = ">=0.46b0"
-opentelemetry-instrumentation-httpx = ">=0.46b0"
-opentelemetry-instrumentation-logging = ">=0.46b0"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.6.0"
