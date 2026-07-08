@@ -1,1 +1,28 @@
-
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: construct-asl-deploy-service
+  namespace: construct-asl
+spec:
+  podSelector:
+    matchLabels:
+      app: construct-asl-deploy-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow inbound API calls from any pod in the cluster (ASL → deploy-service)
+    - ports:
+        - protocol: TCP
+          port: 8004
+  egress:
+    # DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # HTTPS — covers Kubernetes API server and ECR image verification
+    - ports:
+        - protocol: TCP
+          port: 443
