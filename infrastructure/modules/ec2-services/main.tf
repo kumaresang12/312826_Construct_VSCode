@@ -101,6 +101,28 @@ data "aws_iam_policy_document" "services_permissions" {
     actions   = ["eks:DescribeCluster"]
     resources = ["*"]
   }
+
+  # SSM: Required for Session Manager access
+  statement {
+    sid    = "SSMAccess"
+    effect = "Allow"
+    actions = [
+      "ssm:UpdateInstanceInformation",
+      "ssmmessages:CreateControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:OpenDataChannel"
+    ]
+    resources = ["*"]
+  }
+
+  # EC2 Messages: Required for SSM Session Manager
+  statement {
+    sid       = "EC2Messages"
+    effect    = "Allow"
+    actions   = ["ec2messages:*"]
+    resources = ["*"]
+  }
 }
 
 # Instance profile to attach role to EC2
