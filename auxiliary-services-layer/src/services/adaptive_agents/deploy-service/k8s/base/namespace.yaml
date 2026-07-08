@@ -1,2 +1,9 @@
 # The construct-asl namespace is created by the build-service k8s manifests.
-# The construct-asl-agents namespace (for Fargate agent pods) is created by Terraform.
+# The construct-asl-agents namespace is created here — Terraform owns the Fargate
+# profile that targets it but does not use the kubernetes provider.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: construct-asl-agents
+  labels:
+    app.kubernetes.io/part-of: construct-asl
