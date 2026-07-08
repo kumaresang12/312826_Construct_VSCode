@@ -1,15 +1,19 @@
 """
-Pure-Python Kubernetes backend.
+Pure-Python Kubernetes backend. This is simply an -alternative- implementationto EKSBackend, relying entirely
+on the kubernetes client library instead of shelling out to kubectl.  
+
+Select this via the mode "eks_python" in deployment.yml or even in the POST call body
 
 Uses the kubernetes client library and boto3 directly — no kubectl or aws CLI
 binaries required in the image.
 
 Key differences from EKSBackend:
   - apply_manifest dispatches on manifest kind and calls the K8s API directly.
-  - verify_image uses boto3 instead of the aws CLI.
+  - verify_image uses boto3 instead of the aws CLI. Well no, just skipped for now.
   - resolve_agent_access returns the in-cluster ClusterIP DNS name — no ALB,
     no Ingress, no sleep. LiteLLM and agents share the same cluster.
   - wait_for_ready polls the Deployments API instead of shelling out.
+  - probably more insightful error messages when/ if thnigs go wrong.
 """
 
 import asyncio

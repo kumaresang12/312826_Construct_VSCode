@@ -7,7 +7,14 @@ NAME=$1
 NAMESPACE=$2
 TIMEOUT=${3:-120}
 
-kubectl wait --for=condition=ready pod \
-    --selector="app=${NAME}" \
+# Original: kubectl wait --for=condition=ready pod fails on Fargate if no pods
+# exist yet (scheduling takes 60-90s) — it times out immediately with nothing to wait on.
+# kubectl rollout status handles the pre-pod phase correctly.
+# kubectl wait --for=condition=ready pod \
+#     --selector="app=${NAME}" \
+#     --namespace="${NAMESPACE}" \
+#     --timeout="${TIMEOUT}s"
+
+kubectl rollout status deployment/"${NAME}" \
     --namespace="${NAMESPACE}" \
     --timeout="${TIMEOUT}s"

@@ -22,7 +22,7 @@ spec:
               protocol: TCP
           env:
             - name: DEPLOY_DEFAULT_MODE
-              value: "eks"
+              value: "eks" # eks, eks_python, local
             - name: DEPLOY_DEFAULT_NAMESPACE
               value: "${DEPLOY_DEFAULT_NAMESPACE}"
             - name: AWS_REGION

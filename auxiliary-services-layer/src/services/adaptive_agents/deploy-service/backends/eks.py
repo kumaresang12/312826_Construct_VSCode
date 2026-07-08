@@ -114,29 +114,11 @@ class EKSBackend(DeployBackend):
         agent_port: int,
         agent_public_url: str | None,
     ) -> AgentAccess:
-        # Import here to avoid a circular dependency: eks.py ← manifests ← main
-        import manifests
-
-        self.apply_manifest(
-            manifests.generate_ingress_yaml(
-                name=workload_name,
-                namespace=namespace,
-                service_name=service_name,
-                agent_port=agent_port,
-            )
-        )
-        # ALB provisioning takes ~10 s before the hostname appears.
-        await asyncio.sleep(10)
-
-        ingress_host = self._get_ingress_url(workload_name, namespace)
-        eks_public_url = f"https://{ingress_host}/{workload_name}"
-        url_for_litellm = agent_public_url or eks_public_url
-        logger.info("[DEPLOY] Ingress URL: %s", eks_public_url)
-        return AgentAccess(
-            probe_url=eks_public_url,
-            url_for_litellm=url_for_litellm,
-            extra={},
-        )
+        # LiteLLM and agents share the same cluster — use the ClusterIP DNS name directly.
+        # No Ingress or ALB needed.
+        cluster_domain = os.getenv("DEPLOY_K8S_CLUSTER_DOMAIN", "cluster.local")
+        internal_url = f"http://{service_name}.{namespace}.svc.{cluster_domain}:{agent_port}"
+        return AgentAccess(probe_url=internal_url, url_for_litellm=internal_url, extra={})
 
     def cleanup_on_error(self, agent_id: str) -> None:
         pass  # No persistent resources to release in EKS mode.

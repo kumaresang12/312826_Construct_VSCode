@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Retrieve the ALB hostname assigned to the agent's ingress resource.
-# Prints the raw hostname to stdout (no trailing newline needed; Python strips it).
-# Usage: ./get-url.sh <workload_name> <namespace>
+# Return the in-cluster ClusterIP DNS name for the agent service.
+# LiteLLM and agents share the same cluster so no external URL is needed.
+# Usage: ./get-url.sh <service_name> <namespace> <port>
 set -euo pipefail
 
-NAME=$1
+SERVICE=$1
 NAMESPACE=$2
+PORT=${3:-8000}
+CLUSTER_DOMAIN=${DEPLOY_K8S_CLUSTER_DOMAIN:-cluster.local}
 
-kubectl get ingress "${NAME}-ingress" \
-    -n "${NAMESPACE}" \
-    -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+echo "http://${SERVICE}.${NAMESPACE}.svc.${CLUSTER_DOMAIN}:${PORT}"
