@@ -12,38 +12,36 @@
       }
     ]
   },
-  "description": "Phase 0+1 — Docker container metrics and logs via OTel Collector → ClickHouse",
+  "description": "Phase 0+1: Docker container metrics and logs. Phase 2: HTTP traces and process-level metrics from the OTel SDK.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
   "id": null,
   "links": [],
   "panels": [
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 10,
+      "title": "Phase 0+1 — Docker Infrastructure",
+      "type": "row"
+    },
+
     {
       "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": false },
           "unit": "percent"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 1 },
       "id": 1,
       "options": {
-        "legend": {
-          "calcs": ["mean", "max"],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
         "tooltip": { "mode": "multi", "sort": "desc" }
       },
       "targets": [
@@ -57,31 +55,21 @@
       "title": "CPU % — per Container",
       "type": "timeseries"
     },
+
     {
       "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": false },
           "unit": "bytes"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
       "id": 2,
       "options": {
-        "legend": {
-          "calcs": ["mean", "max"],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
         "tooltip": { "mode": "multi", "sort": "desc" }
       },
       "targets": [
@@ -95,31 +83,21 @@
       "title": "Memory — per Container",
       "type": "timeseries"
     },
+
     {
       "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "lineWidth": 0,
-            "showPoints": "never",
-            "spanNulls": false
-          },
+          "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "showPoints": "never", "spanNulls": false },
           "unit": "short"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
       "id": 3,
       "options": {
-        "legend": {
-          "calcs": ["sum"],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
+        "legend": { "calcs": ["sum"], "displayMode": "table", "placement": "bottom", "showLegend": true },
         "tooltip": { "mode": "multi", "sort": "none" }
       },
       "targets": [
@@ -133,6 +111,7 @@
       "title": "Log Volume — Lines per Minute",
       "type": "timeseries"
     },
+
     {
       "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
       "fieldConfig": {
@@ -140,10 +119,7 @@
         "overrides": [
           {
             "matcher": { "id": "byName", "options": "Timestamp" },
-            "properties": [
-              { "id": "custom.width", "value": 210 },
-              { "id": "unit", "value": "time: YYYY-MM-DD HH:mm:ss" }
-            ]
+            "properties": [{ "id": "custom.width", "value": 210 }]
           },
           {
             "matcher": { "id": "byName", "options": "stream" },
@@ -155,13 +131,9 @@
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
       "id": 4,
-      "options": {
-        "cellHeight": "sm",
-        "footer": { "show": false },
-        "showHeader": true
-      },
+      "options": { "cellHeight": "sm", "footer": { "show": false }, "showHeader": true },
       "targets": [
         {
           "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
@@ -172,17 +144,178 @@
       ],
       "title": "Recent Log Lines",
       "type": "table"
+    },
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 },
+      "id": 11,
+      "title": "Phase 2 — HTTP Traces & Process Metrics",
+      "type": "row"
+    },
+
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "showPoints": "never", "spanNulls": false },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+      "id": 5,
+      "options": {
+        "legend": { "calcs": ["sum"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(Timestamp) AS time,\n  SpanName AS endpoint,\n  count() AS requests\nFROM otel.otel_traces\nWHERE $__timeFilter(Timestamp)\n  AND ServiceName = 'canvas-asl'\nGROUP BY time, endpoint\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "HTTP Request Rate — per Endpoint",
+      "type": "timeseries"
+    },
+
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": false },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 18 },
+      "id": 6,
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(Timestamp) AS time,\n  SpanName AS endpoint,\n  round(quantile(0.95)(Duration) / 1e6, 2) AS p95_ms\nFROM otel.otel_traces\nWHERE $__timeFilter(Timestamp)\n  AND ServiceName = 'canvas-asl'\nGROUP BY time, endpoint\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "HTTP Latency P95 — per Endpoint (ms)",
+      "type": "timeseries"
+    },
+
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": false },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
+      "id": 7,
+      "options": {
+        "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  MetricName AS metric,\n  avg(Value) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName IN ('process.cpu.utilization', 'process.runtime.cpython.cpu.utilization')\n  AND ResourceAttributes['service.name'] = 'canvas-asl'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time, metric\nORDER BY time",
+          "format": 1
+        }
+      ],
+      "title": "Process CPU — SDK view (canvas-asl only)",
+      "type": "timeseries"
+    },
+
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Timestamp" },
+            "properties": [{ "id": "custom.width", "value": 210 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "SpanName" },
+            "properties": [{ "id": "custom.width", "value": 220 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "method" },
+            "properties": [{ "id": "custom.width", "value": 60 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "status" },
+            "properties": [{ "id": "custom.width", "value": 60 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "duration_ms" },
+            "properties": [{ "id": "custom.width", "value": 100 }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+      "id": 8,
+      "options": { "cellHeight": "sm", "footer": { "show": false }, "showHeader": true },
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  Timestamp,\n  SpanName,\n  SpanAttributes['http.method'] AS method,\n  SpanAttributes['http.status_code'] AS status,\n  round(Duration / 1e6, 2) AS duration_ms\nFROM otel.otel_traces\nWHERE $__timeFilter(Timestamp)\n  AND ServiceName = 'canvas-asl'\nORDER BY Timestamp DESC\nLIMIT 100",
+          "format": 0
+        }
+      ],
+      "title": "Recent HTTP Requests",
+      "type": "table"
+    },
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 },
+      "id": 12,
+      "title": "Trace Explorer",
+      "type": "row"
+    },
+
+    {
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "gridPos": { "h": 16, "w": 24, "x": 0, "y": 35 },
+      "id": 9,
+      "options": {},
+      "targets": [
+        {
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse-asl-ds" },
+          "refId": "A",
+          "rawSql": "SELECT\n  TraceId                              AS traceID,\n  SpanId                               AS spanID,\n  ParentSpanId                         AS parentSpanID,\n  SpanName                             AS operationName,\n  ServiceName                          AS serviceName,\n  toUnixTimestamp64Milli(Timestamp)    AS startTime,\n  Duration / 1e6                       AS duration,\n  SpanAttributes                       AS tags\nFROM otel.otel_traces\nWHERE $__timeFilter(Timestamp)\n  AND ServiceName = 'canvas-asl'\nORDER BY startTime DESC\nLIMIT 100",
+          "format": 3
+        }
+      ],
+      "title": "Trace Waterfall",
+      "type": "traces"
     }
+
   ],
   "refresh": "30s",
   "schemaVersion": 39,
-  "tags": ["asl", "observability", "phase01"],
+  "tags": ["asl", "observability", "phase01", "phase02"],
   "templating": { "list": [] },
   "time": { "from": "now-1h", "to": "now" },
   "timepicker": {},
   "timezone": "browser",
-  "title": "ASL — Container Observability (Phase 0+1)",
+  "title": "ASL — Container Observability (Phase 0+1 & 2)",
   "uid": "asl-phase01",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }
