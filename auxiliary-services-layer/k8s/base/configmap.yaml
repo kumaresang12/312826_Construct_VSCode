@@ -40,3 +40,4 @@ data:
   TOOLS_SERVICE_URL: "${TOOLS_SERVICE_URL}"
   # Signing key
   ASL_SIGNING_KEY_KID: "${ASL_SIGNING_KEY_KID}"
+  BUILD_SERVICE_URL: "http://construct-asl-build-service.construct-asl.svc.cluster.local:8003"
