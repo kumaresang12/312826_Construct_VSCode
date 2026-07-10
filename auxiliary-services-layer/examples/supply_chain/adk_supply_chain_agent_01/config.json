@@ -1,0 +1,13 @@
+{
+  "agent": {
+    "id": "adk_supply_chain_agent_01",
+    "name": "ADK Supply Chain Agent",
+    "description": "Supply chain planning assistant built with Google ADK",
+    "version": "1.0.0"
+  },
+  "server": {
+    "port": 8000,
+    "public_host": "localhost"
+  },
+  "config_version": "1.0"
+}

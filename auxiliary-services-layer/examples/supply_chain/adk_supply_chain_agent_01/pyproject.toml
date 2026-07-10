@@ -1,0 +1,22 @@
+[project]
+name = "adk-supply-chain-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "a2a-sdk==1.0.3",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "python-dotenv",
+    "sse-starlette",
+    "google-adk>=2.0.0",
+    "litellm",
+    "pydantic",
+    "boto3",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
