@@ -1,6 +1,10 @@
 name: Build Construct ASL
 
 on:
+  push:
+    branches:
+      - 'feat/RIAI-9999-BODM-mode-clone'    # TEMP - for BODM testing
+
   # push:
   #   branches: [main, dev]
   #   tags: ['v*']
