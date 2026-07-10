@@ -9,14 +9,14 @@ on:
   #   branches: [main, dev]
   #   tags: ['v*']
   #   paths:
-  #     - 'hosted/**'
-  #     - '.github/workflows/build-hosted-code-server.yml'
+  #     - 'auxiliary-services-layer/**'
+  #     - '.github/workflows/build-construct-asl.yml'
 
   # pull_request:
   #   branches: [main, dev]
   #   paths:
-  #     - 'hosted/**'
-  #     - '.github/workflows/build-hosted-code-server.yml'
+  #     - 'auxiliary-services-layer/**'
+  #     - '.github/workflows/build-construct-asl.yml'
 
   workflow_dispatch:
     inputs:
@@ -49,14 +49,14 @@ jobs:
     name: Build & Publish
     uses: Accenture-NEU/312826_ci-cd/.github/workflows/py-build-publish.yml@dev
     with:
-      # Application name (must match k8s deployment name: code-server)
-      app-name: code-server
+      # Application name (must match k8s deployment name: construct-asl)
+      app-name: construct-asl
 
       # ECR repository for the Docker image
-      ecr-repository: reinvention-ai/code-server
+      ecr-repository: reinvention-ai/construct-asl
 
       # Working directory where the application source code is located
-      working-directory: 'hosted'
+      working-directory: 'auxiliary-services-layer'
 
       # ────────────────────────────────────────────────────────────────────────
       # TEST & LINT CONFIGURATION
@@ -68,7 +68,7 @@ jobs:
       # ────────────────────────────────────────────────────────────────────────
       # DOCKER BUILD CONFIGURATION
       # ────────────────────────────────────────────────────────────────────────
-      dockerfile: 'Dockerfile.codeserver'
+      dockerfile: 'Dockerfile'
       docker-context: '.'
 
       # ────────────────────────────────────────────────────────────────────────
