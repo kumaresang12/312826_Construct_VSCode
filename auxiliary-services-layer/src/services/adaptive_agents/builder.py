@@ -402,6 +402,11 @@ def build_env_content(config: dict[str, Any]) -> str:
     llm_api_key = runtime_secrets.get("LLM_API_KEY", "")
     aws_region = runtime_secrets.get("AWS_REGION") or runtime_secrets.get("AWS_REGION_NAME") or "us-east-1"
 
+    # When using api_base (proxy), prefix model with "openai/" so LiteLLM uses OpenAI adapter
+    if llm_api_base and not llm_model.startswith(("openai/", "azure/", "anthropic/", "bedrock/", "vertex_ai/")):
+        llm_model = f"openai/{llm_model}"
+        logger.info(f"Prefixed model with 'openai/' for proxy usage: {llm_model}")
+
     aws_access_key_id = runtime_secrets.get("AWS_ACCESS_KEY_ID", "")
     aws_secret_access_key = runtime_secrets.get("AWS_SECRET_ACCESS_KEY", "")
     aws_region_name = runtime_secrets.get("AWS_REGION_NAME", "")

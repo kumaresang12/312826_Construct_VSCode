@@ -45,9 +45,8 @@ services:
     container_name: canvas-otel-collector
     user: "0"   # root — required to read /var/run/docker.sock
     command: ["--config=/etc/otel/config.yaml"]
-    ports:
-      - "4317:4317"   # OTLP gRPC  (optional — useful for debugging from host)
-      - "4318:4318"   # OTLP HTTP  (ASL sends here via internal Docker network)
+    # Ports removed - SigNoz ingester now handles OTLP ingestion on 4317/4318
+    # ASL app connects to otel-collector via internal Docker network
     volumes:
       - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro                        # docker_stats receiver

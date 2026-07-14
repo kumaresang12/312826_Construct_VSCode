@@ -27,6 +27,10 @@ import boto3
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+# Load .env file for local development
+from dotenv import load_dotenv
+load_dotenv(override=True)  # Force .env values to override shell environment
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -75,7 +79,20 @@ class DockerBackend(BuildBackend):
     """
 
     def build(self, agent_id: str, image_ref: str, s3_bucket: str, s3_key: str) -> str:
-        s3_client = boto3.client("s3", region_name=os.getenv("AWS_REGION", "us-east-1"))
+        # Support local MinIO via S3_ENDPOINT_URL env var
+        s3_kwargs = {"region_name": os.getenv("AWS_REGION", "us-east-1")}
+        if endpoint_url := os.getenv("S3_ENDPOINT_URL"):
+            logger.info(f"[BUILD] Using custom S3 endpoint: {endpoint_url}")
+            s3_kwargs["endpoint_url"] = endpoint_url
+            # MinIO requires explicit credentials when using custom endpoint
+            if access_key := os.getenv("AWS_ACCESS_KEY_ID"):
+                s3_kwargs["aws_access_key_id"] = access_key
+                logger.info(f"[BUILD] Using AWS_ACCESS_KEY_ID: {access_key[:8]}...")
+            if secret_key := os.getenv("AWS_SECRET_ACCESS_KEY"):
+                s3_kwargs["aws_secret_access_key"] = secret_key
+        else:
+            logger.info("[BUILD] Using default AWS S3 endpoint")
+        s3_client = boto3.client("s3", **s3_kwargs)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             # Step 1: Download from S3

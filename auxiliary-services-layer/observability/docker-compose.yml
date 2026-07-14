@@ -1,8 +1,8 @@
 name: observability
 
-# Standalone ClickHouse instance.
-# Any OTel Collector pointing at host.docker.internal:9000 writes here.
-# Any Grafana instance pointing at host.docker.internal:9000 reads from here.
+# Standalone ClickHouse instance with Zookeeper.
+# Required by SigNoz for ReplicatedMergeTree tables and distributed DDL.
+# Grafana (and any other tool) can still read from host.docker.internal:9000.
 #
 # Start:  docker compose -f observability/docker-compose.yml up -d
 # Stop:   docker compose -f observability/docker-compose.yml down
@@ -11,24 +11,44 @@ name: observability
 # SQL UI: http://localhost:8123/play
 
 services:
+  zookeeper-1:
+    image: zookeeper:3.7
+    container_name: canvas-zookeeper
+    hostname: zookeeper-1
+    ports:
+      - "2181:2181"
+    volumes:
+      - zookeeper_data:/data
+    environment:
+      - ZOO_MY_ID=1
+      - ZOO_SERVERS=server.1=zookeeper-1:2888:3888;2181
+    restart: unless-stopped
+
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8
+    image: clickhouse/clickhouse-server:24.1.5-alpine
     container_name: canvas-clickhouse
+    hostname: clickhouse
+    depends_on:
+      - zookeeper-1
     ports:
       - "8123:8123"   # HTTP interface — browser SQL UI at /play
       - "9000:9000"   # Native TCP — OTel collectors and Grafana connect here
+      - "9009:9009"   # Interserver replication port (required even single-node)
     environment:
-      CLICKHOUSE_DB: otel
+      CLICKHOUSE_DB: default
       CLICKHOUSE_USER: default
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
     volumes:
       - clickhouse_data:/var/lib/clickhouse
+      - ./signoz/clickhouse-external-config.xml:/etc/clickhouse-server/config.d/external-config.xml
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8123/ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
 
 volumes:
   clickhouse_data:
+  zookeeper_data:

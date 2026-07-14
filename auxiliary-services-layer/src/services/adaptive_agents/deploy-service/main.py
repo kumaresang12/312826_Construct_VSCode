@@ -284,15 +284,8 @@ async def _deploy(request: DeployRequest) -> dict[str, Any]:
 
     if request.register_to_litellm:
         litellm_url = (request.litellm_url or os.getenv("LITELLM_BASE_URL", "")).rstrip("/")
-        if request.deploy_mode == "local" and litellm_url:
-            rewritten_litellm_url = _rewrite_localhost_url_for_local_mode(litellm_url)
-            if rewritten_litellm_url != litellm_url:
-                logger.info(
-                    "[DEPLOY] Rewrote LiteLLM URL for Minikube: %s → %s",
-                    litellm_url,
-                    rewritten_litellm_url,
-                )
-            litellm_url = rewritten_litellm_url
+        # NOTE: Do NOT rewrite litellm_url - deploy-service runs on host, not in Minikube
+        # The rewrite is only needed for URLs that Minikube pods will use
         if not litellm_url:
             registration = {"status": "skipped", "message": "No LiteLLM URL configured."}
         else:

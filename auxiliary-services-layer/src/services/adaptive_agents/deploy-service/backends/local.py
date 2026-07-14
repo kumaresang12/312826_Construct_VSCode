@@ -46,13 +46,11 @@ class MinikubeBackend(DeployBackend):
             return False
 
     async def verify_image(self, image_name: str) -> None:
-        # Normalize local image references to a hostname reachable from this pod.
+        # Verify image exists in local registry.
+        # NOTE: Do NOT rewrite localhost here - deploy-service runs on host, not in Minikube.
+        # Image rewriting for pods happens in rewrite_image() method.
         check_name = image_name
-        if check_name.startswith("localhost:"):
-            check_name = check_name.replace("localhost:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
-        elif check_name.startswith("127.0.0.1:"):
-            check_name = check_name.replace("127.0.0.1:", f"{LOCAL_K8S_BRIDGE_HOST}:", 1)
-
+        
         slash_idx = check_name.find("/")
         if slash_idx == -1:
             logger.warning("Cannot verify image '%s': no registry host found", image_name)
@@ -134,14 +132,33 @@ class MinikubeBackend(DeployBackend):
 
     def rewrite_secrets(self, secrets: dict[str, str]) -> dict[str, str]:
         result = dict(secrets)
-        if "LLM_API_BASE" in result and "localhost" in result["LLM_API_BASE"]:
+        if "LLM_API_BASE" in result:
             original = result["LLM_API_BASE"]
-            result["LLM_API_BASE"] = original.replace("localhost", LOCAL_K8S_BRIDGE_HOST, 1)
-            logger.info(
-                "[DEPLOY] Rewrote LLM_API_BASE for Minikube: %s → %s",
-                original,
-                result["LLM_API_BASE"],
-            )
+            # Pods can't resolve host.minikube.internal DNS, use actual IP
+            # Get the IP via minikube ssh or use 192.168.5.2 (typical default)
+            try:
+                # Try to get the actual IP from Minikube
+                ip_output = subprocess.run(
+                    ["minikube", "ssh", "getent hosts host.minikube.internal"],
+                    capture_output=True, text=True, timeout=5
+                )
+                if ip_output.returncode == 0:
+                    minikube_host_ip = ip_output.stdout.split()[0]
+                else:
+                    minikube_host_ip = "192.168.5.2"  # fallback
+            except Exception:
+                minikube_host_ip = "192.168.5.2"  # fallback
+                
+            if "localhost" in original or LOCAL_K8S_BRIDGE_HOST in original:
+                result["LLM_API_BASE"] = (
+                    original.replace("localhost", minikube_host_ip, 1)
+                    .replace(LOCAL_K8S_BRIDGE_HOST, minikube_host_ip, 1)
+                )
+                logger.info(
+                    "[DEPLOY] Rewrote LLM_API_BASE for Minikube pods: %s → %s",
+                    original,
+                    result["LLM_API_BASE"],
+                )
         return result
 
     async def resolve_agent_access(

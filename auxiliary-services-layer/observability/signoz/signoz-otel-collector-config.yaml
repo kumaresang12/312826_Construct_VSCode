@@ -1,0 +1,38 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    send_batch_size: 10000
+    timeout: 10s
+  
+  resourcedetection:
+    detectors: [env, system, docker]
+    timeout: 2s
+
+exporters:
+  clickhousetraces:
+    datasource: tcp://host.docker.internal:9000?database=signoz_traces
+
+  clickhouselogsexporter:
+    dsn: tcp://host.docker.internal:9000?database=signoz_logs
+
+  logging:
+    loglevel: debug
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, resourcedetection]
+      exporters: [clickhousetraces]
+    
+    logs:
+      receivers: [otlp]
+      processors: [batch, resourcedetection]
+      exporters: [clickhouselogsexporter]
