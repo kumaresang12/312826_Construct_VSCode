@@ -81,7 +81,7 @@ jobs:
       manifests-path: 'k8s/'
 
       # Path to deploy values file (relative to working-directory)
-      deploy-values-path: ''
+      deploy-values-path: 'deploy/'
 
       # ────────────────────────────────────────────────────────────────────────
       # VERSION CONFIGURATION
