@@ -53,7 +53,7 @@ Three iterations of the observability stack on this project. Each lives on a sep
 | `create_schema` | `true` — auto-creates tables | Removed — schema migrator owns creation | N/A — ClickStack collector creates tables on first data |
 | Table names | `otel_logs`, `otel_traces`, `otel_metrics` | `signoz_logs`, `signoz_traces`, `signoz_metrics` | `otel_logs`, `otel_traces` (back to Grafana-era naming) |
 | Table engine | Plain `MergeTree` | `ReplicatedMergeTree` | Plain `MergeTree` |
-| Metrics pipeline | Enabled | Separate collector | Disabled for app services — ClickStack's OTLP gRPC receiver has no `MetricsService` handler (external pushes return `Unimplemented`). `otel_metrics_*` tables ARE populated, but with ClickStack's own self-telemetry written via a separate OpAMP-configured path — not application metrics. |
+| Metrics pipeline | Enabled (`clickhouse` exporter, direct write) | Separate collector | Enabled — bypasses ClickStack. Each per-service `otelcol-contrib` has a `clickhouse` exporter writing directly to `otel_metrics_*` tables via port 9000. ClickStack still cannot receive metrics via OTLP, but app-level metrics now reach ClickHouse via the direct path. |
 
 ---
 
@@ -149,10 +149,14 @@ SigNoz UI (localhost:3301) → query-service → ClickHouse
 
 **HyperDX:**
 ```
-Service → sidecar otelcol-contrib (otlp exporter + Authorization header)
-  → hdx-otel-collector (ClickStack, OpAMP-configured) → ClickHouse (default db, MergeTree)
-                ↑ pipeline config pushed via OpAMP
-            hdx-app ←→ hdx-mongodb (ingestion keys, dashboards)
+Service → sidecar otelcol-contrib
+  ├── traces + logs: otlp exporter + Authorization header
+  │     → hdx-otel-collector (ClickStack, OpAMP-configured)
+  │           → ClickHouse (default db, MergeTree) — otel_traces, otel_logs
+  │                         ↑ pipeline config pushed via OpAMP
+  │                     hdx-app ←→ hdx-mongodb (ingestion keys, dashboards)
+  └── metrics: clickhouse exporter (direct, no auth header needed)
+        → ClickHouse port 9000 (native TCP) — otel_metrics_gauge/sum/histogram
 HyperDX UI (localhost:3301) → hdx-app → ClickHouse HTTP
 ```
 
@@ -164,7 +168,7 @@ HyperDX UI (localhost:3301) → hdx-app → ClickHouse HTTP
 |---|---|---|---|
 | Zookeeper | No | Yes | No |
 | Schema migrator | No | Yes | No |
-| Custom OTel exporter | No | Yes | Yes (ClickStack) |
+| Custom OTel exporter | No | Yes | Yes (ClickStack for traces/logs; `clickhouse` exporter for metrics) |
 | Auth on ingestion | No | No | Yes (API key) |
 | App state storage | None | SQLite | MongoDB |
 | UI port | `:3000` | `:3301` | `:3301` |
@@ -173,3 +177,4 @@ HyperDX UI (localhost:3301) → hdx-app → ClickHouse HTTP
 | CH version | 24.8 | 24.1.5 | 26.5 |
 | Dynamic collector config | No | No | Yes (OpAMP) |
 | Setup complexity | Low | High | Medium |
+| Metrics visualization | Yes (dashboards, panels) | Yes (built-in) | No — chart builder is hardcoded to Traces/Logs/Sessions; `otel_metrics_*` tables not accessible from UI |

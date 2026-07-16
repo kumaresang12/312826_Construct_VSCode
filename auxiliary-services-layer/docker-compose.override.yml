@@ -16,7 +16,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_TRACES_EXPORTER: otlp
-      OTEL_METRICS_EXPORTER: none       # ClickStack OTel collector does not support OTLP MetricsService
+      OTEL_METRICS_EXPORTER: otlp        # metrics → canvas-otel-collector → ClickHouse direct (bypasses ClickStack)
       OTEL_LOGS_EXPORTER: none          # logs come in via filelog receiver — avoids duplicates
       OTEL_PYTHON_LOG_CORRELATION: "true"
       OTEL_RESOURCE_ATTRIBUTES: service.version=0.2.0,deployment.environment=local

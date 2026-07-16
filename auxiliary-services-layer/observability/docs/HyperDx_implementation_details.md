@@ -6,7 +6,10 @@ Local, self-hosted observability stack for ASL, IH, and EM services. No SaaS acc
 
 ## Architecture Overview
 
-HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping the same external ClickHouse instance as the storage engine. The key shift: instead of SigNoz's custom exporters writing directly to ClickHouse, a **ClickStack OTel collector** (HyperDX's custom collector distribution) acts as the central ingestion point. Each service's per-service collector forwards OTLP to it.
+HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping the same external ClickHouse instance as the storage engine. Signals are split across two paths:
+
+- **Traces + Logs** → per-service `otelcol-contrib` → ClickStack OTel collector (`hdx-otel-collector`) → ClickHouse. ClickStack owns these table schemas and requires an `Authorization` header on every OTLP request.
+- **Metrics** → per-service `otelcol-contrib` → ClickHouse directly via the `clickhouse` exporter (native TCP port 9000). ClickStack's OTLP gRPC receiver has no `MetricsService` handler, so metrics bypass it entirely.
 
 ---
 
@@ -14,13 +17,13 @@ HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping
 
 | Container | Image | Role |
 |---|---|---|
-| `canvas-clickhouse` | `clickhouse/clickhouse-server:26.5-alpine` | Storage engine for all OTel data — traces, logs |
+| `canvas-clickhouse` | `clickhouse/clickhouse-server:26.5-alpine` | Storage engine for all OTel data — traces, logs, metrics |
 | `hdx-app` | `docker.hyperdx.io/hyperdx/hyperdx:2` | HyperDX UI (Next.js), API (Node.js), and OpAMP server |
-| `hdx-otel-collector` | `docker.clickhouse.com/clickhouse/clickstack-otel-collector:2` | Central OTLP receiver; writes to ClickHouse |
+| `hdx-otel-collector` | `docker.clickhouse.com/clickhouse/clickstack-otel-collector:2` | Central OTLP receiver for traces + logs; configured via OpAMP |
 | `hdx-mongodb` | `mongo:5.0.32-focal` | HyperDX app state: users, teams, API keys, dashboards, alerts |
-| `canvas-otel-collector` | `otel/opentelemetry-collector-contrib:0.110.0` | ASL per-service collector sidecar |
-| `ih-otel-collector` | `otel/opentelemetry-collector-contrib:0.110.0` | IH per-service collector sidecar |
-| `em_otel_collector` | `otel/opentelemetry-collector-contrib:0.110.0` | EM per-service collector sidecar |
+| `canvas-otel-collector` | `otel/opentelemetry-collector-contrib:0.110.0` | ASL sidecar — traces/logs via OTLP → ClickStack; metrics via `clickhouse` exporter → ClickHouse directly |
+| `ih-otel-collector` | `otel/opentelemetry-collector-contrib:0.110.0` | IH sidecar — same split as ASL |
+| `em_otel_collector` | `otel/opentelemetry-collector-contrib:0.110.0` | EM sidecar — same split as ASL (upgraded from 0.103.0 to support `compress: lz4`) |
 
 ---
 
@@ -29,7 +32,7 @@ HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping
 | Host Port | Container Port | Service | Purpose |
 |---|---|---|---|
 | `8123` | `8123` | `canvas-clickhouse` | HTTP interface — SQL UI at `/play` |
-| `9000` | `9000` | `canvas-clickhouse` | Native TCP — OTel collectors write here |
+| `9000` | `9000` | `canvas-clickhouse` | Native TCP — per-service collectors write metrics here directly; ClickStack writes traces/logs here |
 | `14317` | `4317` | `hdx-otel-collector` | OTLP gRPC receiver (per-service collectors forward here) |
 | `14318` | `4318` | `hdx-otel-collector` | OTLP HTTP receiver |
 | `13133` | `13133` | `hdx-otel-collector` | Health check endpoint |
@@ -46,25 +49,25 @@ HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping
 ```mermaid
 flowchart TD
     subgraph ASL["ASL Docker Network (asl-network)"]
-        ASL_APP["canvas-asl\nPython app\nOTEL_TRACES_EXPORTER=otlp"]
+        ASL_APP["canvas-asl\nPython app\ntraces+metrics=otlp"]
         ASL_OC["canvas-otel-collector\notelcol-contrib:0.110.0\nfilelog + otlp receivers"]
         ASL_APP -->|"OTLP HTTP\nhttp://otel-collector:4318"| ASL_OC
     end
 
     subgraph IH["IH Docker Network"]
-        IH_APP["journey-builder-api\nPython app\nOTEL_TRACES_EXPORTER=otlp"]
+        IH_APP["journey-builder-api\nPython app\ntraces+metrics=otlp"]
         IH_OC["ih-otel-collector\notelcol-contrib:0.110.0"]
         IH_APP -->|"OTLP HTTP\nhttp://ih-otel-collector:4318"| IH_OC
     end
 
     subgraph EM["EM Docker Network"]
-        EM_APP["enterprise-memory app\nPython app\nOTEL_TRACES_EXPORTER=otlp"]
+        EM_APP["enterprise-memory app\nPython app\ntraces+metrics=otlp"]
         EM_OC["em_otel_collector\notelcol-contrib:0.110.0"]
-        EM_APP -->|"OTLP HTTP\nhttp://otel-collector:4318"| EM_OC
+        EM_APP -->|"OTLP gRPC\nhttp://otel-collector:4317"| EM_OC
     end
 
     subgraph HDX["HyperDX Stack (hdx-network)"]
-        HDX_OC["hdx-otel-collector\nClickStack custom collector\nport 14317 (gRPC)"]
+        HDX_OC["hdx-otel-collector\nClickStack custom collector\nport 14317 (gRPC)\ntraces + logs only"]
         HDX_APP["hdx-app\nUI :3301 | API :8086\nOpAMP server :4320"]
         HDX_MONGO["hdx-mongodb\nMongoDB\nStores: users, teams,\nAPI keys, dashboards"]
 
@@ -73,12 +76,16 @@ flowchart TD
     end
 
     subgraph STORE["Observability Storage"]
-        CH["canvas-clickhouse\nClickHouse 26.5\ndefault.otel_traces\ndefault.otel_logs"]
+        CH["canvas-clickhouse\nClickHouse 26.5\ndefault.otel_traces\ndefault.otel_logs\ndefault.otel_metrics_*"]
     end
 
-    ASL_OC -->|"OTLP gRPC\nhost.docker.internal:14317\nAuthorization: <api-key>"| HDX_OC
-    IH_OC -->|"OTLP gRPC\nhost.docker.internal:14317\nAuthorization: <api-key>"| HDX_OC
-    EM_OC -->|"OTLP gRPC\nhost.docker.internal:14317\nAuthorization: <api-key>"| HDX_OC
+    ASL_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
+    IH_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
+    EM_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
+
+    ASL_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
+    IH_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
+    EM_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
 
     HDX_OC -->|"INSERT spans/logs\ntcp://host.docker.internal:9000"| CH
     HDX_APP -->|"SELECT queries\nhttp://host.docker.internal:8123"| CH
@@ -111,6 +118,16 @@ canvas-otel-collector filelog receiver
   → INSERT → canvas-clickhouse: default.otel_logs
 ```
 
+### Metrics ingestion path
+```
+Service app (Python, auto-instrumented, OTEL_METRICS_EXPORTER=otlp)
+  → OTLP → per-service otelcol-contrib (metrics pipeline)
+  → clickhouse exporter → canvas-clickhouse:9000 (native TCP)
+  → INSERT → default.otel_metrics_gauge / otel_metrics_sum / otel_metrics_histogram
+```
+Note: metrics bypass hdx-otel-collector entirely — ClickStack has no OTLP MetricsService handler.
+The `otel_metrics_*` tables also contain ClickStack's own internal self-telemetry (collector health metrics).
+
 ### Query path (HyperDX UI)
 ```
 Browser → hdx-app:3301
@@ -131,7 +148,9 @@ Tables created automatically by `hdx-otel-collector` on first data ingestion (`H
 | `default.otel_logs` | MergeTree | One row per log line — Timestamp, Body, ServiceName, attributes |
 | `default.otel_traces_trace_id_ts` | MergeTree | Index table for fast trace ID lookups |
 | `default.otel_traces_trace_id_ts_mv` | MaterializedView | Keeps index table current on every INSERT |
-| `default.otel_metrics_*` | MergeTree | Metric tables (gauge, sum, histogram, etc.) — populated if metrics pipeline added |
+| `default.otel_metrics_gauge` | MergeTree | Gauge metrics from all three services + ClickStack self-telemetry |
+| `default.otel_metrics_sum` | MergeTree | Counter/sum metrics (request counts, bytes sent, etc.) |
+| `default.otel_metrics_histogram` | MergeTree | Histogram metrics (latency distributions, etc.) |
 | `default.hyperdx_sessions` | MergeTree | Browser session replay data (unused in this setup) |
 
 > ClickHouse version matters: `26.5-alpine` is required. Earlier versions (tested: `24.1.5`) do not support the `{param:Identifier}` parametrized query syntax HyperDX's query engine uses.
@@ -207,6 +226,8 @@ First visit to `http://localhost:3301`: create an account. Copy the ingestion AP
 |---|---|
 | `hdx-app` shows as `(unhealthy)` | Built-in Docker HEALTHCHECK hardcodes `localhost:8000` but we run API on `8086`. App functions correctly — healthcheck is cosmetic. |
 | Colima SSH mux on port 24317 | Colima forwards Docker ports via SSH tunnels. Port 24317 is permanently occupied. Use 14317 instead. |
-| Metrics pipeline disabled (for app services) | ClickStack collector's OTLP gRPC receiver has no `MetricsService` handler — pushes from per-service collectors return `rpc error: code = Unimplemented`. All three service collectors have `OTEL_METRICS_EXPORTER=none` to stop the failing attempts. The `otel_metrics_*` tables are NOT empty — they contain the ClickStack collector's own internal self-telemetry (spans processed, batch sizes, export latency, etc.) written directly to ClickHouse via a separate path configured by OpAMP. Application-level metrics from ASL/IH/EM are not present. |
+| Metrics bypass ClickStack | ClickStack's OTLP gRPC receiver has no `MetricsService` handler — pushing metrics to port 14317 returns `rpc error: code = Unimplemented`. Resolved by adding a `clickhouse` exporter to each per-service `otelcol-contrib` that writes metrics directly to ClickHouse (port 9000, native TCP) without going through ClickStack. `create_schema: false` is set to avoid schema conflicts with ClickStack's pre-created tables. |
+| EM collector version pinned to 0.110.0 | EM originally ran `otelcol-contrib:0.103.0`. The `compress: lz4` field in the `clickhouse` exporter config is not recognised in 0.103.0, causing the collector to fail startup. Upgraded to `0.110.0` to match IH and ASL. |
+| No metrics visualization in HyperDX | Chart Explorer and Dashboard builder only support Traces / Logs / Sessions as data sources. The SQL input is a `WHERE` filter on `otel_traces` — it cannot target `otel_metrics_*` tables. Metrics are queryable via `localhost:8123/play` but not renderable in the HyperDX UI. A dedicated tool (e.g. Grafana + ClickHouse plugin) is required for metrics dashboards. |
 | API key not in compose env | The `HYPERDX_API_KEY` compose env is a bootstrap key. The real ingestion key is MongoDB-generated on first account creation. If volumes are wiped, a new key is generated and all collector configs must be updated. |
 | `host.docker.internal` is Mac/Windows only | Works with Docker Desktop and Colima. Will not resolve on Linux production servers — service DNS names or a shared Docker network needed. |
