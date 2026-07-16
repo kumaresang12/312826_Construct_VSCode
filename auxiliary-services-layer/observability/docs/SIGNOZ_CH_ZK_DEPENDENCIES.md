@@ -129,3 +129,66 @@ sequenceDiagram
 ## Key Takeaway
 
 > Zookeeper is not a SigNoz requirement — it is a **ClickHouse requirement** that is triggered by SigNoz's schema design choice (`ReplicatedMergeTree`), which in turn exists because SigNoz ships one schema for all cluster sizes.
+
+---
+
+## Option: Removing Zookeeper via ClickHouse `startup_scripts`
+
+> **Decision pending** — assessed 2026-07-16. Revisit before productionising or switching away from SigNoz.
+
+### The idea
+
+ClickHouse supports a `<startup_scripts>` config block (since v22.6) that runs SQL on startup:
+
+```xml
+<clickhouse>
+    <startup_scripts>
+        <scripts>
+            <query>CREATE TABLE IF NOT EXISTS my_table (id UInt64) ENGINE=MergeTree() ORDER BY id</query>
+        </scripts>
+    </startup_scripts>
+</clickhouse>
+```
+
+Using this, you could pre-create all SigNoz tables with plain `MergeTree` instead of `ReplicatedMergeTree`, cutting the Zookeeper dependency entirely.
+
+### Why it works in principle
+
+- `MergeTree` tables do not require Zookeeper
+- SigNoz's custom exporters only issue `INSERT` — they don't care about the engine type
+- The `query-service` only issues `SELECT` — it doesn't care either
+- `Distributed` tables don't require ZK — they only need `<remote_servers>` defined in XML (no `<zookeeper>` block needed)
+
+### The blocker: the schema migrator still runs `ON CLUSTER`
+
+The migrator issues DDL like:
+
+```sql
+CREATE TABLE signoz_traces.signoz_index_v2 ON CLUSTER cluster (...) ENGINE = ReplicatedMergeTree(...)
+```
+
+`ON CLUSTER` uses ZK's task queue (`/clickhouse/task_queue/ddl`) to distribute the DDL — even if tables already exist via `startup_scripts`. **Without ZK, this fails at the `ON CLUSTER` step before it checks `IF NOT EXISTS`.**
+
+This means you cannot keep the schema-migrator and remove ZK simultaneously. The migrator service must be removed entirely if taking this path.
+
+### What taking ownership means
+
+You would need to maintain ~65 `CREATE TABLE` / `CREATE DATABASE` / `CREATE MATERIALIZED VIEW` statements across all three databases (`signoz_traces`, `signoz_logs`, `signoz_metrics`) inside the startup XML, plus the `<remote_servers>` cluster definition (without `<zookeeper>`).
+
+### Trade-off table
+
+| | Current (migrator + ZK) | startup_scripts approach |
+|---|---|---|
+| Zookeeper required | Yes | **No** |
+| Schema ownership | SigNoz | **You** |
+| SigNoz version upgrade | Bump image tag | Manually diff new migrator SQL and apply |
+| Schema drift risk | None | Every SigNoz release |
+| Setup effort | Done | ~65 CREATE statements to write and maintain |
+| Migrator service | Needed | Must be removed |
+
+### Verdict
+
+Viable, but trades **ZK operational complexity** for **schema maintenance complexity**. Best considered if:
+- ZK is a hard production constraint (e.g. banned by infra policy)
+- You are committing to SigNoz long-term and willing to own schema upgrades
+- Not worth doing during an evaluation/spike phase
