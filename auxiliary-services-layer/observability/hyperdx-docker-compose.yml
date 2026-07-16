@@ -1,0 +1,84 @@
+name: hyperdx
+
+# HyperDX observability stack — connects to the external canvas-clickhouse instance.
+#
+# Requires ClickHouse to be running first:
+#   docker compose -f observability/docker-compose.yml up -d
+#
+# Start:  docker compose -f observability/hyperdx-docker-compose.yml up -d
+# Stop:   docker compose -f observability/hyperdx-docker-compose.yml down
+# Wipe:   docker compose -f observability/hyperdx-docker-compose.yml down -v
+#
+# HyperDX UI:  http://localhost:3301   (create account on first visit)
+# HyperDX API: http://localhost:8086
+# OTLP gRPC:   host.docker.internal:14317  (what per-service otel-collectors point to)
+#
+# Data flow:
+#   ASL/IH/EM otel-collector → host:14317 → hdx-otel-collector → host.docker.internal:9000 (ClickHouse)
+#   HyperDX app reads from host.docker.internal:8123 (ClickHouse HTTP) → otel_logs / otel_traces
+
+services:
+  db:
+    image: mongo:5.0.32-focal
+    container_name: hdx-mongodb
+    volumes:
+      - hdx_mongo_data:/data/db
+    networks:
+      - hdx-network
+    restart: unless-stopped
+
+  otel-collector:
+    image: docker.clickhouse.com/clickhouse/clickstack-otel-collector:2
+    container_name: hdx-otel-collector
+    environment:
+      # Point at the external canvas-clickhouse on the host, not an internal ch-server
+      CLICKHOUSE_ENDPOINT: 'tcp://host.docker.internal:9000?dial_timeout=10s'
+      HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE: default
+      HYPERDX_LOG_LEVEL: info
+      OPAMP_SERVER_URL: 'http://app:4320'
+      # Creates otel_logs / otel_traces / otel_metrics_* tables in 'default' DB automatically on first run
+      HYPERDX_OTEL_EXPORTER_CREATE_LEGACY_SCHEMA: 'true'
+    ports:
+      - '14317:4317'   # OTLP gRPC — 24317 is taken by Colima SSH mux
+      - '14318:4318'   # OTLP HTTP
+      - '24225:24225'  # Fluentd receiver
+      - '13133:13133'  # Health check
+    networks:
+      - hdx-network
+    restart: unless-stopped
+
+  app:
+    image: docker.hyperdx.io/hyperdx/hyperdx:2
+    container_name: hdx-app
+    ports:
+      - '3301:3301'   # HyperDX UI frontend — same host port SigNoz used for muscle memory
+      - '8086:8086'   # HyperDX API backend — 8000=EM, 8001=ASL, 8002=IH are all taken
+    environment:
+      HYPERDX_APP_PORT: 3301        # Frontend (Next.js) listens on this port
+      HYPERDX_API_PORT: 8086        # API backend (Node.js) listens on this port
+      HYPERDX_APP_URL: 'http://localhost'
+      FRONTEND_URL: 'http://localhost:3301'
+      SERVER_URL: 'http://127.0.0.1:8086'
+      HYPERDX_API_KEY: 'hyperdx-local-dev-key'
+      HYPERDX_LOG_LEVEL: info
+      MONGO_URI: 'mongodb://db:27017/hyperdx'
+      OPAMP_PORT: 4320
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318'
+      OTEL_SERVICE_NAME: 'hdx-app'
+      USAGE_STATS_ENABLED: 'false'
+      # Pre-populate ClickHouse connection to our external canvas-clickhouse
+      DEFAULT_CONNECTIONS: '[{"name":"Local ClickHouse","host":"http://host.docker.internal:8123","username":"default","password":""}]'
+      # Pre-populate log + trace sources matching the ClickStack OTel collector schema
+      DEFAULT_SOURCES: '[{"from":{"databaseName":"default","tableName":"otel_logs"},"kind":"log","timestampValueExpression":"Timestamp","name":"Logs"},{"from":{"databaseName":"default","tableName":"otel_traces"},"kind":"trace","timestampValueExpression":"Timestamp","name":"Traces"}]'
+    networks:
+      - hdx-network
+    depends_on:
+      - db
+    restart: unless-stopped
+
+networks:
+  hdx-network:
+    driver: bridge
+
+volumes:
+  hdx_mongo_data:

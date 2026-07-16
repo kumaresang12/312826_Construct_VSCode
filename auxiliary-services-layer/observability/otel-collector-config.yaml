@@ -1,15 +1,4 @@
 receivers:
-  # Polls Docker Engine API every 10s — CPU %, mem bytes, net I/O, block I/O, restarts
-  docker_stats:
-    endpoint: unix:///var/run/docker.sock
-    collection_interval: 10s
-    timeout: 5s
-    api_version: '1.44'
-    excluded_images:
-      - "otel/opentelemetry-collector-contrib"
-      - "clickhouse/clickhouse-server"
-      - "grafana/grafana"
-
   # Tails every container's stdout/stderr via Docker JSON log files
   filelog:
     include:
@@ -29,7 +18,7 @@ receivers:
         from: attributes.stream
         to: attributes["log.iostream"]
 
-  # Receives traces and process metrics pushed by the ASL via OTLP
+  # Receives traces and logs pushed by the ASL app via OTLP
   otlp:
     protocols:
       grpc:
@@ -42,18 +31,20 @@ processors:
     timeout: 5s
     send_batch_size: 1000
 
-  # Detects host.name and os.type from the environment
   resourcedetection:
     detectors: [env, system]
     timeout: 5s
 
 exporters:
-  # Reach SigNoz collector via the host-mapped port (24317→4317).
-  # Cannot use 'signoz-otel-collector:4317' directly — different Docker network.
+  # Forwards to the HyperDX ClickStack collector (hdx-otel-collector) via host-mapped port 14317→4317.
+  # 24317 is occupied by Colima's SSH multiplexer on this machine.
+  # Authorization key is the HyperDX team ingestion key (Team Settings → API & Agents).
   otlp:
-    endpoint: host.docker.internal:24317
+    endpoint: host.docker.internal:14317
     tls:
       insecure: true
+    headers:
+      Authorization: "501707dc-3383-404e-961a-9be78a62ac9c"
 
 service:
   pipelines:
@@ -61,11 +52,9 @@ service:
       receivers: [filelog]
       processors: [resourcedetection, batch]
       exporters: [otlp]
-    metrics:
-      receivers: [docker_stats, otlp]   # docker_stats = container level, otlp = process level
-      processors: [resourcedetection, batch]
-      exporters: [otlp]
     traces:
       receivers: [otlp]
       processors: [resourcedetection, batch]
       exporters: [otlp]
+  # Metrics pipeline omitted — ClickStack OTel collector does not expose the OTLP MetricsService
+  # gRPC endpoint. HyperDX ingests traces and logs only in this setup.

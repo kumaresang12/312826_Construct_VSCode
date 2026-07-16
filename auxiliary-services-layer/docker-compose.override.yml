@@ -6,8 +6,7 @@
 # Then start the ASL:
 #   docker compose up --build
 #
-# The OTel Collector ships signals to ClickHouse via host.docker.internal,
-# which Docker Desktop resolves to the host machine on Mac and Windows.
+# The OTel Collector ships signals to HyperDX via host.docker.internal.
 
 services:
   app:
@@ -17,7 +16,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_TRACES_EXPORTER: otlp
-      OTEL_METRICS_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none       # ClickStack OTel collector does not support OTLP MetricsService
       OTEL_LOGS_EXPORTER: none          # logs come in via filelog receiver — avoids duplicates
       OTEL_PYTHON_LOG_CORRELATION: "true"
       OTEL_RESOURCE_ATTRIBUTES: service.version=0.2.0,deployment.environment=local
@@ -45,8 +44,6 @@ services:
     container_name: canvas-otel-collector
     user: "0"   # root — required to read /var/run/docker.sock
     command: ["--config=/etc/otel/config.yaml"]
-    # Ports removed - SigNoz ingester now handles OTLP ingestion on 4317/4318
-    # ASL app connects to otel-collector via internal Docker network
     volumes:
       - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro                        # docker_stats receiver
@@ -54,21 +51,3 @@ services:
     networks:
       - asl-network
     restart: unless-stopped
-
-  grafana:
-    image: grafana/grafana:11.4.0
-    container_name: canvas-grafana
-    ports:
-      - "3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
-      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-    networks:
-      - asl-network
-    restart: unless-stopped
-
-volumes:
-  grafana_data:
