@@ -48,55 +48,86 @@ HyperDX replaces the earlier SigNoz + Grafana visualization layers while keeping
 
 ```mermaid
 flowchart TD
-    subgraph ASL["ASL Docker Network (asl-network)"]
-        ASL_APP["canvas-asl\nPython app\ntraces+metrics=otlp"]
-        ASL_OC["canvas-otel-collector\notelcol-contrib:0.110.0\nfilelog + otlp receivers"]
-        ASL_APP -->|"OTLP HTTP\nhttp://otel-collector:4318"| ASL_OC
+
+    subgraph IH_NET["IH Docker Network"]
+        IH_APP["journey-builder-api\nPython app"]
+        IH_OC["ih-otel-collector\notelcol-contrib"]
+        IH_APP -->|"OTLP HTTP :4318"| IH_OC
     end
 
-    subgraph IH["IH Docker Network"]
-        IH_APP["journey-builder-api\nPython app\ntraces+metrics=otlp"]
-        IH_OC["ih-otel-collector\notelcol-contrib:0.110.0"]
-        IH_APP -->|"OTLP HTTP\nhttp://ih-otel-collector:4318"| IH_OC
+    subgraph EM_NET["EM Docker Network"]
+        EM_APP["enterprise-memory\nPython app"]
+        EM_OC["em_otel_collector\notelcol-contrib"]
+        EM_APP -->|"OTLP gRPC :4317"| EM_OC
     end
 
-    subgraph EM["EM Docker Network"]
-        EM_APP["enterprise-memory app\nPython app\ntraces+metrics=otlp"]
-        EM_OC["em_otel_collector\notelcol-contrib:0.110.0"]
-        EM_APP -->|"OTLP gRPC\nhttp://otel-collector:4317"| EM_OC
+    subgraph HDX_NET["HyperDX Stack"]
+        direction TB
+        HDX_MONGO["hdx-mongodb\nAPI key source of truth"]
+        HDX_APP["hdx-app\nUI :3301 | API :8086 | OpAMP :4320"]
+        HDX_OC["hdx-otel-collector  ←  ClickStack\nAuth enforcement point\nOTLP gRPC :14317"]
+
+        HDX_MONGO -->|"reads API key at startup"| HDX_APP
+        HDX_APP   -->|"OpAMP: push pipeline config\n+ auth key to enforce"| HDX_OC
     end
 
-    subgraph HDX["HyperDX Stack (hdx-network)"]
-        HDX_OC["hdx-otel-collector\nClickStack custom collector\nport 14317 (gRPC)\ntraces + logs only"]
-        HDX_APP["hdx-app\nUI :3301 | API :8086\nOpAMP server :4320"]
-        HDX_MONGO["hdx-mongodb\nMongoDB\nStores: users, teams,\nAPI keys, dashboards"]
+    CH[("ClickHouse 26.5\n─────────────────────\ndefault.otel_traces\ndefault.otel_logs\ndefault.otel_metrics_*")]
 
-        HDX_OC -->|"OpAMP — receives\npipeline config + auth key"| HDX_APP
-        HDX_APP -->|"reads users/\nAPI keys"| HDX_MONGO
-    end
+    BROWSER["Browser  localhost:3301"]
 
-    subgraph STORE["Observability Storage"]
-        CH["canvas-clickhouse\nClickHouse 26.5\ndefault.otel_traces\ndefault.otel_logs\ndefault.otel_metrics_*"]
-    end
+    %% Traces + logs → ClickStack (auth enforced) → CH
+    IH_OC -->|"OTLP gRPC + Authorization header\nhost.docker.internal:14317"| HDX_OC
+    EM_OC -->|"OTLP gRPC + Authorization header\nhost.docker.internal:14317"| HDX_OC
+    HDX_OC -->|"auth validated ✓\nINSERT traces + logs  :9000"| CH
 
-    ASL_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
-    IH_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
-    EM_OC -->|"OTLP gRPC — traces + logs\nhost.docker.internal:14317\nAuthorization: api-key"| HDX_OC
+    %% Metrics → CH directly (bypasses ClickStack)
+    IH_OC -.->|"clickhouse exporter\nINSERT metrics  :9000  no auth"| CH
+    EM_OC -.->|"clickhouse exporter\nINSERT metrics  :9000  no auth"| CH
 
-    ASL_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
-    IH_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
-    EM_OC -->|"clickhouse exporter — metrics\ntcp://host.docker.internal:9000"| CH
+    %% Query path — only egress from CH
+    BROWSER -->|"HTTP :3301"| HDX_APP
+    HDX_APP -->|"SELECT  HTTP :8123"| CH
+    CH      -->|"query results"| HDX_APP
+    HDX_APP -->|"rendered UI"| BROWSER
 
-    HDX_OC -->|"INSERT spans/logs\ntcp://host.docker.internal:9000"| CH
-    HDX_APP -->|"SELECT queries\nhttp://host.docker.internal:8123"| CH
-
-    BROWSER["Browser\nlocalhost:3301"] -->|"HTTP"| HDX_APP
-
-    style CH fill:#2d2d4a,color:#fff
-    style HDX_OC fill:#1a3a2a,color:#fff
-    style HDX_APP fill:#1a2a3a,color:#fff
+    style CH        fill:#2d2d4a,color:#fff
+    style HDX_OC    fill:#1a3a2a,color:#fff
+    style HDX_APP   fill:#1a2a3a,color:#fff
     style HDX_MONGO fill:#3a2a1a,color:#fff
+    style BROWSER   fill:#1a1a3a,color:#fff
 ```
+
+---
+
+## Why a Central Collector is Required
+
+Per-service collectors cannot write traces and logs directly to ClickHouse in either SigNoz or HyperDX. Here's why:
+
+### 1. Schema ownership
+
+Both SigNoz and HyperDX ship a central collector that creates a schema the UI is tightly coupled to:
+
+| Platform | What the central collector creates that a standard collector does not |
+|---|---|
+| **SigNoz** | `signoz_traces`, `signoz_logs`, `signoz_metrics` — entirely custom table names and column layouts. Only SigNoz's custom collector knows how to write to them. |
+| **HyperDX** | `otel_traces_trace_id_ts` + `otel_traces_trace_id_ts_mv` — an index table and MaterializedView for fast trace ID lookups. HyperDX's waterfall/trace view depends on these. If you bypass ClickStack, the standard `clickhouse` exporter creates the base table but not these structures — trace lookup queries break. |
+
+The standard `otelcol-contrib` `clickhouse` exporter only creates `otel_traces`, `otel_logs`, and `otel_metrics_*`. That's sufficient for Grafana (which queries via raw SQL and doesn't care about specific indexes), but not for SigNoz or HyperDX whose UIs expect exact column types, naming, and index structures.
+
+### 2. Auth enforcement (HyperDX only)
+
+The central ClickStack collector is the only place where the API key can be enforced. ClickHouse in our setup has no password — it would accept writes from anyone. Without the central collector as a gateway, there is no auth layer.
+
+### 3. Centralized pipeline control
+
+Sampling rules, filtering, enrichment, and routing are configured once at the central collector rather than duplicated across every per-service config. In HyperDX this is taken further — the pipeline is delivered dynamically via OpAMP, meaning you can change it from the UI without touching any file or restarting any per-service collector.
+
+### Why metrics CAN bypass the central collector
+
+Metrics are the exception because:
+- `otel_metrics_*` tables use a standard schema that both ClickStack and `otelcol-contrib`'s `clickhouse` exporter write to identically — no custom indexes, no UI-specific column requirements
+- HyperDX's UI does not visualize metrics at all (chart builder is hardcoded to Traces/Logs/Sessions), so there is no coupling between the metrics schema and any UI query
+- ClickStack's OTLP gRPC receiver has no `MetricsService` handler anyway — there is no other option
 
 ---
 
