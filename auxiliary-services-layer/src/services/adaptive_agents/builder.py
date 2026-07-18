@@ -49,7 +49,8 @@ DEFAULT_AGENT_DEPENDENCIES = [
     "httpx",
     "python-dotenv",
     "sse-starlette",
-    "langchain-litellm",
+    "langchain-openai",   # For LiteLLM proxy support
+    "langchain-litellm",  # For direct provider support
     "langgraph",
     "pydantic",
     "boto3",

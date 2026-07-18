@@ -53,23 +53,39 @@ class LangGraphA2AAgent:
         # - anthropic/claude-3-5-sonnet-20241022
         # - vertex_ai/claude-3-5-sonnet@20241022
         model = os.environ.get("LLM_MODEL", agent_config.MODEL_NAME)
-        
+
         # Optional: Custom API base for OpenAI-compatible endpoints
-        # (e.g., your Accenture proxy or other custom LLM gateway)
+        # (e.g., LiteLLM proxy, custom LLM gateway, etc.)
         custom_api_base = os.environ.get("LLM_API_BASE") or None
-        
+
         # API key - provider-specific or for custom endpoints
         api_key = os.environ.get("LLM_API_KEY")
 
-        llm = ChatLiteLLM(
-            model=model,
-            api_base=custom_api_base,  # None for direct provider access
-            api_key=api_key,
-            temperature=agent_config.MODEL_TEMPERATURE,
-            streaming=True,
-            max_tokens=12000,
-            request_timeout=agent_config.LLM_TIMEOUT_SECONDS,
-        )
+        # When LLM_API_BASE is set, use ChatOpenAI (LiteLLM proxy mode)
+        # Otherwise, use ChatLiteLLM (direct provider mode)
+        if custom_api_base:
+            # Proxy mode: Use OpenAI-compatible client for LiteLLM proxy
+            from langchain_openai import ChatOpenAI
+
+            llm = ChatOpenAI(
+                base_url=custom_api_base.rstrip("/") + "/v1",
+                api_key=api_key or "dummy-key",
+                model=model,
+                temperature=agent_config.MODEL_TEMPERATURE,
+                streaming=True,
+                max_tokens=12000,
+                timeout=agent_config.LLM_TIMEOUT_SECONDS,
+            )
+        else:
+            # Direct provider mode: Use LiteLLM client
+            llm = ChatLiteLLM(
+                model=model,
+                api_key=api_key,
+                temperature=agent_config.MODEL_TEMPERATURE,
+                streaming=True,
+                max_tokens=12000,
+                request_timeout=agent_config.LLM_TIMEOUT_SECONDS,
+            )
 
         # LangGraph ReAct agent — handles the tool-call loop internally.
         # Status classification is done via _classify() on the final message.
